@@ -7,7 +7,7 @@ const ring=(x,z,X,Z)=>[[x,z],[X,z],[X,Z],[x,Z],[x,z]];
 const f={id:'wood',tags:{natural:'wood',leaf_type:'mixed'},geometry:{type:'Polygon',coordinates:[ring(-256,-256,256,256),ring(-25,-25,25,25)]}};
 test('forest candidates are stable, irregular, respect holes, ownership and exclusion', {skip:!THREE},async()=>{
  const {forestCells,forestTrees,forestLod}=await import('../src/forest-layout.js');
- const cells=forestCells([{f,p:cfg.profiles['area.forest.mixed']}],128),opts={profiles:cfg.profiles,allowed:q=>Math.abs(q[0]-65)>8};
+ const cells=forestCells([{f,p:{id:'area.forest.mixed',...cfg.profiles['area.forest.mixed']}}],128),opts={profiles:cfg.profiles,allowed:q=>Math.abs(q[0]-65)>8};
  const all=[...cells.values()].flatMap(c=>forestTrees(c,opts));
  assert.ok(all.length>2500);assert.deepEqual(all,[...cells.values()].flatMap(c=>forestTrees(c,opts)));
  assert.equal(new Set(all.map(t=>t.q.join(','))).size,all.length);
