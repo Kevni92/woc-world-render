@@ -25,7 +25,7 @@ export function buildCrossings(network,features,masks){
   if(!crossingType(tags))return;const sin=Math.abs(cross(dir,roadDir));if(sin<.5)return;
   const adjacent=adjacentWidths(p,dir,r,network,source);const explicitWidth=widthTag(tags),w=Math.max(.8,Math.min(8,explicitWidth??(adjacent.length?Math.max(...adjacent.map(a=>a.width),width??0):width??2.2)));
   const c={id:f.id,road:r,p,dir,width:w,halfLength:(r.s.widthM/2+w/2*Math.abs(dot(dir,roadDir)))/sin+.25,type:crossingType(tags),source:source?'way':'node'};
-  c.footprint=intersect(crossingFootprint(c),masks(r).asphalt);if(polygonArea(c.footprint)<.1)return;
+  c.roadSurface=masks(r).asphalt;c.footprint=intersect(crossingFootprint(c),c.roadSurface);if(polygonArea(c.footprint)<.1)return;
   if(out.some(o=>o.road===r&&dist(o.p,p)<1.0))return;out.push(c);
  }
  // Crossing ways take precedence. A tagged road node can supply markings to the connected way.
@@ -38,9 +38,9 @@ export function buildCrossings(network,features,masks){
  return out;
 }
 function rectangle(p,d,w,l){const n=normal(d),a=move(p,d,-l/2),b=move(p,d,l/2),r=[move(a,n,-w/2),move(b,n,-w/2),move(b,n,w/2),move(a,n,w/2)];return [[[...r,r[0]]]];}
-export function crossingPaint(c){const result=[],add=(p,d,w,l)=>{const m=intersect(rectangle(p,d,w,l),c.footprint);if(m.length)result.push(m);};
- if(c.type==='zebra'){for(let d=-c.halfLength+.25;d<c.halfLength;d+=.85)add(move(c.p,c.dir,d),c.dir,c.width,.48);}
- else{for(const side of [-1,1])for(let d=-c.halfLength+.2;d<c.halfLength;d+=.9)add(move(move(c.p,c.dir,d),normal(c.dir),side*(c.width/2-.07)),c.dir,.14,.52);}
+export function crossingPaint(c){const result=[],add=(p,d,w,l)=>{const m=intersect(rectangle(p,d,w,l),c.roadSurface);if(m.length)result.push(m);};
+ if(c.type==='zebra'){for(let d=-c.halfLength+.25;d+.24<=c.halfLength;d+=.85)add(move(c.p,c.dir,d),c.dir,c.width,.48);}
+ else{for(const side of [-1,1])for(let d=-c.halfLength+.26;d+.26<=c.halfLength;d+=.9)add(move(move(c.p,c.dir,d),normal(c.dir),side*(c.width/2-.07)),c.dir,.14,.52);}
  return result;
 }
 export function crossingClearance(c){const n=projectOnRoad(c.p,c.road.line);if(!n)return null;let lo=Infinity,hi=-Infinity;for(const poly of c.footprint)for(const p of poly[0]){const d=n.along+dot(sub(p,n.p),n.dir);lo=Math.min(lo,d);hi=Math.max(hi,d);}return Number.isFinite(lo)?{from:lo-.65,to:hi+.65}:null;}

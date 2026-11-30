@@ -31,7 +31,7 @@ test('diagonal explicit crossing follows actual connecting ways and takes their 
  const r=road('r','primary',[[-50,0],[50,0]],8,{},2),cross=road('cross','footway',[[-2,-4],[2,4]],1.4,{footway:'crossing'}),a=road('a','footway',[[-5,-10],[-2,-4]],2.2),b=road('b','footway',[[2,4],[5,10]],3.4),m=node('marker',{highway:'crossing','crossing:markings':'zebra'},[0,0]);
  const net=prepareRoadNetwork([r,cross,a,b]),s=buildRoadSurfaces(net,()=>true),cs=buildCrossings(net,[m],s.masks);
  assert.equal(cs.length,1);const c=cs[0];assert.equal(c.id,'cross');assert.equal(c.width,3.4);assert.ok(c.dir[0]>.4&&c.dir[1]>.8);assert.equal(c.type,'zebra');
- const paint=crossingPaint(c);assert.ok(paint.length>3);for(const p of paint)close(area(p,s.masks(c.road).asphalt),polygonArea(p));
+ const paint=crossingPaint(c);assert.ok(paint.length>3);for(const p of paint)assert.ok(Math.abs(area(p,s.masks(c.road).asphalt)-polygonArea(p))<.001,'paint must remain on the road surface');
  const explicit=road('cross','footway',[[-2,-4],[2,4]],2,{footway:'crossing',width:'2.5','crossing:markings':'zebra'});
  const other=prepareRoadNetwork([r,explicit,a,b]),o=buildRoadSurfaces(other,()=>true);assert.equal(buildCrossings(other,[m],o.masks)[0].width,2.5);
 });
