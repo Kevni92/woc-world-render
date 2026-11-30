@@ -13,3 +13,11 @@ export function frameInfo(renderer){
  const {render,memory}=renderer.info;
  return {calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures};
 }
+
+/** Conservative CPU-side estimate: geometry buffers plus explicit CPU-only
+ * typed arrays and retained serialized vector data proxy. Not a heap measurement. */
+export function estimateCpuBufferBytes(root){
+ const arrays=new Set();
+ root.traverse(o=>{for(const a of Object.values(o.userData??{}))if(ArrayBuffer.isView(a))arrays.add(a.buffer);});
+ return estimateGeometryBytes(root)+[...arrays].reduce((n,b)=>n+b.byteLength,0);
+}
