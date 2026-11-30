@@ -2,6 +2,8 @@ name: World Render · GitHub Pages
 on:
   push:
     branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,17 +45,48 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Verify native fetch and full map startup in Chromium
-        run: python scripts/check-browser.py dist
+        run: python scripts/check-browser.py dist --metrics browser-baseline.json
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:
           name: woc-world-render-preview
-          path: dist/
+          path: |
+            dist/
+            browser-baseline.json
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
           path: dist/
+  perf-baseline:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-001-small-chunks'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/requirements.txt
+      - name: Offline grid comparison and real PBF compile
+        run: |
+          set -euo pipefail
+          for size in 2000 1000 500; do
+            python scripts/demo_dataset.py build --chunk-size "$size"
+            node scripts/check-demo.mjs "perf-data/$size" "perf-data/$size.json"
+          done
+          python scripts/compare-chunks.py
+          cat perf-data/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf-001-baseline
+          path: |
+            perf-data/*.json
+            perf-data/comparison.md
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
