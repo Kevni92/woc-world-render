@@ -19,8 +19,9 @@ export class WorldRenderer {
  heightAt(x:number,z:number):number;
  setTerrainTile(tile:TerrainTile):void;
  removeTerrainTile(id:string):boolean;
- setChunk(chunk:WorldChunk):ChunkStats;
- removeChunk(id:string):boolean;
+ setChunk(chunk:WorldChunk,options?:{deferRefresh?:boolean}):ChunkStats;
+ refreshBusinesses():void;
+ removeChunk(id:string,options?:{deferRefresh?:boolean}):boolean;
  setNight(night:boolean):void;
  setVisualSettings(settings:{version:1;theme?:Record<string,string|number>;profiles?:Record<string,Record<string,string>>}):void;
  update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean;viewportHeight?:number;viewportWidth?:number;camera?:OrthographicCamera}):void;
