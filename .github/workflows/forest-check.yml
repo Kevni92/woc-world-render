@@ -1,11 +1,13 @@
-name: Forest renderer checks
+name: Forest texture and marker checks
 on:
   push:
-    branches: [feature/forest-renderer]
+    branches: [feature/forest-texture-only]
   pull_request:
     paths:
       - 'src/forest-*.js'
       - 'src/world-renderer.js'
+      - 'src/transit-visuals.js'
+      - 'src/business-render.js'
       - 'tests/forest.test.js'
       - 'render-config.json'
       - '.github/workflows/forest-check.yml'

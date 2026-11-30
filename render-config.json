@@ -17,9 +17,6 @@
     "cloudStartM": 1800,
     "cloudFullM": 4200,
     "treeSpanM": 1500,
-    "forestDetailSpanM": 400,
-    "forestCrownSpanM": 1500,
-    "forestClusterSpanM": 4000,
     "windowSpanM": 450,
     "lampSpanM": 450,
     "signalSpanM": 300,
@@ -86,7 +83,6 @@
     "roofDetailSpanM": 350,
     "terrainScale": 0.5
   },
-  "forestGeometry": {"cellSizeM": 128, "spacingM": 7},
   "profiles": {
     "road.arterial": {
       "family": "road",
@@ -221,21 +217,21 @@
       "family": "area",
       "night": "#183823",
       "day": "#4f7f48",
-      "treeSpacingM": 7,
+      "treeSpacingM": 0,
       "treeProfile": "tree.conifer"
     },
     "area.forest.broadleaf": {
       "family": "area",
       "night": "#27422b",
       "day": "#6f9957",
-      "treeSpacingM": 7,
+      "treeSpacingM": 0,
       "treeProfile": "tree.broadleaf"
     },
     "area.forest.mixed": {
       "family": "area",
       "night": "#234027",
       "day": "#638d52",
-      "treeSpacingM": 7,
+      "treeSpacingM": 0,
       "treeProfile": "mixed"
     },
     "area.park": {
