@@ -1,6 +1,7 @@
 """Local-only Copernicus GLO-30 acquisition, metric resampling and tile packaging."""
 import argparse
 import hashlib
+import gzip
 import json
 import math
 from pathlib import Path
@@ -85,7 +86,7 @@ def prepare(region,refresh=False,local_tif=None):
             tiles.append({'version':1,'frameId':frame_id,'id':f't_{ix}_{iz}','ix':ix,'iz':iz,'samplesDm':values[z:z+n+1,x:x+n+1].ravel().tolist()})
     result={'version':1,'frameId':frame_id,'projection':region['projection'],'bboxWgs84':region['bboxWgs84'],'stepM':step,'cellsPerTile':n,'referenceM':0,'verticalDatum':'EGM2008','source':'Copernicus GLO-30 public DSM','attribution':ATTRIBUTION,'sources':sources,'minM':float(values.min())/10,'maxM':float(values.max())/10,'tiles':tiles}
     out=ROOT/region['terrain']['snapshot'];out.parent.mkdir(parents=True,exist_ok=True)
-    tmp=out.with_suffix('.tmp');tmp.write_text(json.dumps(result,separators=(',',':'))+'\n',encoding='utf-8');tmp.replace(out)
+    tmp=out.with_suffix('.tmp');payload=(json.dumps(result,separators=(',',':'))+'\n').encode('utf-8');tmp.write_bytes(gzip.compress(payload,mtime=0) if out.suffix=='.gz' else payload);tmp.replace(out)
     print(f'{out}: {len(tiles)} tiles, {values.min()/10:.1f}–{values.max()/10:.1f} m, {out.stat().st_size} bytes',flush=True)
 
 
@@ -94,8 +95,8 @@ def publish(region,index,output):
     cfg=region.get('terrain')
     if not cfg:return False
     source=ROOT/cfg['snapshot']
-    if not source.is_file():return False
-    data=json.loads(source.read_text(encoding='utf-8'))
+    if not source.is_file():raise ValueError(f'Configured terrain snapshot missing: {source}; prepare locally or remove terrain configuration')
+    raw=source.read_bytes();data=json.loads(gzip.decompress(raw) if source.suffix=='.gz' else raw)
     ox,oy,frame_id,step,n,ix0,iz0,ix1,iz1,w,h=grid(region)
     if data['version']!=1 or data['frameId']!=index['frameId'] or data['frameId']!=frame_id or data['bboxWgs84']!=region['bboxWgs84'] or data['stepM']!=step or data['cellsPerTile']!=n:raise ValueError('Terrain snapshot does not match OSM frame')
     expected={(x,z) for z in range(iz0,iz1) for x in range(ix0,ix1)};seen=set();samples={}
@@ -114,7 +115,7 @@ def publish(region,index,output):
     manifest['tiles']=[{k:t[k] for k in ('id','ix','iz')} for t in data['tiles']]
     (folder/'index.json').write_text(json.dumps(manifest),encoding='utf-8')
     for t in data['tiles']:(folder/(t['id']+'.json')).write_text(json.dumps(t,separators=(',',':')),encoding='utf-8')
-    index['terrain']={'version':1,'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':data['attribution']}
+    index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':data['attribution']}
     return True
 
 
