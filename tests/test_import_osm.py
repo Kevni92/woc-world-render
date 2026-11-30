@@ -1,7 +1,7 @@
 import unittest,sys,tempfile,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from import_osm import sea_from_coast,local_geometry,assign_chunks
+from import_osm import sea_from_coast,local_geometry,assign_chunks,wanted
 from shapely.geometry import box,LineString,Point,Polygon
 class ImportTests(unittest.TestCase):
     def test_directed_coast(self):
@@ -12,6 +12,18 @@ class ImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):sea_from_coast(box(0,0,100,100),[LineString([(60,5),(60,90)])])
     def test_hole_and_axis(self):
         g=Polygon([(100,100),(120,100),(120,120),(100,120)],holes=[[(105,105),(110,105),(110,110),(105,110)]]);local=local_geometry(g,(100,100));self.assertEqual(local['type'],'Polygon');self.assertEqual(len(local['coordinates']),2);self.assertIn([20.0,-20.0],local['coordinates'][0])
+    def test_yard_import_and_halo(self):
+        for tags in ({'amenity':'parking'},{'amenity':'parking_space'},{'leisure':'playground'},{'highway':'pedestrian','area':'yes'}):
+            self.assertTrue(wanted(tags,'area'))
+        self.assertFalse(wanted({'amenity':'restaurant'},'area'))
+        self.assertFalse(wanted({'amenity':'parking'},'point'))
+        geo=[box(0,0,140,30),box(125,5,130,10),box(115,15,125,25)]
+        f=[{'id':i,'tags':tags,'geometry':local_geometry(g,(0,0))} for i,tags,g in zip(['r','s','p'],[{'landuse':'residential'},{'amenity':'parking_space'},{'leisure':'playground'}],geo)]
+        with tempfile.TemporaryDirectory() as d:
+            manifest=assign_chunks(f,geo,{'chunkSizeM':100},(0,0),'frame',Path(d),box(0,-100,200,100))
+            chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest]
+            owner=next(c for c in chunks if any(x['id']=='r' for x in c['features']))
+            self.assertTrue({'s','p'}.issubset({x['id'] for x in owner['context']}))
     def test_chunk_ownership(self):
         geo=[LineString([(0,0),(140,0)]),Polygon([(95,-5),(105,-5),(105,5),(95,5)])];f=[{'id':'r','tags':{'highway':'primary'},'geometry':local_geometry(geo[0],(0,0))},{'id':'b','tags':{'building':'house'},'geometry':local_geometry(geo[1],(0,0))}];
         with tempfile.TemporaryDirectory() as d:

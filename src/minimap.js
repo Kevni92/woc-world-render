@@ -11,11 +11,11 @@ export function fitMinimap(bounds,width,height,padding=6){
 }
 const rings=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
 const lines=g=>g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
-const order=p=>p.id==='water.sea'?0:p.id==='area.urban'?1:p.family==='area'?2:p.family==='water'?3:p.family==='road'?4:p.family==='building'?5:6;
+const order=p=>p.id==='water.sea'?0:['area.urban','area.residential','area.commercial','area.industrial','area.railway'].includes(p.id)?1:['area.parking','area.parking_space','area.playground','area.paved'].includes(p.id)?2.5:p.family==='area'?2:p.family==='water'?3:p.family==='road'?4:p.family==='building'?5:6;
 export class Minimap {
  constructor(canvas,config,bounds,chunks,onFocus){
   this.canvas=canvas;this.config=config;this.bounds=bounds;this.onFocus=onFocus;this.night=true;this.focus=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];this.corners=[];
-  this.features=chunks.flatMap(c=>c.features.map(f=>({f,p:classify(f,config)}))).filter(({f,p})=>p&&(rings(f.geometry).length||lines(f.geometry).length)&&['area','water','road','building'].includes(p.family)||p?.id==='prop.pier').sort((a,b)=>order(a.p)-order(b.p)||(a.p.family==='road'&&b.p.family==='road'?grade(a.f.tags)-grade(b.f.tags)||roadRank(a.f.tags)-roadRank(b.f.tags):0));
+  this.features=chunks.flatMap(c=>c.features.map(f=>({f,p:classify(f,config)}))).filter(({f,p})=>p&&(rings(f.geometry).length||lines(f.geometry).length)&&['area','water','road','building'].includes(p.family)||p?.id==='prop.pier').sort((a,b)=>order(a.p)-order(b.p)||(Number(a.p.id==='area.parking_space')-Number(b.p.id==='area.parking_space'))||(a.p.family==='road'&&b.p.family==='road'?grade(a.f.tags)-grade(b.f.tags)||roadRank(a.f.tags)-roadRank(b.f.tags):0));
   this.cache=document.createElement('canvas');this.ctx=canvas.getContext('2d');this.base=this.cache.getContext('2d');
   this.move=e=>{if(this.pointer!==e.pointerId||!this.fit)return;const r=canvas.getBoundingClientRect();this.onFocus(this.fit.toWorld([(e.clientX-r.left)*this.width/r.width,(e.clientY-r.top)*this.height/r.height]));};
   this.down=e=>{if(e.button!==0)return;this.pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);this.move(e);};

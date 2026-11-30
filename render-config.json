@@ -56,7 +56,8 @@
     "markDay": "#efeee6",
     "markWidthM": 0.12,
     "markDashM": 3,
-    "markGapM": 6
+    "markGapM": 6,
+    "yardDetailSpanM": 550
   },
   "profiles": {
     "road.arterial": {
@@ -375,6 +376,82 @@
       "day": "#b4bf93",
       "treeSpacingM": 0,
       "treeProfile": null
+    },
+    "area.residential": {
+      "family": "area",
+      "night": "#414c40",
+      "day": "#b9c5a8",
+      "treeSpacingM": 0,
+      "treeProfile": null,
+      "gardenSpacingM": 19
+    },
+    "area.commercial": {
+      "family": "area",
+      "night": "#444742",
+      "day": "#c5c4ba",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.industrial": {
+      "family": "area",
+      "night": "#4b4a44",
+      "day": "#b6b4a9",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.railway": {
+      "family": "area",
+      "night": "#514f46",
+      "day": "#b9b1a1",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.parking": {
+      "family": "area",
+      "night": "#4d4e49",
+      "day": "#aaa9a0",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.parking_space": {
+      "family": "area",
+      "night": "#52534c",
+      "day": "#b6b6aa",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.playground": {
+      "family": "area",
+      "night": "#75674c",
+      "day": "#d6bd8c",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.paved": {
+      "family": "area",
+      "night": "#55554e",
+      "day": "#c5c1b6",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "tree.shrub": {
+      "family": "tree",
+      "night": "#354932",
+      "day": "#829763",
+      "heightM": 1.35,
+      "shape": "shrub"
+    },
+    "prop.play_equipment": {
+      "family": "prop",
+      "night": "#94704b",
+      "day": "#c69958",
+      "shape": "play_equipment"
+    },
+    "prop.play_frame": {
+      "family": "prop",
+      "night": "#777b73",
+      "day": "#a4a39a",
+      "shape": "play_frame"
     }
   },
   "rules": [
@@ -654,6 +731,65 @@
       }
     },
     {
+      "profile": "area.parking_space",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "amenity": "parking_space"
+      }
+    },
+    {
+      "profile": "area.parking",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "amenity": "parking"
+      }
+    },
+    {
+      "profile": "area.playground",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "playground"
+      }
+    },
+    {
+      "profile": "area.paved",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "highway": "pedestrian",
+        "area": "yes"
+      }
+    },
+    {
+      "profile": "area.paved",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "highway": "footway",
+        "area": "yes"
+      }
+    },
+    {
+      "profile": "area.paved",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "area:highway": [
+          "pedestrian",
+          "footway"
+        ]
+      }
+    },
+    {
       "profile": "area.reedbed",
       "geometry": [
         "polygon"
@@ -918,18 +1054,42 @@
       }
     },
     {
-      "profile": "area.urban",
+      "profile": "area.residential",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "residential"
+      }
+    },
+    {
+      "profile": "area.commercial",
       "geometry": [
         "polygon"
       ],
       "match": {
         "landuse": [
-          "residential",
           "commercial",
-          "retail",
-          "industrial",
-          "railway"
+          "retail"
         ]
+      }
+    },
+    {
+      "profile": "area.industrial",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "industrial"
+      }
+    },
+    {
+      "profile": "area.railway",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "railway"
       }
     },
     {

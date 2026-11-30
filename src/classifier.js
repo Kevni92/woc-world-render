@@ -20,6 +20,7 @@ export function validateConfig(config){
 export function classify(feature,config){
  const tags=feature.tags??{},kind=geometryKind(feature.geometry?.type);
  for(const r of config.rules){if(!r.geometry.includes(kind))continue;
+  if(r.profile==='area.parking'&&((tags.parking&&!['surface','street_side','lane','layby'].includes(tags.parking))||tags.location==='underground'||Number(tags.layer)<0))continue;
   if(Object.entries(r.match).every(([k,v])=>own(tags,k)&& (v==='*'?tags[k]!==''&&tags[k]!=='no':Array.isArray(v)?v.includes(tags[k]):tags[k]===v)))return {id:r.profile,...config.profiles[r.profile]};
  }return null;
 }
