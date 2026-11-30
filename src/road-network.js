@@ -57,11 +57,11 @@ export function polygonArea(multi){return multi.reduce((s,polygon)=>s+polygon.re
 export function inside(p,multi){return multi.some(poly=>{const hit=ring=>{let inside=false;for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};return hit(poly[0])&&!poly.slice(1).some(hit);});}
 // Segment rectangles plus circular joins, with a limited number of vertices.
 // End caps only for free ends; straight joins do not add redundant circles.
-export function corridor(line,left,right){
+export function corridor(line,left,right,caps=[true,true]){
  if(line.length<2||left+right<=0)return [];
  const parts=[];
  for(let i=1;i<line.length;i++){const poly=rect(line[i-1],line[i],left,right);if(poly)parts.push(poly);}
- for(let i=0;i<line.length;i++){const a=i>0?unit(line[i-1],line[i]):null,b=i<line.length-1?unit(line[i],line[i+1]):null;if(a&&b&&dot(a,b)>.9999)continue;const d=a&&b?unit([0,0],[a[0]+b[0],a[1]+b[1]])??a:a??b;if(!d)continue;const center=move(line[i],normal(d),(right-left)/2),r=(left+right)/2;const ring=Array.from({length:16},(_,j)=>pt([center[0]+r*Math.cos(j*Math.PI/8),center[1]+r*Math.sin(j*Math.PI/8)]));parts.push([[...ring,ring[0]]]);}
+ for(let i=0;i<line.length;i++){if(i===0&&!caps[0]||i===line.length-1&&!caps[1])continue;const a=i>0?unit(line[i-1],line[i]):null,b=i<line.length-1?unit(line[i],line[i+1]):null;if(a&&b&&dot(a,b)>.9999)continue;const d=a&&b?unit([0,0],[a[0]+b[0],a[1]+b[1]])??a:a??b;if(!d)continue;const center=move(line[i],normal(d),(right-left)/2),r=(left+right)/2;const ring=Array.from({length:16},(_,j)=>pt([center[0]+r*Math.cos(j*Math.PI/8),center[1]+r*Math.sin(j*Math.PI/8)]));parts.push([[...ring,ring[0]]]);}
  return union(parts);
 }
 // Spatial candidate index uses original road bounds, not chunk load order.
@@ -73,7 +73,7 @@ export function prepareRoadNetwork(input,{snapM=.9}={}){
  const roads=input.map(r=>({...r,source:r,line:r.line.map(p=>[...p])})),query=index(roads);
  const original=new Map(roads.map(r=>[r,r.line]));
  for(let i=0;i<roads.length;i++){const r=roads[i];if(!isPath(r)||r.f.tags.footway==='crossing'||r.f.tags.cycleway==='crossing')continue;
-  const line=original.get(r);for(const end of [0,line.length-1]){const q=line[end],adj=line[end===0?1:end-1],dir=unit(adj,q);if(!dir)continue;let best=null;
+  const line=original.get(r);for(const end of [0,line.length-1]){if(r.bridgeCaps&&!r.bridgeCaps[end===0?0:1])continue;const q=line[end],adj=line[end===0?1:end-1],dir=unit(adj,q);if(!dir)continue;let best=null;
    for(const o of query(expand([q[0],q[1],q[0],q[1]],snapM))){if(o===r||!same(o,r)||!isPath(o)||o.f.tags.footway==='crossing'||o.f.tags.cycleway==='crossing')continue;const n=projectOnRoad(q,original.get(o));if(!n||n.d<EPS||n.d>snapM)continue;const toward=unit(q,n.p);if(!toward||dot(dir,toward)<.4)continue;
     if(query(expand([q[0],q[1],q[0],q[1]],snapM)).some(m=>!isPath(m)&&same(m,r)&&[q,move(q,toward,n.d/2),n.p].some(p=>projectOnRoad(p,m.line)?.d<m.s.widthM/2)))continue;
     if(!best||n.d<best.d-EPS||Math.abs(n.d-best.d)<EPS&&key(o)<best.key)best={...n,key:key(o)};
@@ -89,7 +89,7 @@ export function prepareRoadNetwork(input,{snapM=.9}={}){
 export function buildRoadSurfaces(network,owned){
  const {roads,query}=network;const cache=new Map();
  function masks(r){if(cache.has(r))return cache.get(r);const h=r.s.widthM/2,l=r.s.leftM||0,rr=r.s.rightM||0;
-  const asphalt=corridor(r.line,h,h),curb=l||rr?corridor(r.line,h+(l?.19:0),h+(rr?.19:0)):asphalt,outer=l||rr?corridor(r.line,h+l,h+rr):asphalt;
+  const caps=r.bridgeCaps,asphalt=corridor(r.line,h,h,caps),curb=l||rr?corridor(r.line,h+(l?.19:0),h+(rr?.19:0),caps):asphalt,outer=l||rr?corridor(r.line,h+l,h+rr,caps):asphalt;
   const m={asphalt,curb,outer};cache.set(r,m);return m;
  }
  const results=[];
