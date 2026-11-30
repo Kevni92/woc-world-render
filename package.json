@@ -10,8 +10,15 @@
     },
     "./classifier": "./src/classifier.js",
     "./chunk-source": "./src/chunk-source.js",
-    "./terrain": {"types":"./src/index.d.ts","import":"./src/terrain.js"},
-    "./config": "./render-config.json"
+    "./terrain": {
+      "types": "./src/index.d.ts",
+      "import": "./src/terrain.js"
+    },
+    "./config": "./render-config.json",
+    "./chunk-streaming": {
+      "types": "./src/index.d.ts",
+      "import": "./src/chunk-streaming.js"
+    }
   },
   "scripts": {
     "start": "node scripts/build.mjs && node server.mjs",

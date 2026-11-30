@@ -184,7 +184,7 @@ Segmentabstände vermeiden temporäre Vektoren und wiederholte Wurzelberechnunge
 
 ## PERF-001: reproduzierbare Chunk-Baseline
 
-Der Produktionsimport bleibt bei 2.000 m (`demo-region.json`). Der additive Index v2
+Der Produktionsimport blieb in PERF-001 bei 2.000 m (`demo-region.json`). Der additive Index v2
 (`version: 1, manifestVersion: 2`) enthält `chunkSizeM`, `cellBounds`, `featureBounds`
 (und das kompatible `bounds`-Alias), Feature-/Kontextanzahlen und UTF-8-Dateibytes.
 `queryChunkIndex` aus `src/chunk-index.js` selektiert nach tatsächlichen Bounds,
@@ -224,6 +224,38 @@ Draw Calls, Dreiecke, Geometrien und Texturen. Render-Submit umfasst CPU-Treiber
 und eventuell erste Uploads; GPU-Upload und GPU-Zeit sind nicht separat zuverlässig
 messbar. Bufferbytes sind eine Schätzung, kein GPU-RAM. Node-RSS ist Stichproben-RSS,
 kein GPU-RAM. Browser-CI nutzt SwiftShader; echte Pixel-/Mobilhardware fehlt.
-500 m erst in PERF-002 aktivieren, wenn die p95/maximalen Chunkkosten sinken und
+500 m erst nach zusätzlichen Streaming-Messungen aktivieren, wenn die p95/maximalen Chunkkosten sinken und
 zusätzlicher Kontext, Bytes, Draw Calls und visuelle Regressionen akzeptabel bleiben;
 sonst 1000 m prüfen. Keine Verbesserung ohne Messergebnis behaupten.
+
+
+## PERF-002: partieller Kartenstart und Viewport-Streaming
+
+Produktionsraster 1.000 m; DEM weiterhin 2.000-m-Tiles mit 50-m-Samples und identischem
+Snapshot. Der Host startet den Renderloop vor Detail-Downloads. Der Start blickt
+auf 620 m am Kartenmittelpunkt; ab 3.000 m Span wird die kompakte, stilabhängige
+Übersicht statt Vollwelt-Geometrie gezeigt. Minimap und globaler POI-Katalog
+sind unabhängig von der Detailkarte; die Katalog-ID wird nach Chunk-Mount durch
+den tatsächlichen Eintrag aufgelöst. Die Übersicht enthält vereinfachte OSM-Flächen
+und Hauptwege; kleine Einzelgebäude und Nebenpfade bleiben im Detail sichtbar.
+Coarse DEM behält Original-Tile-Ränder; der Host ersetzt nur tatsächlich geladene
+Tiles. Höhen außerhalb der Fine-Coverage sind grobe Fallbacks, Raycast verwendet
+geladene Höhen oder die lokale Fokus-Ebene.
+
+`ChunkStreamingController` arbeitet mit tatsächlichen Feature-Bounds, projizierten
+Kamerastrahlen auf ein konservatives Höhenintervall (inkl. Relief und 300 m Gebäude),
+Sicherheitsrand und einer Randkachel. Sichtbare Bildschirmbeiträge zuerst, danach
+Nähe; maximal 2 parallele Pipeline-Jobs auf kleinen/touch Geräten, 4 auf Desktop.
+Stale Jobs werden abgebrochen, nach Prepare und Yield erneut geprüft. Fehler bleiben
+lokal (3 Versuche, exponentieller Backoff); Ready-Cap 24/40, einfache LRU-Verdrängung
+nicht benötigter Chunks; vollständige Speichereviction folgt in PERF-003.
+Terrain-Requests teilen referenzgezählte Abhängigkeiten über Owned und Context;
+Freigabe erst nach Chunk-Unmount. Kompilierung läuft weiterhin auf dem Main Thread,
+höchstens ein Chunk pro Yield; lange Einzeljobs sind weiterhin ein Blocker.
+
+`window.wocPerformance` enthält Startzeit, erste Karte, Eingabebereitschaft,
+Initial-Settle, Chunk-/Terrain-Downloads und Bytes, Compile-Zeiten, Frameintervalle
+und Render-Submit. `scripts/check-browser.py dist --metrics browser-baseline.json`
+zeichnet Browser-Netzwerktrace und Kameraroute auf. Node-RSS/SwiftShader sind keine
+Mobilmessung. Für einen reproduzierbaren Vergleich erzeugt die PERF-002-CI zusätzlich
+eine Vollstart-Baseline des PERF-001-Commits mit derselben initialen 620-m-Kamera.

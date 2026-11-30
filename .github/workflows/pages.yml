@@ -87,6 +87,54 @@ jobs:
           path: |
             perf-data/*.json
             perf-data/comparison.md
+  perf-002-comparison:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-002-viewport-streaming'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 53cec5a8d7a16559d6f0db89c0b9df11fcf7c27c
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/requirements.txt playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Matched initial camera, full 2000-m baseline
+        working-directory: baseline
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('src/demo.js')
+          s=p.read_text()
+          old='view(fitSpan(),(b[0]+b[2])/2,(b[1]+b[3])/2,0,true)'
+          assert old in s
+          p.write_text(s.replace(old,'view(620,(b[0]+b[2])/2,(b[1]+b[3])/2,40,true)'))
+          PY
+          python scripts/demo_dataset.py build
+          npm run build
+          python scripts/check-browser.py dist --metrics ../full-start.json
+      - name: Streaming 1000-m comparison
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          python scripts/demo_dataset.py build
+          npm run build
+          python scripts/check-browser.py dist --metrics streaming-start.json
+          python scripts/compare-streaming.py full-start.json streaming-start.json | tee streaming-comparison.md
+          cat streaming-comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf-002-browser-comparison
+          path: |
+            full-start.json
+            streaming-start.json
+            streaming-comparison.md
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build

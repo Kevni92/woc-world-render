@@ -13,6 +13,7 @@ const source=id=>id.split(':').slice(0,2).join(':');
 const priority=f=>polygons(f.geometry).length?0:points(f.geometry).length?1:2;
 function nearest(q,entries,predicate=()=>true,max=25){let best=null;for(const e of entries){if(!predicate(e))continue;const n=projectOnRoad(q,e.line);if(n&&n.d<=max&&(!best||n.d<best.d))best={...n,e};}return best;}
 export function railIndex(environment){const index=new GridIndex();for(const {f,p} of environment)if(p.id==='transit.track'&&railVisible(f.tags))for(const line of lines(f.geometry)){const b=bounds(line);index.add([b[0]-3,b[1]-3,b[2]+3,b[3]+3],{f,line});}return index;}
+export function transitAnchor(g){return anchor(g);}
 export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails,bridgePlan=null,terrain=null,overview=()=>{},location=()=>{}}){
  const all=environment.filter(x=>x.p.family==='transit'), own=known.filter(x=>x.p.family==='transit');
  const trackNear=(q,max=3)=>nearest(q,rails.query(q,max),e=>grade(e.f.tags)===0,max);
@@ -48,4 +49,20 @@ export function renderTransit({known,environment,ownedIds,roads,batches,stats,pu
    for(const sign of [-1,1]){const a=move(move(q,r.dir,sign*(g/2+3)),normal(r.dir),sign*(w/2+.55));if(f.tags['crossing:light']==='yes'){box('fixture',a,1.2,.12,2.4,.12);box('warning',a,2.5,.42,.55,.24,r.dir);}if(f.tags['crossing:saltire']==='yes'){box('fixture',a,1.3,.12,2.6,.12);box('crossing',a,2.75,.85,.23,.15,r.dir);}if(['full','half','double_half','yes'].includes(f.tags['crossing:barrier'])){box('fixture',a,.55,.38,1.1,.38);box('warning',a,1.8,.12,2.7,.12);}}
   }
  }
+}
+
+/** Data-only catalog from the same owned/context features; no mesh generation. */
+export function collectTransitLocations({known,environment,roads}){
+ const all=environment.filter(x=>x.p.family==='transit'),own=known.filter(x=>x.p.family==='transit'),rails=railIndex(environment),result=[];
+ const ri=new GridIndex(),order=new Map();for(const [i,r] of roads.entries())if(grade(r.f.tags)===0){ri.add(bounds(r.line),r);order.set(r,i);}
+ const roadNear=(q,max=25,foot=false)=>nearest(q,ri.query(q,max).sort((a,b)=>order.get(a)-order.get(b)),e=>foot||motorRoad(e),max);
+ const stops=all.filter(x=>x.p.id==='transit.bus').map(x=>({...x,q:anchor(x.f.geometry)})).filter(x=>x.q);
+ const winner=x=>!stops.some(o=>o.f.id!==x.f.id&&(source(x.f.id)===source(o.f.id)||(dist(x.q,o.q)<2.5&&x.f.tags.name&&x.f.tags.name===o.f.tags.name&&String(x.f.tags.ref??'')===String(o.f.tags.ref??'')))&&(priority(o.f)<priority(x.f)||priority(o.f)===priority(x.f)&&o.f.id<x.f.id));
+ for(const {f,p} of own){
+  let q=anchor(f.geometry),kind=null;if(!q)continue;
+  if(['transit.station','transit.bus_station'].includes(p.id)&&railVisible(f.tags))kind=p.id.split('.')[1];
+  if(p.id==='transit.bus'){const x=stops.find(o=>o.f.id===f.id);if(!x||!winner(x)||!railVisible(f.tags))continue;const r=roadNear(q);if(!r)continue;const n=normal(r.dir),side=(q[0]-r.p[0])*n[0]+(q[1]-r.p[1])*n[1];if(Math.abs(side)<.3)continue;if(r.d<r.e.s.widthM/2+.45)q=move(r.p,n,Math.sign(side)*(r.e.s.widthM/2+.6));kind='bus';}
+  if(p.id==='transit.crossing'){const tr=nearest(q,rails.query(q,.12),e=>grade(e.f.tags)===0,.12),r=roadNear(q,.20,true);if(!tr||!r||Math.abs(tr.dir[0]*r.dir[0]+tr.dir[1]*r.dir[1])>.94)continue;if(all.some(o=>o.p.id===p.id&&o.f.id<f.id&&points(o.f.geometry).some(a=>dist(a,q)<14&&projectOnRoad(a,r.e.line)?.d<.2)))continue;kind='crossing';}
+  if(kind)result.push({id:f.id,kind,name:f.tags.name??({station:'Bahnhof',bus_station:'Busbahnhof',bus:'Bushaltestelle',crossing:'Bahnübergang'})[kind],position:q});
+ }return result;
 }

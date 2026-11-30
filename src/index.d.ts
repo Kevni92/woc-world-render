@@ -3,7 +3,7 @@ export type XZ = [number, number];
 export type Geometry = {type:'Point';coordinates:XZ}|{type:'MultiPoint'|'LineString';coordinates:XZ[]}|{type:'MultiLineString'|'Polygon';coordinates:XZ[][]}|{type:'MultiPolygon';coordinates:XZ[][][]};
 export interface TerrainTile {version:1;frameId:string;id:string;ix:number;iz:number;samplesDm:number[]}
 export interface TerrainManifest {version:1;frameId:string;stepM:number;cellsPerTile:number;referenceM:number;tiles:{id:string;ix:number;iz:number}[]}
-export class TerrainField {constructor(manifest:TerrainManifest,options:{frameId:string;scale?:number});setTile(tile:TerrainTile):this;removeTile(id:string):boolean;setScale(scale:number):void;height(x:number,z:number,scale?:number):number;}
+export class TerrainField {constructor(manifest:TerrainManifest,options:{frameId:string;scale?:number});setTile(tile:TerrainTile):this;tileIds(chunk:WorldChunk,pad?:number):Set<string>;requiredTiles(chunk:WorldChunk):Set<string>;hasCoverage(x:number,z:number):boolean;removeTile(id:string):boolean;setScale(scale:number):void;height(x:number,z:number,scale?:number):number;}
 export function loadTerrain(base:string|URL,frameId:string,scale?:number,fetcher?:typeof fetch):Promise<TerrainField>;
 export interface WorldFeature {id:string;tags:Record<string,string>;geometry:Geometry}
 export interface WorldChunk {version:1;id:string;frameId:string;features:WorldFeature[];context?:WorldFeature[]}
@@ -36,3 +36,12 @@ export class WorldRenderer {
  getStats():{chunks:number;features:number;details:({id:string}&ChunkStats)[]};
  dispose():void;
 }
+
+export type CellBounds=[number,number,number,number];
+export interface ChunkIndexEntry {id:string;bounds:CellBounds;featureBounds:CellBounds;cellBounds:CellBounds;featureCount:number;contextCount:number;sizeBytes:number}
+export interface ChunkIndex {version:1;manifestVersion:2;chunkSizeM:number;frameId:string;bounds:CellBounds;chunks:ChunkIndexEntry[]}
+export interface StreamStats {idle:number;queued:number;fetching:number;compiling:number;ready:number;failed:number;desired:number;active:number;settled:boolean;desiredIds:string[];readyIds:string[]}
+export class ChunkStreamingController {constructor(options:{index:ChunkIndex;load:(meta:ChunkIndexEntry,options:{signal:AbortSignal})=>Promise<WorldChunk>;prepare?:(chunk:WorldChunk,signal:AbortSignal)=>Promise<()=>void>;mount:(chunk:WorldChunk)=>void;unmount:(id:string)=>void;onChange?:(id:string,state:string)=>void;concurrency?:number;maxReady?:number;yieldFrame?:()=>Promise<void>;retryMs?:number;maxRetries?:number});update(visible:CellBounds,focus:XZ,options?:{overview?:boolean;forced?:string[]}):void;stats():StreamStats;dispose():void;}
+export class TerrainTilePool {constructor(options:{load:(id:string,signal:AbortSignal)=>Promise<TerrainTile>;mount:(tile:TerrainTile)=>void;unmount:(id:string)=>void;concurrency?:number});acquire(ids:Iterable<string>,signal?:AbortSignal):Promise<()=>void>;}
+export function projectedBounds(corners:{origin:number[];direction:number[]}[],heightRange:[number,number],margin?:number):CellBounds;
+export function rankChunks(index:ChunkIndex,visible:CellBounds,focus:XZ,limit?:number,forced?:string[]):ChunkIndexEntry[];

@@ -2,6 +2,7 @@ import {cp,mkdir,rm,readFile,writeFile,access,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildCatalog} from './build-catalog.mjs';
 import {validateChunkIndex} from '../src/chunk-index.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const args=process.argv.slice(2),size=args.length===2&&args[0]==='--chunk-size'&&[2000,1000,500,250].includes(Number(args[1]))?Number(args[1]):null;
@@ -37,4 +38,7 @@ const snapshot=JSON.parse(await readFile(resolve(root,region.snapshotPbf.replace
 if(manifest.snapshotSha256!==snapshot.snapshotSha256||!manifest.snapshotSha256)throw Error('Generierte Chunks passen nicht zum PBF-Snapshot. Python scripts/demo_dataset.py build ausführen.');
 if(region.terrain){let present=true;try{await access(resolve(root,region.terrain.snapshot));}catch{present=false;}if(!present||!manifest.terrain||createHash('sha256').update(await readFile(resolve(root,region.terrain.snapshot))).digest('hex')!==manifest.terrain.snapshotSha256)throw Error('Terrain-Snapshot und generierte Chunks stimmen nicht überein. Dataset build ausführen.');}
 await cp(dataDir,resolve(dist,'demo-data'),{recursive:true});
+await access(resolve(dist,'demo-data/overview.json'));
+const catalog=buildCatalog(resolve(dist,'demo-data'),manifest,JSON.parse(await readFile(resolve(root,'render-config.json'),'utf8')));
+console.log('Compact catalog:',catalog.businesses.length,'businesses,',catalog.transit.length,'transit locations');
 await writeFile(resolve(dist,'.nojekyll'),'');console.log('Static demo ready in dist/');
