@@ -1,0 +1,7 @@
+node_modules/
+dist/
+demo-data/
+*.osm.pbf
+__pycache__/
+.venv/
+demo-source/

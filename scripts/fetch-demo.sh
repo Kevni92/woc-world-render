@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p demo-source
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+url=$(python -c 'import json;print(json.load(open("demo-region.json"))["source"])')
+curl --fail --location --retry 3 --retry-delay 2 --max-time 600 "$url" -o "$work/region.osm.pbf"
+sha=$(sha256sum "$work/region.osm.pbf" | cut -d' ' -f1)
+# Wide extraction halo ensures multipolygons and coastline ways can be assembled before AOI clipping.
+bbox=$(python -c 'import json; a=json.load(open("demo-region.json"))["bboxWgs84"];print(",".join(map(str,[a[0]-.035,a[1]-.035,a[2]+.035,a[3]+.035])))')
+osmium extract --strategy smart --bbox "$bbox" "$work/region.osm.pbf" -o "$work/eckernfoerde.osm.pbf"
+python scripts/import_osm.py "$work/eckernfoerde.osm.pbf" --source-sha "$sha" --output "$work/demo-data"
+# Only publish after a successful import; failed runs cannot leave a partial snapshot.
+rm -rf demo-data
+mv "$work/demo-data" demo-data
+mv "$work/eckernfoerde.osm.pbf" demo-source/eckernfoerde.osm.pbf
+printf '%s  %s\n' "$sha" "$url" > demo-source/region-source-sha256.txt

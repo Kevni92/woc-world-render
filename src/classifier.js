@@ -1,0 +1,45 @@
+// Data-only OSM classification. No Three.js or database dependency.
+export const geometryKind = type => ({Point:'point',MultiPoint:'point',LineString:'line',MultiLineString:'line',Polygon:'polygon',MultiPolygon:'polygon'})[type];
+const own = (o,k) => Object.hasOwn(o,k);
+export function validateConfig(config){
+ if(config?.version!==1||config.units!=='meters'||config.fallback!=='skip'||!config.profiles||!Array.isArray(config.rules)||!config.theme) throw Error('Invalid render-config v1');
+ const families=new Set(['road','building','area','tree','water','prop']);
+ for(const [id,p] of Object.entries(config.profiles)){
+  if(!families.has(p.family)||!/^#[0-9a-f]{6}$/i.test(p.night)||!/^#[0-9a-f]{6}$/i.test(p.day))throw Error(`Invalid profile ${id}`);
+  if(p.family==='road'&&(!(p.widthM>0)||!(p.sidewalkM>=0)||!(p.lightSpacingM>=0)))throw Error(`Invalid road ${id}`);
+  if(['building','tree'].includes(p.family)&&!(p.heightM>0))throw Error(`Invalid height ${id}`);
+  if(p.family==='area'&&(!(p.treeSpacingM>=0)||(p.treeProfile&&p.treeProfile!=='mixed'&&config.profiles[p.treeProfile]?.family!=='tree')))throw Error(`Invalid area ${id}`);
+ }
+ for(const [i,r] of config.rules.entries()){
+  if(!own(config.profiles,r.profile)||!Array.isArray(r.geometry)||!r.geometry.length||r.geometry.some(x=>!['point','line','polygon'].includes(x))||!r.match||!Object.keys(r.match).length)throw Error(`Invalid rule ${i}`);
+  for(const v of Object.values(r.match)) if(!(typeof v==='string'||(Array.isArray(v)&&v.length&&v.every(x=>typeof x==='string'))))throw Error(`Invalid selector ${i}`);
+ }
+ return config;
+}
+export function classify(feature,config){
+ const tags=feature.tags??{},kind=geometryKind(feature.geometry?.type);
+ for(const r of config.rules){if(!r.geometry.includes(kind))continue;
+  if(Object.entries(r.match).every(([k,v])=>own(tags,k)&& (v==='*'?tags[k]!==''&&tags[k]!=='no':Array.isArray(v)?v.includes(tags[k]):tags[k]===v)))return {id:r.profile,...config.profiles[r.profile]};
+ }return null;
+}
+export function metres(value){if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;if(typeof value!=='string')return null;const m=value.trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|')?$/i);if(!m)return null;const n=Number(m[1].replace(',','.'))*(m[2]&&m[2]!=='m'?.3048:1);return n>0?n:null;}
+export function buildingStyle(tags,p){const height=metres(tags.height),levels=metres(tags['building:levels']);return {heightM:Math.min(300,Math.max(2,height??(levels?levels*3.1:p.heightM))),roof:tags['roof:shape']?(['gabled','gable'].includes(tags['roof:shape'])?'gable':'flat'):p.roof,heightSource:height?'osm-height':levels?'osm-levels':'profile'};}
+export function roadStyle(tags,p,urban=false){
+ const highway=tags.highway,fast=['motorway','motorway_link','trunk','trunk_link'].includes(highway),path=p.id==='road.path';
+ let sidewalk=tags.sidewalk==='no'||tags.sidewalk==='none'||tags.sidewalk==='separate'||fast||path?0:p.sidewalkM;
+ if(['both','yes','left','right'].includes(tags.sidewalk)&&!path&&!fast)sidewalk=Math.max(1.2,sidewalk);
+ // Explicit one-sided sidewalk is retained; inferred widths are deliberately conservative.
+ const left=tags.sidewalk==='right'||tags['sidewalk:left']==='no'||tags['sidewalk:left']==='separate'?0:tags['sidewalk:left']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
+ const right=tags.sidewalk==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
+ const lanes=metres(tags.lanes),width=metres(tags.width)??(lanes&&!path?lanes*3.1:p.widthM);
+ const lit=tags.lit==='yes'||(tags.lit!=='no'&&!fast&&urban&&p.lightSpacingM>0);
+ return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||tags.sidewalk||tags['sidewalk:left']==='yes'?left:0,rightM:urban||tags.sidewalk||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:p.markings&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
+}
+export function validateChunk(chunk,frameId){
+ if(chunk?.version!==1||typeof chunk.id!=='string'||!chunk.id||chunk.frameId!==frameId||!Array.isArray(chunk.features))throw Error('Invalid chunk or mismatched coordinate frame');
+ const ids=new Set();const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+ const line=p=>Array.isArray(p)&&p.length>=2&&p.every(point);
+ const polygon=p=>Array.isArray(p)&&p.length>0&&p.every(r=>Array.isArray(r)&&r.length>=4&&r.every(point)&&r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]);
+ if(chunk.context!==undefined&&!Array.isArray(chunk.context))throw Error('Invalid context');for(const f of [...chunk.features,...(chunk.context??[])]){if(typeof f.id!=='string'||!f.id||ids.has(f.id)||!f.tags||typeof f.tags!=='object'||Object.values(f.tags).some(v=>typeof v!=='string'))throw Error(`Invalid/duplicate feature: ${f.id}`);ids.add(f.id);const g=f.geometry,c=g?.coordinates;const multi=(test)=>Array.isArray(c)&&c.length>0&&c.every(test);if(!({Point:()=>point(c),MultiPoint:()=>multi(point),LineString:()=>line(c),MultiLineString:()=>multi(line),Polygon:()=>polygon(c),MultiPolygon:()=>multi(polygon)}[g?.type]?.()))throw Error(`Invalid geometry: ${f.id}`);}
+ return chunk;
+}

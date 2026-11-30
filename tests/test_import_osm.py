@@ -1,0 +1,19 @@
+import unittest,sys,tempfile,json
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+from import_osm import sea_from_coast,local_geometry,assign_chunks
+from shapely.geometry import box,LineString,Point,Polygon
+class ImportTests(unittest.TestCase):
+    def test_directed_coast(self):
+        b=box(0,0,100,100); sea=sea_from_coast(b,[LineString([(60,-10),(60,110)])]);self.assertAlmostEqual(sea.area,4000);self.assertTrue(sea.contains(Point(90,40)));self.assertFalse(sea.contains(Point(10,40)))
+    def test_coastal_island(self):
+        b=box(0,0,100,100); sea=sea_from_coast(b,[LineString([(40,-5),(40,105)]),LineString([(65,40),(75,40),(75,50),(65,50),(65,40)])]);self.assertAlmostEqual(sea.area,5900);self.assertFalse(sea.contains(Point(70,45)))
+    def test_incomplete_coast_fails(self):
+        with self.assertRaises(ValueError):sea_from_coast(box(0,0,100,100),[LineString([(60,5),(60,90)])])
+    def test_hole_and_axis(self):
+        g=Polygon([(100,100),(120,100),(120,120),(100,120)],holes=[[(105,105),(110,105),(110,110),(105,110)]]);local=local_geometry(g,(100,100));self.assertEqual(local['type'],'Polygon');self.assertEqual(len(local['coordinates']),2);self.assertIn([20.0,-20.0],local['coordinates'][0])
+    def test_chunk_ownership(self):
+        geo=[LineString([(0,0),(140,0)]),Polygon([(95,-5),(105,-5),(105,5),(95,5)])];f=[{'id':'r','tags':{'highway':'primary'},'geometry':local_geometry(geo[0],(0,0))},{'id':'b','tags':{'building':'house'},'geometry':local_geometry(geo[1],(0,0))}];
+        with tempfile.TemporaryDirectory() as d:
+            manifest=assign_chunks(f,geo,{'chunkSizeM':100},(0,0),'frame',Path(d),box(0,-100,200,100));chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest];self.assertEqual(sorted(x['id'] for c in chunks for x in c['features']),['b','r']);self.assertTrue(any(c['context'] for c in chunks));self.assertTrue(all(c['frameId']=='frame' for c in chunks))
+if __name__=='__main__':unittest.main()

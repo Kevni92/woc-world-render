@@ -1,13 +1,10 @@
 {
-  "name": "woc-tactical-map-prototype",
+  "name": "woc-world-render",
+  "version": "0.3.0",
   "private": true,
-  "version": "0.2.0",
   "type": "module",
-  "scripts": {
-    "start": "node server.mjs",
-    "check": "node --check map.js && node --check world.js && node --check server.mjs && node --check details.js && node --test details.test.js"
-  },
-  "dependencies": {
-    "three": "0.180.0"
-  }
+  "exports": {".": {"types":"./src/index.d.ts","import":"./src/world-renderer.js"},"./classifier":"./src/classifier.js","./chunk-source":"./src/chunk-source.js","./config":"./render-config.json"},
+  "scripts": {"start":"node scripts/build.mjs && node server.mjs","build":"node scripts/build.mjs","check":"node scripts/check.mjs","test":"node --test details.test.js tests/*.test.js"},
+  "dependencies": {"three":"0.180.0"},
+  "engines":{"node":">=22"}
 }

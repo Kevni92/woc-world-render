@@ -1,64 +1,72 @@
-# Project WOC – Tactical Map Render Lab V2
+# WOC World Render — 0.3 (Render Lab)
 
-Eigenständiger visueller Three.js-Prototyp, inspiriert von den generierten Breakwater-Konzeptbildern. Kein Eingriff in das WOC-Repository oder die Simulation.
+Abstrakter, eigenständiger Three.js-Kartenrenderer für Project WOC. Er erhält geografische Geometrien und OSM-Tags in metrischen Chunks, nicht PostgreSQL-Verbindungen, Spiellogik oder fest verdrahtete Karten. Der originale V2-Prototyp bleibt unter `/legacy/` als Vergleich erhalten (Commit `463fd40d254ca2140229b3bccf6d58fca8a1930b`).
 
-## Start (Windows / VS Code)
+## Ausprobieren
 
-ZIP entpacken, den Ordner im Terminal öffnen:
+- GitHub Pages (nach erfolgreichem Deployment): https://kevni92.github.io/woc-world-render/
+- Lokal: Node.js 22+, `npm install`, `npm start`, http://127.0.0.1:8000/.
+- Maus: Scrollen zum Zoomen, links ziehen zum Verschieben, rechts ziehen zum Drehen/Neigen. Schalter für Tag/Nacht, Bloom und Wolken. `legacy/` zeigt die unveränderte Stilbasis; lediglich Modulpfade wurden für das Hosting angepasst.
+- Die Demo verwendet lokale, versionierte Three.js-Module (kein CDN zur Laufzeit). Kein PostGIS-Zugang und keine Zugangsdaten im Browser.
 
-```sh
-npm install
-npm start
+## Bibliothek und Konfiguration
+
+`src/world-renderer.js` exportiert `WorldRenderer`. Die Anwendung besitzt die Three.js-Szene, Kamera, Beleuchtung, Renderloop und Postprocessing. Der Renderer besitzt die erzeugten Chunk-Gruppen und Materialien. `src/index.d.ts` beschreibt den JavaScript-Vertrag für TypeScript-Verbraucher (Three.js-Typen im Verbrauchsprojekt installieren). Ein PostGIS-Adapter benötigt nur einen HTTP-Dienst mit dem unten definierten Vertrag; `HttpChunkSource` lädt versionierte JSON-Chunks mit AbortSignal. Die tatsächliche WOC-Backend-API ist noch nicht angebunden.
+
+```js
+import { WorldRenderer } from './src/world-renderer.js';
+import { HttpChunkSource } from './src/chunk-source.js';
+const style = await fetch('./render-config.json').then(r => r.json());
+const map = new WorldRenderer(scene, style, {frameId: manifest.frameId, groundBounds: manifest.bounds});
+const source = new HttpChunkSource('/api/world/chunks/');
+map.setChunk(await source.load('c_0_0'));
+// Pro Frame (spanM = vertikal sichtbare Weltspanne, nicht Kameraentfernung)
+map.update({spanM: 300, focus: [0, 0], seconds: performance.now()/1000});
+map.setNight(true);
+map.removeChunk('c_0_0');
+// Bei Weltwechsel: map.dispose();
 ```
 
-Browser: http://127.0.0.1:8000
+`render-config.json` ist die zentrale Style-Datei. Regeln sind geordnet, die **erste passende Regel gewinnt**. `geometry` unterscheidet point/line/polygon, `match` enthält AND-Bedingungen, Listen sind OR-Werte, `*` bedeutet vorhandener, nicht leerer Tag (außer `no`). Fehlende/ unbekannte Profile werden nicht durch willkürliche Modelle ersetzt; nicht klassifizierte Features werden gezählt. Neue OSM-Tag-Zuordnungen benötigen keine neue Geometriefunktion. Neue Mesh-Familien/Shape-Implementierungen benötigen dagegen eine Renderer-Erweiterung.
 
-Alternativ ohne Installation: `npm start` (Three.js wird dann von einem CDN geladen, Internet nötig). Oder `python -m http.server 8000 --bind 127.0.0.1` für die CDN-Variante. Nach der Installation arbeitet `npm start` mit lokalen Three.js-Modulen, ohne CDN. Die Demo benötigt WebGL 2. Port 8000 lässt sich über die Umgebungsvariable PORT ändern.
+| Profil | Beispiele OSM | Standard-Fahrbahn | Laternenabstand innerorts |
+|---|---|---:|---:|
+| road.arterial | motorway, trunk, primary, *_link | 12 m | 29 m |
+| road.collector | secondary, tertiary, unclassified | 8 m | 43 m |
+| road.local | residential, living_street, road | 5,8 m | 62 m |
+| road.service | service, track, busway | 4 m | keine ohne explizite Beleuchtung |
+| road.path | footway, cycleway, path, steps | 1,8 m | keine ohne explizite Beleuchtung |
 
-## Neu in V2 – Map Detail Pass
+Die Breiten, Höhen, Abstände, Farben, Baumdichten und LOD-Schwellen sind **visuelle Startwerte**. `width`, `lanes`, `sidewalk`, `lit`, `surface`, `height`, `building:levels`, `roof:shape`, `leaf_type` und `genus` verfeinern sie. `lit=no` verhindert generierte Lampen, Autobahnen erhalten ohne explizites `lit=yes` keine Lampen; tatsächliche OSM-Lampen haben Vorrang. Aus 25 highway-Werten werden fünf Renderprofile. Weitere Profile: sechs Gebäudeklassen, drei Baumformen, Flächenprofile für Wälder/Parks/Wiesen/Strände/Landnutzung, Meer/See/Fluss, Ampeln, Zebrastreifen und Stege. Tags selbst bleiben unverändert; `woc:surface=sea` ist ein ausdrücklich abgeleitetes Importtag.
 
-- Straßen: Gehwege innerhalb der vorhandenen Straßenbreite, Bordsteinkanten, dunkle Fahrbahnen, goldene taktische Hauptstraßenakzente. Alle Straßenlayer netzweit gezeichnet, damit Kreuzungen zusammenhängend bleiben.
-- 73 prozedurale Zebrastreifen an 20 Kreuzungen mit Hauptstraßenbeteiligung. Dekorative Low-Poly-Ampeln an geeigneten Hauptstraßen-Zufahrten; keine Verkehrssimulation und keine echten Signalphasen.
-- Strände: gemeinsame gerundete Renderkontur für sandige Küstenabschnitte, Land und Wasser-Distanzfeld; feuchter/trockener Sand, dezente Materialvariation, kleine Steine. Hafenmauern bleiben kantig.
-- Grün: gerundete Konturen, Farbvariation, kurvige Parkwege auf ausreichend großen Flächen, Büsche und Bäume. Platzierungsprüfungen vermeiden Straßen und Gebäude; Dekorationen verändern keine Navigation.
-- Wolken: prozedurale, langsam driftende, transparente World-Space-Sprites mit weichem Zoom-Fade. Keine externen Bildassets.
+## Chunk-Vertrag v1
 
-| Sichtbare vertikale Weltspanne | Detail |
-|---|---|
-| unter 330 m | Ampeln und Zebrastreifen |
-| 330 bis unter 590 m | Zebrastreifen ohne Ampeln |
-| unter 550 m | Kleine Naturdekoration |
-| unter 900 m | Mittelmarkierungen und Parkwege |
-| ab 1080 m | Wolken faden ein, volle Demo-Deckkraft ab 1550 m |
+Alle Koordinaten sind `[x,z]` in **Metern**, x nach Osten, z nach Süden. Ein gemeinsamer `frameId` identifiziert Projektion und Weltursprung; keine WGS84-Gradkoordinaten und keine einzelnen lokalen Chunk-Origins. Die Demo benutzt ETRS89 / UTM 32N (EPSG:25832), mit einem lokalen Offset. Polygonringe sind geschlossen, Löcher sind separate Ringe, Multi-Geometrien werden unterstützt. Die PostGIS-Seite transformiert und validiert vor dem Export. IDs pro renderbarem Feature/Teil sind stabil und eindeutig.
 
-Gehwege und Bordsteine bleiben als Teil des Straßenkörpers erhalten. Die Knöpfe „Nahansicht“ (200 m) und „Übersicht“ (1550 m) zeigen die neuen Details bzw. die Wolken. Ampeln/Zebrastreifen und Wolken sind separat deaktivierbar. Alle Schwellen sind Prototypwerte in `details.js` und können angepasst werden.
+```json
+{"version":1,"id":"c_0_0","frameId":"world-v1","features":[{"id":"way:123:line:0","tags":{"highway":"secondary","lit":"yes"},"geometry":{"type":"LineString","coordinates":[[0,0],[60,5]]}}],"context":[]}
+```
 
-## Bedienung
+**Ownership:** ein Feature wird vollständig genau einem Chunk zugeordnet. Große Features können über Chunkgrenzen reichen. Der Index muss reale Feature-Bounds liefern, damit sie bei räumlicher Auswahl nicht verschwinden. `context` enthält optionale nicht gerenderte Nachbarfeatures für Platzierung/Vermeidung von Straßen/Gebäuden/Wasser, nicht doppelte renderbare IDs. Die Bibliothek verweigert doppelte Ownership, Frame-Mismatch und invalide Ringe. `setChunk` ersetzt einen bereits geladenen Chunk; `removeChunk` gibt Chunk-Geometrien und Instanzdaten frei; `dispose` auch gemeinsame Materialien und Texturen. Es werden keine Datenbankzugriffe aus Three.js ausgelöst.
 
-- Mausrad: auf Cursorposition zoomen
-- Linke Maustaste ziehen: Karte verschieben
-- Rechte Maustaste oder Umschalt + linke Maustaste ziehen: drehen, neigen
-- Automatische Neigung: flache Übersicht, geneigte Nahsicht
-- Tag/Nacht, Bloom, Vegetation und Wasserlinien: links umschaltbar
-- Gebäude oder Orte anklicken: Demo-Infofenster
-- Nahansicht: Café Tide / Markthalle; Übersicht: gesamter Stadtausschnitt
+Die Demo lädt alle Chunks ihres begrenzten Kartenausschnitts; viewportbasiertes Streaming, Request-Scheduling, Frustum-/Distanzselektion der Chunks und Speichermessungen sind nächste Integrationsschritte. Es gibt keine Framezeit-Garantie für große Karten.
 
-## Inhalt
+## Grafik
 
-- `world.js`: renderrelevante Breakwater-Daten aus `content/public/worlds/breakwater/world.json` und `visual.json` (main, Abruf 30.11.2026). 40 Gebäude mit echten Höhen/Grundrissen, 13 Straßen, 6 Orte, fünf Grünflächen, 18 zusätzliche Flächen, zwei Stege. Navigation und Simulationsdaten absichtlich nicht übernommen. Gebäudeprofile vereinfacht; künstliche Außenränder des Landes visuell fortgeführt.
-- `map.js`: Three.js-Szene, OrthographicCamera, Render-LOD, Schatten, Fensterinstanzen, Bauminstanzen, Straßenkonturen, Weltkoordinaten-Distanzfeld für Wasser, Bloom über EffectComposer, Markerprojektion und Auswahl.
-- `details.js`: reine Geometrie-Helfer für Rundung, Kreuzungen, Wegabtastung und LOD. `details.test.js`: sechs Node-Tests.
-- `index.html`: isoliertes HTML/CSS-HUD. Markerpositionen der drei Beispielcharaktere sind reine illustrative Platzhalter, keine Simulationsprojektion.
-- `server.mjs`: lokaler HTTP-Server, keine Backend- oder Simulationsabhängigkeit.
+Tactical Night: matter blaugrauer Asphalt statt orange leuchtender Straßen, Gehwege/Bordsteine, dezente Lichtinseln aus Laternen, Fenster und POI-Akzente. Prozedurale Laternen, Fenster, Baumkronen und Stämme werden als Instanzen gezeichnet; Polygon-/Straßengeometrie wird nach Material pro Chunk gebündelt. Gebäude werden abhängig vom Zoom abgeflacht, Fenster/Ampeln/Laternen ausgeblendet, Wolken nur in der Fernansicht eingeblendet. Tag-/Nachtfarben sind Materialrollen und keine zweite Spiellogik. Dachprofile sind auf Flachdach und Satteldach für passende Rechteckgrundrisse beschränkt. Unbekannte Dachformen fallen auf Flachdach zurück. Reale OSM-Geometrien werden nicht willkürlich geglättet; sie folgen der Quelle. Die V2-Küsten-Distanztextur, Stranddetails und Parkwege sind noch nicht vollständig in die allgemeine Bibliothek portiert (Küstenbänder statt kontinuierlicher Tiefe). Keine Geländehöhen, Verkehrssimulation oder vollständig topologisch vereinigten Straßenkreuzungen; Brücken/Layer nur einfache visuelle Höhenstaffelung, Tunnel werden ausgeblendet. Beleuchtung ist angenähert, keine tausenden echten PointLights.
 
-## Übernahme in den bestehenden WOC-Renderer (Entwurf)
+## Reale OSM-Demo: Eckernförde, Schleswig-Holstein
 
-1. Theme-Variante `tactical` mit Tag-/Nachtfarbrollen definieren. Geometrie und IDs aus bestehenden World Packages unverändert lassen.
-2. Straßen-/Wasser-Akzente und emissive Fassadenfenster als optionale visuelle Parameter ergänzen. Bloom nur als Clientoption, nicht als Voraussetzung für Lesbarkeit.
-3. Vorhandenen Kamerapfad und die LOD-Regeln verwenden, statt diese Demo-Kamera zu kopieren. Vegetation deterministisch auf zulässigen Grünflächen erzeugen, mit Instancing.
-4. Licht-/Materialwechsel aus der autoritativen Spieluhr ableiten; HTML-Marker, C++-Core, Navigation und Simulationsvertrag unverändert lassen.
-5. Visuelle Vergleichsscreenshots und Performance (Framezeit, Draw Calls, Geometrie) auf Breakwater und einer importierten dichten 5×5-km-Welt messen. Erst danach Effekte standardmäßig aktivieren. Für große Karten Geometrie bündeln und räumlich gruppieren; die Demo ist kein optimierter Großkartenrenderer.
+Die Bounding Box in `demo-region.json` (`west,south,east,north`) enthält die Eckernförder Bucht (Ostsee), Windebyer Noor, Stadtgebiet, Altenhof/Goossee und Küstenwald. OSM-Rohdatenquelle: [Geofabrik Schleswig-Holstein](https://download.geofabrik.de/europe/germany/schleswig-holstein/index.html). [Ausschnitt auf OpenStreetMap](https://www.openstreetmap.org/?minlon=9.775&minlat=54.437&maxlon=9.908&maxlat=54.505).
 
-## Prüfstand V2
+CI lädt einen regionalen `.osm.pbf`-Extrakt, schneidet mit `osmium extract --strategy smart` einen kleinen Ausschnitt mit Halo aus, wandelt ihn mit Pyosmium/Shapely/PyProj in metrische Chunks um und erzeugt aus gerichteten OSM-Küstenlinien ein Meerpolygon. Multipolygonlöcher werden erhalten. Unvollständige/mehrdeutige Küste bricht den Import ab, statt beliebige Wasserflächen zu erfinden. Der Import prüft, dass Straßen, Gebäude, Wald, Wasserpolygone und Meer enthalten sind. Die GeoJSON-ähnlichen Chunks behalten OSM-Tags und sind als Datenbestand im Pages-Artefakt abrufbar; der PBF-Ausschnitt wird als separates Actions-Artefakt angeboten. Quelle/Bounding Box/Hash/Lizenz/Fehlerzahlen stehen in `demo-data/index.json`. OSM-Daten: © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright); kein Anspruch auf Vollständigkeit oder Aktualität. Importierte Daten nicht als proprietären Content ausgeben.
 
-`npm run check`: JavaScript-Syntax und sechs Node-Tests erfolgreich (unveränderte Quelldaten, Rundung, Hafenkonturen, Kreuzungen, Wegabtastung und LOD). `world.js` ist bytegleich zur V1. Der lokale HTTP-Server wurde mit den neuen Dateien geprüft. Ein echter WebGL-Renderlauf ist nicht verifiziert: DNS/Netzwerkzugriff zur npm-Registry ist in der Erstellungsumgebung nicht verfügbar, Three.js ist dort nicht installiert. Keine FPS-Aussage; die Demo ist kein optimierter Großkartenrenderer. Kein Eingriff in GitHub oder in die C++-Simulation.
+Lokal (Linux/WSL, mit Osmium CLI und Python 3.12): `python -m pip install -r scripts/requirements.txt`, `bash scripts/fetch-demo.sh`, danach `npm start`. Vorhandene OSM-Datei mit `python scripts/import_osm.py ausschnitt.osm.pbf` verarbeiten, wenn sie die AOI und Küsten-Halo enthält. `demo-data/` und Roh-PBF werden absichtlich nicht ins Git eingecheckt. Der aktuelle Geofabrik-Latest-Stand ist variabel, der Hash identifiziert den tatsächlich geladenen Snapshot. In CI wird ein fertiger Snapshot gecacht; manuelles Workflow-Dispatch mit `refresh_osm=true` erzeugt eine aktuelle Version für diesen Lauf.
+
+## CI / Pages
+
+Workflow `.github/workflows/pages.yml` testet JS/Three.js und die Python-Geometrie, lädt/generiert die OSM-Demo, prüft deren Renderprofile, erstellt eine statische Site in `dist/` und veröffentlicht mit GitHub Pages. Ist der externe OSM-Download/Import nicht möglich, wird ein Warnhinweis ausgegeben und nur Breakwater veröffentlicht, nicht erfundene OSM-Daten. Die Preview wird zusätzlich als Actions-Artefakt abgelegt. Einmalig im Repository **Settings → Pages → Source → GitHub Actions** einstellen und ggf. den Workflow erneut ausführen. Die Site ist öffentlich, keine privaten Datenbankdaten einbauen.
+
+## Tests / Grenzen
+
+Lokal: `npm run check`, `python -m unittest discover -s tests -p 'test_*.py'`. 12 Node-Tests und 5 Python-Tests liefen erfolgreich; der zusätzliche Three.js-Szenentest ist ohne installiertes Three.js lokal übersprungen. CI verlangt Three.js und lässt den Szenentest nicht überspringen. Der echte PBF-Import und visuelle WebGL-/Performance-Tests waren in der netzwerkisolierten Entwicklungsumgebung nicht ausführbar. CI-Ausführung und Pages-Freischaltung gesondert prüfen. Keine Änderungen an `project-woc` oder dessen Simulation. Keine Produktionsfreigabe.

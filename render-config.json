@@ -1,0 +1,783 @@
+{
+  "version": 1,
+  "units": "meters",
+  "fallback": "skip",
+  "theme": {
+    "backgroundNight": "#081725",
+    "backgroundDay": "#b5c3c6",
+    "groundNight": "#172c3d",
+    "groundDay": "#b2bdbe",
+    "sidewalkNight": "#526573",
+    "sidewalkDay": "#c4c8c6",
+    "curbNight": "#273847",
+    "curbDay": "#8b999d",
+    "windowNight": "#142330",
+    "windowDay": "#597383",
+    "lampColor": "#ffe1ae",
+    "cloudStartM": 1800,
+    "cloudFullM": 4200,
+    "treeSpanM": 1500,
+    "windowSpanM": 450,
+    "lampSpanM": 450,
+    "signalSpanM": 300,
+    "crossingSpanM": 600,
+    "markingSpanM": 850,
+    "fullHeightSpanM": 350,
+    "flatSpanM": 2300
+  },
+  "profiles": {
+    "road.arterial": {
+      "family": "road",
+      "widthM": 12,
+      "sidewalkM": 2.3,
+      "lightSpacingM": 29,
+      "markings": true,
+      "night": "#354450",
+      "day": "#797f83",
+      "surface": "asphalt"
+    },
+    "road.collector": {
+      "family": "road",
+      "widthM": 8,
+      "sidewalkM": 1.8,
+      "lightSpacingM": 43,
+      "markings": true,
+      "night": "#303f4b",
+      "day": "#868b8e",
+      "surface": "asphalt"
+    },
+    "road.local": {
+      "family": "road",
+      "widthM": 5.8,
+      "sidewalkM": 1.4,
+      "lightSpacingM": 62,
+      "markings": false,
+      "night": "#283846",
+      "day": "#909597",
+      "surface": "asphalt"
+    },
+    "road.service": {
+      "family": "road",
+      "widthM": 4.0,
+      "sidewalkM": 0.4,
+      "lightSpacingM": 0,
+      "markings": false,
+      "night": "#293944",
+      "day": "#a0a19a",
+      "surface": "asphalt"
+    },
+    "road.path": {
+      "family": "road",
+      "widthM": 1.8,
+      "sidewalkM": 0,
+      "lightSpacingM": 0,
+      "markings": false,
+      "night": "#485047",
+      "day": "#b7ae96",
+      "surface": "path"
+    },
+    "building.house": {
+      "family": "building",
+      "heightM": 8,
+      "roof": "gable",
+      "night": "#42617b",
+      "day": "#92a8b7",
+      "litWindowRatio": 0.25
+    },
+    "building.apartments": {
+      "family": "building",
+      "heightM": 15,
+      "roof": "flat",
+      "night": "#456782",
+      "day": "#a1b3c0",
+      "litWindowRatio": 0.35
+    },
+    "building.commercial": {
+      "family": "building",
+      "heightM": 12,
+      "roof": "flat",
+      "night": "#53758e",
+      "day": "#a6b8c4",
+      "litWindowRatio": 0.48
+    },
+    "building.industrial": {
+      "family": "building",
+      "heightM": 8,
+      "roof": "flat",
+      "night": "#3b586e",
+      "day": "#879eac",
+      "litWindowRatio": 0.12
+    },
+    "building.special": {
+      "family": "building",
+      "heightM": 15,
+      "roof": "gable",
+      "night": "#5a7185",
+      "day": "#bab9ad",
+      "litWindowRatio": 0.1
+    },
+    "building.generic": {
+      "family": "building",
+      "heightM": 8,
+      "roof": "flat",
+      "night": "#405e78",
+      "day": "#93a5b5",
+      "litWindowRatio": 0.23
+    },
+    "tree.broadleaf": {
+      "family": "tree",
+      "shape": "broadleaf",
+      "night": "#285844",
+      "day": "#62954f",
+      "heightM": 9
+    },
+    "tree.conifer": {
+      "family": "tree",
+      "shape": "conifer",
+      "night": "#244f42",
+      "day": "#4c8155",
+      "heightM": 12
+    },
+    "tree.palm": {
+      "family": "tree",
+      "shape": "palm",
+      "night": "#32684b",
+      "day": "#6c9c58",
+      "heightM": 8
+    },
+    "area.forest.conifer": {
+      "family": "area",
+      "night": "#163d32",
+      "day": "#557d50",
+      "treeSpacingM": 14,
+      "treeProfile": "tree.conifer"
+    },
+    "area.forest.broadleaf": {
+      "family": "area",
+      "night": "#204733",
+      "day": "#658e51",
+      "treeSpacingM": 14,
+      "treeProfile": "tree.broadleaf"
+    },
+    "area.forest.mixed": {
+      "family": "area",
+      "night": "#1c4033",
+      "day": "#587f4e",
+      "treeSpacingM": 14,
+      "treeProfile": "mixed"
+    },
+    "area.park": {
+      "family": "area",
+      "night": "#28503b",
+      "day": "#8ab378",
+      "treeSpacingM": 40,
+      "treeProfile": "tree.broadleaf"
+    },
+    "area.orchard": {
+      "family": "area",
+      "night": "#365239",
+      "day": "#79945c",
+      "treeSpacingM": 16,
+      "treeProfile": "tree.broadleaf"
+    },
+    "area.grass": {
+      "family": "area",
+      "night": "#304e3e",
+      "day": "#9db57f",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.farm": {
+      "family": "area",
+      "night": "#4a5141",
+      "day": "#b2ac73",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.scrub": {
+      "family": "area",
+      "night": "#34513c",
+      "day": "#87975d",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.wetland": {
+      "family": "area",
+      "night": "#31514e",
+      "day": "#89a8a0",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.beach": {
+      "family": "area",
+      "night": "#998565",
+      "day": "#d9c79b",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.urban": {
+      "family": "area",
+      "night": "#192d3e",
+      "day": "#afb9ba",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "water.sea": {
+      "family": "water",
+      "night": "#092b42",
+      "day": "#367f9b",
+      "widthM": 5
+    },
+    "water.lake": {
+      "family": "water",
+      "night": "#12435a",
+      "day": "#4599ab",
+      "widthM": 5
+    },
+    "water.river": {
+      "family": "water",
+      "night": "#12435a",
+      "day": "#4599ab",
+      "widthM": 5
+    },
+    "prop.lamp": {
+      "family": "prop",
+      "shape": "lamp",
+      "night": "#2c3b48",
+      "day": "#63737c"
+    },
+    "prop.signal": {
+      "family": "prop",
+      "shape": "signal",
+      "night": "#202e38",
+      "day": "#4b565b"
+    },
+    "prop.crossing": {
+      "family": "prop",
+      "shape": "crossing",
+      "night": "#c7cbd0",
+      "day": "#eceee9"
+    },
+    "prop.pier": {
+      "family": "prop",
+      "shape": "pier",
+      "night": "#82776a",
+      "day": "#b1a18a"
+    },
+    "prop.coast": {
+      "family": "prop",
+      "shape": "coast",
+      "night": "#368aa1",
+      "day": "#6da5b2"
+    }
+  },
+  "rules": [
+    {
+      "profile": "road.arterial",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "highway": [
+          "motorway",
+          "motorway_link",
+          "trunk",
+          "trunk_link",
+          "primary",
+          "primary_link"
+        ]
+      }
+    },
+    {
+      "profile": "road.collector",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "highway": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link",
+          "unclassified"
+        ]
+      }
+    },
+    {
+      "profile": "road.local",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "highway": [
+          "residential",
+          "living_street",
+          "road"
+        ]
+      }
+    },
+    {
+      "profile": "road.service",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "highway": [
+          "service",
+          "track",
+          "busway",
+          "bus_guideway"
+        ]
+      }
+    },
+    {
+      "profile": "road.path",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "highway": [
+          "pedestrian",
+          "footway",
+          "cycleway",
+          "path",
+          "bridleway",
+          "steps",
+          "corridor"
+        ]
+      }
+    },
+    {
+      "profile": "building.house",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "house",
+          "detached",
+          "semidetached_house",
+          "terrace",
+          "bungalow",
+          "cabin",
+          "farm"
+        ]
+      }
+    },
+    {
+      "profile": "building.apartments",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "apartments",
+          "residential",
+          "dormitory",
+          "hotel"
+        ]
+      }
+    },
+    {
+      "profile": "building.commercial",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "commercial",
+          "retail",
+          "office",
+          "supermarket",
+          "kiosk",
+          "school",
+          "hospital",
+          "university",
+          "civic",
+          "public"
+        ]
+      }
+    },
+    {
+      "profile": "building.industrial",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "industrial",
+          "warehouse",
+          "factory",
+          "hangar",
+          "barn",
+          "stable",
+          "garage",
+          "garages",
+          "shed",
+          "greenhouse",
+          "service",
+          "roof"
+        ]
+      }
+    },
+    {
+      "profile": "building.special",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "church",
+          "chapel",
+          "cathedral",
+          "mosque",
+          "synagogue",
+          "temple",
+          "train_station",
+          "castle"
+        ]
+      }
+    },
+    {
+      "profile": "building.generic",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "*"
+      }
+    },
+    {
+      "profile": "tree.palm",
+      "geometry": [
+        "point",
+        "line"
+      ],
+      "match": {
+        "natural": [
+          "tree",
+          "tree_row"
+        ],
+        "genus": [
+          "Phoenix",
+          "Washingtonia",
+          "Cocos",
+          "Trachycarpus",
+          "Sabal"
+        ]
+      }
+    },
+    {
+      "profile": "tree.conifer",
+      "geometry": [
+        "point",
+        "line"
+      ],
+      "match": {
+        "natural": [
+          "tree",
+          "tree_row"
+        ],
+        "leaf_type": [
+          "needleleaved"
+        ]
+      }
+    },
+    {
+      "profile": "tree.broadleaf",
+      "geometry": [
+        "point",
+        "line"
+      ],
+      "match": {
+        "natural": [
+          "tree",
+          "tree_row"
+        ]
+      }
+    },
+    {
+      "profile": "water.sea",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "woc:surface": "sea"
+      }
+    },
+    {
+      "profile": "water.lake",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "water"
+      }
+    },
+    {
+      "profile": "water.lake",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "reservoir"
+      }
+    },
+    {
+      "profile": "water.lake",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "waterway": "riverbank"
+      }
+    },
+    {
+      "profile": "water.river",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "waterway": [
+          "river",
+          "stream",
+          "canal",
+          "ditch",
+          "drain"
+        ]
+      }
+    },
+    {
+      "profile": "area.forest.conifer",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wood",
+        "leaf_type": "needleleaved"
+      }
+    },
+    {
+      "profile": "area.forest.conifer",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "forest",
+        "leaf_type": "needleleaved"
+      }
+    },
+    {
+      "profile": "area.forest.broadleaf",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wood",
+        "leaf_type": "broadleaved"
+      }
+    },
+    {
+      "profile": "area.forest.broadleaf",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "forest",
+        "leaf_type": "broadleaved"
+      }
+    },
+    {
+      "profile": "area.forest.mixed",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wood"
+      }
+    },
+    {
+      "profile": "area.forest.mixed",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "forest"
+      }
+    },
+    {
+      "profile": "area.park",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": [
+          "park",
+          "garden",
+          "recreation_ground"
+        ]
+      }
+    },
+    {
+      "profile": "area.orchard",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": [
+          "orchard",
+          "plant_nursery"
+        ]
+      }
+    },
+    {
+      "profile": "area.grass",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": [
+          "grass",
+          "meadow",
+          "recreation_ground",
+          "village_green"
+        ]
+      }
+    },
+    {
+      "profile": "area.grass",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "grassland"
+      }
+    },
+    {
+      "profile": "area.farm",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": [
+          "farmland",
+          "farmyard",
+          "vineyard",
+          "allotments"
+        ]
+      }
+    },
+    {
+      "profile": "area.scrub",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": [
+          "scrub",
+          "heath"
+        ]
+      }
+    },
+    {
+      "profile": "area.wetland",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland"
+      }
+    },
+    {
+      "profile": "area.beach",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": [
+          "beach",
+          "sand",
+          "shingle"
+        ]
+      }
+    },
+    {
+      "profile": "area.urban",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": [
+          "residential",
+          "commercial",
+          "retail",
+          "industrial",
+          "construction",
+          "railway"
+        ]
+      }
+    },
+    {
+      "profile": "prop.lamp",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "highway": "street_lamp"
+      }
+    },
+    {
+      "profile": "prop.signal",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "highway": "traffic_signals"
+      }
+    },
+    {
+      "profile": "prop.crossing",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "highway": "crossing",
+        "crossing:markings": [
+          "zebra",
+          "yes",
+          "lines",
+          "zebra:double"
+        ]
+      }
+    },
+    {
+      "profile": "prop.crossing",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "highway": "crossing",
+        "crossing": "zebra"
+      }
+    },
+    {
+      "profile": "prop.pier",
+      "geometry": [
+        "polygon",
+        "line"
+      ],
+      "match": {
+        "man_made": "pier"
+      }
+    },
+    {
+      "profile": "prop.coast",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "natural": "coastline"
+      }
+    }
+  ]
+}

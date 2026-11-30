@@ -1,0 +1,9 @@
+{
+  "name":"Eckernförde / Windebyer Noor / Altenhof",
+  "source":"https://download.geofabrik.de/europe/germany/schleswig-holstein-latest.osm.pbf",
+  "bboxWgs84":[9.775,54.437,9.908,54.505],
+  "projection":"EPSG:25832",
+  "chunkSizeM":2000,
+  "license":"ODbL-1.0",
+  "attribution":"© OpenStreetMap contributors"
+}
