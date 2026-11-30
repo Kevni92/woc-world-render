@@ -2,6 +2,7 @@
 import {lines,points,polygons,pathLength,pathSample,stroke,flat,rectangle,bounds,GridIndex,inPolygon} from './geometry.js';
 import {grade,projectOnRoad,motorRoad} from './road-layout.js';
 import {metres} from './classifier.js';
+import {projectBridgeGeometry} from './bridge-builder.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const move=(q,d,s)=>[q[0]+d[0]*s,q[1]+d[1]*s];
 const normal=d=>[-d[1],d[0]];
@@ -12,7 +13,7 @@ const source=id=>id.split(':').slice(0,2).join(':');
 const priority=f=>polygons(f.geometry).length?0:points(f.geometry).length?1:2;
 function nearest(q,entries,predicate=()=>true,max=25){let best=null;for(const e of entries){if(!predicate(e))continue;const n=projectOnRoad(q,e.line);if(n&&n.d<=max&&(!best||n.d<best.d))best={...n,e};}return best;}
 export function railIndex(environment){const index=new GridIndex();for(const {f,p} of environment)if(p.id==='transit.track'&&railVisible(f.tags))for(const line of lines(f.geometry)){const b=bounds(line);index.add([b[0]-3,b[1]-3,b[2]+3,b[3]+3],{f,line});}return index;}
-export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails,overview=()=>{},location=()=>{}}){
+export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails,bridgePlan=null,terrain=null,overview=()=>{},location=()=>{}}){
  const all=environment.filter(x=>x.p.family==='transit'), own=known.filter(x=>x.p.family==='transit');
  const trackNear=(q,max=3)=>nearest(q,rails.query(q,max),e=>grade(e.f.tags)===0,max);
  const roadIndex=new GridIndex(),order=new Map();
@@ -25,9 +26,9 @@ export function renderTransit({known,environment,ownedIds,roads,batches,stats,pu
  const stops=all.filter(x=>x.p.id==='transit.bus').map(x=>({...x,q:anchor(x.f.geometry)})).filter(x=>x.q);
  const winner=x=>!stops.some(o=>o.f.id!==x.f.id&&(sameSource(x.f,o.f)||(dist(x.q,o.q)<2.5&&x.f.tags.name&&x.f.tags.name===o.f.tags.name&&String(x.f.tags.ref??'')===String(o.f.tags.ref??'')))&&(priority(o.f)<priority(x.f)||priority(o.f)===priority(x.f)&&o.f.id<x.f.id));
  for(const {f,p} of own){
-  if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;overview(line,base+.58);
-   batch('rail','ballast',stroke(line,g+1.35,base+.19));batch('rail','track',stroke(line,.20,base+.49,-g/2));batch('rail','track',stroke(line,.20,base+.49,g/2));
-   for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=base?null:roadNear(s.p,12,true);if(r&&r.d<r.e.s.widthM/2+.5)continue;mark('railDetails','sleeper',s.p,g+1,.23,base+.42,s.dir);}
+  if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;const plan=bridgePlan?.get(f,line),project=g=>projectBridgeGeometry(g,plan,terrain,base);overview(line,base+.58,plan?.sample?plan:null);
+   batch('rail','ballast',project(stroke(line,g+1.35,base+.19)));batch('rail','track',project(stroke(line,.20,base+.49,-g/2)));batch('rail','track',project(stroke(line,.20,base+.49,g/2)));
+   for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=base?null:roadNear(s.p,12,true);if(r&&r.d<r.e.s.widthM/2+.5)continue;batch('railDetails','sleeper',project(rectangle(s.p,s.dir,g+1,.23,base+.42)));}
   }}
   if(p.id==='transit.platform'&&railVisible(f.tags)){const q=anchor(f.geometry);if(!q)continue;stats.railPlatforms++;const y=grade(f.tags)*4+.70;for(const r of polygons(f.geometry))batch('rail','platform',flat(r,y));for(const l of lines(f.geometry))if(!polygons(f.geometry).length&&!all.some(o=>o.p.id===p.id&&sameSource(f,o.f)&&polygons(o.f.geometry).length))batch('rail','platform',stroke(l,2.4,y));}
   if(p.id==='transit.station'||p.id==='transit.bus_station'){const q=anchor(f.geometry);if(!q||!railVisible(f.tags))continue;if(p.id==='transit.station')stats.railStations++;

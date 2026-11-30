@@ -1,7 +1,7 @@
 name: Feature renderer checks
 on:
   push:
-    branches: ['feature/roof-segments-and-details']
+    branches: ['feature/roof-segments-and-details', 'feature/terrain-bridges']
   pull_request:
     branches: [main]
 permissions:

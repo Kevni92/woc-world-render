@@ -47,11 +47,11 @@ export class TerrainField {
  }
  // Clip triangles to raster cells and their shared diagonal before lifting. This
  // also handles narrow roads and very large forest polygons without bridging hills.
- drape(geometry){
+ drape(geometry,sampler=null){
   if(!geometry)return geometry;
-  const g=geometry.index?geometry.toNonIndexed():geometry,p=g.getAttribute('position'),out=[],elevations=[],s=this.step;
+  const g=geometry.index?geometry.toNonIndexed():geometry,p=g.getAttribute('position'),out=[],elevations=[],s=sampler?this.step/Math.max(1,Math.ceil(this.step/2)):this.step;
   const clip=(poly,fn)=>{const a=[];for(let i=0;i<poly.length;i++){const v=poly[i],w=poly[(i+1)%poly.length],d=fn(v),e=fn(w);if(d>=-eps)a.push(v);if((d>eps&&e< -eps)||(d< -eps&&e>eps)){const k=d/(d-e);a.push(v.map((x,j)=>x+(w[j]-x)*k));}}return a;};
-  const emit=poly=>{if(poly.length<3)return;const raw=poly.map(v=>this.height(v[0],v[2],1)),lifted=poly.map((v,i)=>[v[0],v[1]+raw[i]*this.scale,v[2]]);for(let i=1;i<lifted.length-1;i++){const a=lifted[0],b=lifted[i],c=lifted[i+1];const x=b.map((v,j)=>v-a[j]),y=c.map((v,j)=>v-a[j]);if(Math.hypot(x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0])>eps){out.push(...a,...b,...c);for(const j of [0,i,i+1])elevations.push(poly[j][1],raw[j]);}}};
+  const emit=poly=>{if(poly.length<3)return;const samples=poly.map(v=>sampler?sampler(v[0],v[2]):[0,this.height(v[0],v[2],1)]),raw=samples.map(v=>v[1]),base=poly.map((v,i)=>v[1]+samples[i][0]),lifted=poly.map((v,i)=>[v[0],base[i]+raw[i]*this.scale,v[2]]);for(let i=1;i<lifted.length-1;i++){const a=lifted[0],b=lifted[i],c=lifted[i+1];const x=b.map((v,j)=>v-a[j]),y=c.map((v,j)=>v-a[j]);if(Math.hypot(x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0])>eps){out.push(...a,...b,...c);for(const j of [0,i,i+1])elevations.push(base[j],raw[j]);}}};
   for(let k=0;k<p.count;k+=3){const q=[0,1,2].map(i=>[p.getX(k+i),p.getY(k+i),p.getZ(k+i)]),lo=axis=>Math.min(...q.map(v=>v[axis])),hi=axis=>Math.max(...q.map(v=>v[axis]));
    const x0=Math.floor(lo(0)/s),x1=Math.max(x0,Math.ceil(hi(0)/s)-1),z0=Math.floor(lo(2)/s),z1=Math.max(z0,Math.ceil(hi(2)/s)-1);
    for(let j=z0;j<=z1;j++){const row=clip(clip(q,v=>v[2]-j*s),v=>(j+1)*s-v[2]);if(row.length<3)continue;
