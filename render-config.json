@@ -3,14 +3,14 @@
   "units": "meters",
   "fallback": "skip",
   "theme": {
-    "backgroundNight": "#081725",
-    "backgroundDay": "#b5c3c6",
-    "groundNight": "#172c3d",
-    "groundDay": "#b2bdbe",
-    "sidewalkNight": "#526573",
-    "sidewalkDay": "#c4c8c6",
-    "curbNight": "#273847",
-    "curbDay": "#8b999d",
+    "backgroundNight": "#20241f",
+    "backgroundDay": "#c6c4b8",
+    "groundNight": "#4c4539",
+    "groundDay": "#b8a88c",
+    "sidewalkNight": "#69665c",
+    "sidewalkDay": "#c8c3b6",
+    "curbNight": "#403f39",
+    "curbDay": "#99948a",
     "windowNight": "#142330",
     "windowDay": "#597383",
     "lampColor": "#ffe1ae",
@@ -23,7 +23,13 @@
     "crossingSpanM": 600,
     "markingSpanM": 850,
     "fullHeightSpanM": 350,
-    "flatSpanM": 2300
+    "flatSpanM": 2300,
+    "skyLightNight": "#e0e5e1",
+    "groundLightNight": "#514a3d",
+    "sunLightNight": "#d9e1e8",
+    "skyLightDay": "#fff4df",
+    "groundLightDay": "#9c917d",
+    "sunLightDay": "#fff1d8"
   },
   "profiles": {
     "road.arterial": {
@@ -32,8 +38,8 @@
       "sidewalkM": 2.3,
       "lightSpacingM": 29,
       "markings": true,
-      "night": "#354450",
-      "day": "#797f83",
+      "night": "#4b4c49",
+      "day": "#797b78",
       "surface": "asphalt"
     },
     "road.collector": {
@@ -42,8 +48,8 @@
       "sidewalkM": 1.8,
       "lightSpacingM": 43,
       "markings": true,
-      "night": "#303f4b",
-      "day": "#868b8e",
+      "night": "#41433f",
+      "day": "#878984",
       "surface": "asphalt"
     },
     "road.local": {
@@ -52,18 +58,18 @@
       "sidewalkM": 1.4,
       "lightSpacingM": 62,
       "markings": false,
-      "night": "#283846",
-      "day": "#909597",
+      "night": "#3b3d39",
+      "day": "#95958f",
       "surface": "asphalt"
     },
     "road.service": {
       "family": "road",
-      "widthM": 4.0,
+      "widthM": 4,
       "sidewalkM": 0.4,
       "lightSpacingM": 0,
       "markings": false,
-      "night": "#293944",
-      "day": "#a0a19a",
+      "night": "#393a35",
+      "day": "#a2a098",
       "surface": "asphalt"
     },
     "road.path": {
@@ -72,8 +78,8 @@
       "sidewalkM": 0,
       "lightSpacingM": 0,
       "markings": false,
-      "night": "#485047",
-      "day": "#b7ae96",
+      "night": "#595140",
+      "day": "#b7a98b",
       "surface": "path"
     },
     "building.house": {
@@ -147,78 +153,78 @@
     },
     "area.forest.conifer": {
       "family": "area",
-      "night": "#163d32",
-      "day": "#557d50",
+      "night": "#263d25",
+      "day": "#55764b",
       "treeSpacingM": 14,
       "treeProfile": "tree.conifer"
     },
     "area.forest.broadleaf": {
       "family": "area",
-      "night": "#204733",
-      "day": "#658e51",
+      "night": "#35462a",
+      "day": "#6c8c52",
       "treeSpacingM": 14,
       "treeProfile": "tree.broadleaf"
     },
     "area.forest.mixed": {
       "family": "area",
-      "night": "#1c4033",
-      "day": "#587f4e",
+      "night": "#2e4128",
+      "day": "#60804d",
       "treeSpacingM": 14,
       "treeProfile": "mixed"
     },
     "area.park": {
       "family": "area",
-      "night": "#28503b",
-      "day": "#8ab378",
+      "night": "#465b32",
+      "day": "#91ad72",
       "treeSpacingM": 40,
       "treeProfile": "tree.broadleaf"
     },
     "area.orchard": {
       "family": "area",
-      "night": "#365239",
-      "day": "#79945c",
+      "night": "#4b5730",
+      "day": "#859759",
       "treeSpacingM": 16,
       "treeProfile": "tree.broadleaf"
     },
     "area.grass": {
       "family": "area",
-      "night": "#304e3e",
-      "day": "#9db57f",
+      "night": "#53613a",
+      "day": "#a2b578",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.farm": {
       "family": "area",
-      "night": "#4a5141",
-      "day": "#b2ac73",
+      "night": "#68523b",
+      "day": "#ad946b",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.scrub": {
       "family": "area",
-      "night": "#34513c",
-      "day": "#87975d",
+      "night": "#555837",
+      "day": "#8b985c",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.wetland": {
       "family": "area",
-      "night": "#31514e",
-      "day": "#89a8a0",
+      "night": "#695740",
+      "day": "#a99373",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.beach": {
       "family": "area",
-      "night": "#998565",
-      "day": "#d9c79b",
+      "night": "#9b8969",
+      "day": "#dfca9d",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.urban": {
       "family": "area",
-      "night": "#192d3e",
-      "day": "#afb9ba",
+      "night": "#47443e",
+      "day": "#b5afa0",
       "treeSpacingM": 0,
       "treeProfile": null
     },
@@ -269,6 +275,69 @@
       "shape": "coast",
       "night": "#368aa1",
       "day": "#6da5b2"
+    },
+    "area.reedbed": {
+      "family": "area",
+      "night": "#856346",
+      "day": "#b69865",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.marsh": {
+      "family": "area",
+      "night": "#6d6241",
+      "day": "#aa9c70",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.wet_meadow": {
+      "family": "area",
+      "night": "#657346",
+      "day": "#a2b27a",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.bog": {
+      "family": "area",
+      "night": "#5c473b",
+      "day": "#947660",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.mud": {
+      "family": "area",
+      "night": "#755e49",
+      "day": "#b59b80",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.allotments": {
+      "family": "area",
+      "night": "#5e6840",
+      "day": "#a4af79",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.bare": {
+      "family": "area",
+      "night": "#70685a",
+      "day": "#c1b5a0",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.construction": {
+      "family": "area",
+      "night": "#79654d",
+      "day": "#bca58b",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.vineyard": {
+      "family": "area",
+      "night": "#625d3b",
+      "day": "#a9a06c",
+      "treeSpacingM": 0,
+      "treeProfile": null
     }
   },
   "rules": [
@@ -548,6 +617,127 @@
       }
     },
     {
+      "profile": "area.reedbed",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland",
+        "wetland": "reedbed"
+      }
+    },
+    {
+      "profile": "area.marsh",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland",
+        "wetland": [
+          "marsh",
+          "saltmarsh",
+          "fen",
+          "swamp"
+        ]
+      }
+    },
+    {
+      "profile": "area.wet_meadow",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland",
+        "wetland": "wet_meadow"
+      }
+    },
+    {
+      "profile": "area.bog",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland",
+        "wetland": [
+          "bog",
+          "string_bog"
+        ]
+      }
+    },
+    {
+      "profile": "area.mud",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland",
+        "wetland": "tidalflat"
+      }
+    },
+    {
+      "profile": "area.wetland",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "wetland"
+      }
+    },
+    {
+      "profile": "area.mud",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": "mud"
+      }
+    },
+    {
+      "profile": "area.allotments",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "allotments"
+      }
+    },
+    {
+      "profile": "area.construction",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": [
+          "construction",
+          "brownfield",
+          "quarry",
+          "landfill"
+        ]
+      }
+    },
+    {
+      "profile": "area.bare",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "natural": [
+          "bare_rock",
+          "scree",
+          "fell"
+        ]
+      }
+    },
+    {
+      "profile": "area.vineyard",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "vineyard"
+      }
+    },
+    {
       "profile": "area.forest.conifer",
       "geometry": [
         "polygon"
@@ -661,9 +851,7 @@
       "match": {
         "landuse": [
           "farmland",
-          "farmyard",
-          "vineyard",
-          "allotments"
+          "farmyard"
         ]
       }
     },
@@ -677,15 +865,6 @@
           "scrub",
           "heath"
         ]
-      }
-    },
-    {
-      "profile": "area.wetland",
-      "geometry": [
-        "polygon"
-      ],
-      "match": {
-        "natural": "wetland"
       }
     },
     {
@@ -712,7 +891,6 @@
           "commercial",
           "retail",
           "industrial",
-          "construction",
           "railway"
         ]
       }
