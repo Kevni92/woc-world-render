@@ -62,6 +62,7 @@ export class WorldRenderer {
  }
  removeChunk(id){const c=this.chunks.get(id);if(!c)return false;for(const fid of c.ids)this.owners.delete(fid);this.businessRoofEffects.detach(id);disposeGroup(c.group);this.chunks.delete(id);this.businessDirty=true;this.refreshBusinesses();return true;}
  compile(chunk,group){
+  const profileStart=performance.now();const profileStage=(name)=>console.log('[stage]',chunk.id,name,Math.round(performance.now()-profileStart)+'ms');profileStage('start');
   const groups=Object.fromEntries(['terrain','street','minorStreet','structures','windows','buildingDetails','trees','lamps','pools','markings','crossings','signals','yardDetails','rail','railDetails','transitStops','transitStations','transitProps','railOverview','transitMarkers','businessSigns','businessMarkers'].map(k=>{const g=new THREE.Group();g.name=k;group.add(g);return [k,g];}));const batches=Object.fromEntries(['terrain','street','minorStreet','structures','markings','crossings','yardDetails','rail','railDetails','transitStops','transitStations'].map(k=>[k,new Batch()]));
   const fts=chunk.features.map(f=>({f,p:classify(f,this.config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,this.config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0,parkingConnected:0,parkingUnconnected:0,transitTracks:0,busStops:0,railStations:0,railPlatforms:0,railCrossings:0,businesses:0,businessSigns:0,businessTypes:{}};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
   const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=gardenIndex(environment);const windows=[[],[]],details={door:[],trim:[],rail:[]},poles=[],heads=[],arms=[],pools=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
@@ -96,11 +97,11 @@ export class WorldRenderer {
   const offsetPoint=(q,dir,n)=>[q[0]-dir[1]*n,q[1]+dir[0]*n];
   const advance=(q,dir,d)=>[q[0]+dir[0]*d,q[1]+dir[1]*d];
   const sameGrade=(a,b)=>grade(a.f.tags)===grade(b.f.tags);
-  const network=prepareRoadNetwork(allRoads,this.config.roadGeometry),surface=buildRoadSurfaces(network,r=>ownedIds.has(r.f.id));
+  profileStage('indexes-and-businesses-ready');const network=prepareRoadNetwork(allRoads,this.config.roadGeometry);profileStage('road-network-ready');const surface=buildRoadSurfaces(network,r=>ownedIds.has(r.f.id));profileStage('road-surfaces-ready');
   const trafficFeatures=environment.map(x=>x.f);
   const crossings=buildCrossings(network,trafficFeatures,surface.masks);
   const traffic=trafficControls(network,trafficFeatures,crossings,pathSample);
-  const paint=(batch,key,polys,y)=>{for(const polygon of polys)batch.add(key,flat(polygon,y));};
+  profileStage('traffic-ready');const paint=(batch,key,polys,y)=>{for(const polygon of polys)batch.add(key,flat(polygon,y));};
   const geometryOptions=this.config.roadGeometry??{},visibleSurfaces=new Map(surface.results.map(x=>[x.r,x.asphalt]));
   // Only owned features emit triangles; context is used for clipping and matching.
   for(const item of surface.results){
@@ -145,7 +146,7 @@ export class WorldRenderer {
    const {f,p,line,s,levels}=r,raised=levels.base,l=s.leftM,rr=s.rightM;
    if(!raised&&s.lightSpacingM>0){const length=pathLength(line),step=s.lightSpacingM,start=Math.min(length*.5,step*(.35+rand(f.id+'lamp')*.3));for(let d=start,i=0;d<length-7;d+=step,i++){const q=pathSample(line,d);if(!q||(!isUrban(q.p)&&f.tags.lit!=='yes'))continue;const side=i%2?1:-1,offset=s.widthM/2+(side===1?l:rr)*.65+.25,n=[-q.dir[1]*side,q.dir[0]*side],pos=[q.p[0]+n[0]*offset,q.p[1]+n[1]*offset];if(mappedLamps.query(pos,20).some(q=>Math.hypot(q[0]-pos[0],q[1]-pos[1])<20)||obstacle.query(pos).some(o=>inPolygon(pos,o.rings))||roadIndex.query(pos).some(o=>o.f.id!==r.f.id&&nearestSegment(pos,o.line).d<o.s.widthM/2+1))continue;lamp(pos,q.dir,-side);mappedLamps.add([pos[0]-24,pos[1]-24,pos[0]+24,pos[1]+24],pos);}}
   }
-  for(const {f,p} of known){
+  profileStage('road-details-ready');let diagnosticFeatures=0;for(const {f,p} of known){if(++diagnosticFeatures%250===0)profileStage('feature '+diagnosticFeatures+' '+f.id+' '+p.id);
    if(p.family==='building'){
     let rendered=false;
     for(const [part,rings] of buildingFootprints(f).entries()){
@@ -200,7 +201,7 @@ export class WorldRenderer {
   const transitParts={},overviewLines=[],transitLocations=[];renderTransit({known,environment,ownedIds,roads:allRoads,batches,stats,blocked,rails,overview:(line,y)=>overviewLines.push({line,y}),location:l=>transitLocations.push(l),put:(key,q,y,w,h,l,yaw)=>{(transitParts[key]??=[]).push(pose(q[0],y,q[1],w,h,l,yaw));}});
   transitOverview(overviewLines,groups.railOverview,this.transitAssets);const transitEntries=createTransitMarkers(transitLocations,groups.transitMarkers,this.transitAssets);stats.transitMarkers=transitEntries.length;
   for(const [key,poses] of Object.entries(transitParts))instances(groups.transitProps,new THREE.BoxGeometry(1,1,1),this.materials['transit.'+key],poses);
-  try{for(const [key,b] of Object.entries(batches))b.flush(groups[key],this.materials,{shadows:key==='structures'});}finally{for(const b of Object.values(batches))b.dispose();}
+  profileStage('features-ready');try{for(const [key,b] of Object.entries(batches))b.flush(groups[key],this.materials,{shadows:key==='structures'});}finally{for(const b of Object.values(batches))b.dispose();}
   groups.structures.position.y=groups.windows.position.y=groups.buildingDetails.position.y=.38;
   for(const [key,poses] of Object.entries(details))instances(groups.buildingDetails,new THREE.BoxGeometry(1,1,1),this.materials['building'+key[0].toUpperCase()+key.slice(1)],poses);
   instances(groups.windows,new THREE.BoxGeometry(1,1,1),this.materials.window,windows[0]);instances(groups.windows,new THREE.BoxGeometry(1,1,1),this.materials.litWindow,windows[1]);
@@ -210,7 +211,7 @@ export class WorldRenderer {
   instances(groups.lamps,new THREE.CylinderGeometry(1,1,1,5),this.materials['prop.lamp'],poles);instances(groups.lamps,new THREE.BoxGeometry(1,1,1),this.materials['prop.lamp'],arms);instances(groups.lamps,new THREE.BoxGeometry(1,1,1),this.materials.lampHead,heads);instances(groups.pools,new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),this.materials.lightPool,pools);for(const m of groups.pools.children)m.renderOrder=20;
   instances(groups.signals,new THREE.CylinderGeometry(1,1,1,5),this.materials['prop.signal'],signalPoles);instances(groups.signals,new THREE.BoxGeometry(1,1,1),this.materials['prop.signal'],signalHeads);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.signalRed,signalLamps);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.window,signalInactive);
   groups.businessSigns.position.y=.38;
-  const businessEntries=businesses.map(b=>addBusinessVisual(b,groups,this.businessAssets)).filter(Boolean);stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
+  profileStage('batches-and-instances-ready');const businessEntries=businesses.map(b=>addBusinessVisual(b,groups,this.businessAssets)).filter(Boolean);stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
   return {group,groups,stats,businesses,businessEntries,transitLocations,transitEntries,rebuildMarkings,ids:chunk.features.map(f=>f.id)};
  }
  applyLod(c){const t=this.config.theme,g=c.groups,s=this.span,h=.018+.982*(1-smooth(s,t.fullHeightSpanM,t.flatSpanM));g.structures.scale.y=g.windows.scale.y=g.buildingDetails.scale.y=h;g.windows.visible=s<t.windowSpanM;g.buildingDetails.visible=s<(t.buildingDetailSpanM??300);g.trees.visible=s<t.treeSpanM;g.yardDetails.visible=s<(t.yardDetailSpanM??550);g.lamps.visible=s<t.lampSpanM;g.pools.visible=this.night&&s<(t.poolSpanM??2200);g.markings.visible=s<t.markingSpanM;g.minorStreet.visible=s<(t.minorRoadSpanM??1800);g.crossings.visible=s<t.crossingSpanM;g.signals.visible=s<t.signalSpanM;g.railDetails.visible=g.transitProps.visible=s<(t.transitDetailSpanM??650);g.transitStops.visible=s<(t.transitStopSpanM??1600);g.transitStations.visible=s<(t.transitStationSpanM??5000);applyBusinessLod(c.businessEntries,g,t,s,h);applyTransitLod(c.transitEntries,g,t,s);}

@@ -1,0 +1,39 @@
+name: Diagnose Neustadt renderer performance
+on:
+  push:
+    branches: ['diagnostics/neustadt-render-profile']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/requirements.txt
+      - run: python scripts/demo_dataset.py build
+      - name: Profile real chunks (90 second bounded run)
+        shell: bash
+        run: |
+          set +e
+          timeout --signal=INT --kill-after=10s 90s node --prof scripts/profile-demo.mjs ${{ matrix.shard }} 4
+          result=$?
+          echo "Profile exit code: $result"
+          for log in isolate-*-v8.log; do
+            if [ -f "$log" ]; then
+              node --prof-process "$log" > profile.txt
+              head -n 100 profile.txt
+            fi
+          done
+          exit "$result"
