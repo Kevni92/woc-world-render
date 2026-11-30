@@ -69,6 +69,12 @@ jobs:
           path: demo-source/
       - name: Build static demo
         run: npm run build
+      - name: Install Chromium browser test
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Verify native browser fetch against published build
+        run: python scripts/check-browser.py dist
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:
