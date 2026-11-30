@@ -139,6 +139,47 @@ jobs:
             full-start.json
             streaming-start.json
             streaming-comparison.md
+  perf-003-comparison:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-003-culling-residency'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: f2b672b5dd47631e7f121f756c22f38c18e5909e
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/requirements.txt playwright==1.56.0
+      - run: python -m py_compile scripts/check-residency.py scripts/compare-residency.py
+      - run: python -m playwright install --with-deps chromium
+      - name: PERF-002 matched baseline
+        working-directory: baseline
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          python scripts/demo_dataset.py build
+          npm run build
+          python ../scripts/check-residency.py dist --baseline --output ../residency-002.json
+      - name: PERF-003 repeated route and dispose
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          python scripts/demo_dataset.py build
+          npm run build
+          python scripts/check-residency.py dist --output residency-003.json
+          python scripts/compare-residency.py residency-002.json residency-003.json | tee residency-comparison.md
+          cat residency-comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf-003-residency-comparison
+          path: |
+            residency-002.json
+            residency-003.json
+            residency-comparison.md
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build

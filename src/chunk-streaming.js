@@ -17,53 +17,69 @@ const defaultYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 /** Host-controlled streaming. Pipeline slots include terrain acquisition and compile wait.
  * Ready entries may be retained up to maxReady; undesired jobs cannot mount. */
 export class ChunkStreamingController {
- constructor({index,load,prepare=async()=>()=>{},mount,unmount,onChange=()=>{},concurrency=4,maxReady=48,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
-  Object.assign(this,{index,load,prepare,mount,unmount,onChange,concurrency,maxReady,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;
+ constructor({index,load,prepare=async()=>()=>{},mount,unmount,onChange=()=>{},concurrency=4,maxReady=48,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
+  Object.assign(this,{index,load,prepare,mount,unmount,onChange,concurrency,maxReady,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
  }
  update(visible,focus,{overview=false,forced=[]}={}){
   if(this.closed)return;
+  const changed=!this.deferredFocus||Math.hypot(focus[0]-this.deferredFocus[0],focus[1]-this.deferredFocus[1])>=this.hysteresisM||this.lastVisible&&Math.max(...visible.map((v,i)=>Math.abs(v-this.lastVisible[i])))>=this.hysteresisM;
+  if(changed){this.deferredFocus=[...focus];this.lastVisible=[...visible];}this.focus=[...focus];this.visible=visible;this.forced=new Set(forced);
   const ranked=overview?[]:rankChunks(this.index,visible,focus,this.maxReady,forced),next=new Map(ranked.map((c,i)=>[c.id,{meta:c,priority:i}]));
   this.desired=next;
   for(const [id,e] of this.entries)if(!next.has(id)){
    if(e.state==='ready'){if(overview)this.evict(id,e);continue;}
-   this.entries.delete(id);e.abort?.abort();
+   this.entries.delete(id);clearTimeout(e.retryTimer);e.abort?.abort();
   }
-  for(const [id,{meta}] of next){const e=this.entries.get(id);if(e)e.used=this.clock();else this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock()});}
-  this.trim();this.pump();
+  for(const [id,{meta}] of next){const e=this.entries.get(id);if(e){e.used=this.clock();if(e.state==='deferred'&&(changed||this.forced.has(id)&&!e.forced)){e.state='queued';e.tries=0;}e.forced=this.forced.has(id);}else this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock(),forced:this.forced.has(id)});}
+  this.trim();this.enforceBudget();this.pump();
+ }
+ totals(){const total=this.closed?{cpu:0,gpu:0}:{...this.sharedCost()};for(const [id,e] of this.entries)if(e.state==='ready'){const c=this.cost(id);total.cpu+=c.cpu+(e.meta.sizeBytes??0)*2;total.gpu+=c.gpu;}total.cpu+=this.pendingBytes;return total;}
+ overBudget(extraCpu=0){const t=this.totals();return t.cpu+extraCpu>this.maxCpuBytes||t.gpu>this.maxGpuBytes;}
+ enforceBudget(extraCpu=0){
+  if(!this.overBudget(extraCpu))return;
+  const candidates=[...this.entries].filter(([,e])=>e.state==='ready').sort(([a,x],[b,y])=>{
+   const priority=id=>this.forced.has(id)?3:this.desired.has(id)?(intersects(this.entries.get(id).meta.featureBounds,this.visible)?2:1):0;
+   return priority(a)-priority(b)||Number(this.clock()-x.used<this.hysteresisMs)-Number(this.clock()-y.used<this.hysteresisMs)||distance(y.meta.featureBounds,this.focus??[0,0])-distance(x.meta.featureBounds,this.focus??[0,0])||x.used-y.used;
+  });
+  for(const [id,e] of candidates){if(!this.overBudget(extraCpu))break;if(extraCpu&&this.desired.has(id))continue;const keep=this.desired.has(id);this.evict(id,e);if(keep){this.entries.set(id,{meta:e.meta,state:'deferred',tries:e.tries,used:this.clock(),forced:this.forced.has(id)});this.onChange(id,'deferred');}}
  }
  trim(){
   const ready=[...this.entries].filter(([,e])=>e.state==='ready');
-  const stale=ready.filter(([id])=>!this.desired.has(id)).sort((a,b)=>a[1].used-b[1].used);
+  const stale=ready.filter(([id])=>!this.desired.has(id)).sort((a,b)=>Number(this.clock()-a[1].used<this.hysteresisMs)-Number(this.clock()-b[1].used<this.hysteresisMs)||distance(b[1].meta.featureBounds,this.focus??[0,0])-distance(a[1].meta.featureBounds,this.focus??[0,0])||a[1].used-b[1].used);
   // Reserve capacity for current desired set; never evict a desired chunk.
   let extra=Math.max(0,stale.length+this.desired.size-this.maxReady);
   while(extra--&&stale.length){const [id,e]=stale.shift();this.evict(id,e);}
  }
- evict(id,e){this.entries.delete(id);try{this.unmount(id);}finally{e.release?.();}this.onChange(id,'idle');}
+ evict(id,e){this.evictions++;this.entries.delete(id);try{this.unmount(id);}finally{e.release?.();}this.onChange(id,'idle');}
  current(e){return !this.closed&&this.entries.get(e.meta.id)===e&&this.desired.has(e.meta.id)&&!e.abort?.signal.aborted;}
  setState(e,state){e.state=state;this.onChange(e.meta.id,state);}
  pump(){
-  if(this.closed)return;
-  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.state!=='queued')continue;this.run(e);}
+  if(this.closed||this.paused)return;
+  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.state!=='queued')continue;const bytes=(e.meta.sizeBytes??0)*2;if(bytes>this.maxPendingBytes){this.setState(e,'deferred');continue;}if(this.pendingBytes+bytes>this.maxPendingBytes)break;this.enforceBudget(bytes);if(this.overBudget(bytes)){if(this.active)break;this.setState(e,'deferred');continue;}this.run(e);}
  }
  async run(e){
-  this.active++;e.abort=new AbortController();e.generation=++this.generation;const signal=e.abort.signal;e.tries++;this.setState(e,'fetching');let release;
+  this.active++;const bytes=(e.meta.sizeBytes??0)*2;this.pendingBytes+=bytes;e.abort=new AbortController();e.generation=++this.generation;const signal=e.abort.signal;e.tries++;this.setState(e,'fetching');let release;
   try{
    const chunk=await this.load(e.meta,{signal});if(!this.current(e))throw aborted();
-   release=await this.prepare(chunk,signal);if(!this.current(e))throw aborted();
+   release=await this.prepare(chunk,signal);if(!this.current(e))throw aborted();this.setState(e,'prepared');
    const job=this.compileTail.then(async()=>{await this.yieldFrame();if(!this.current(e))throw aborted();this.setState(e,'compiling');this.mount(chunk);e.release=release;release=null;this.setState(e,'ready');});
    this.compileTail=job.catch(()=>{});await job;
   }catch(error){
-   if(this.current(e)){e.error=String(error);this.setState(e,'failed');if(e.tries<this.maxRetries){const delay=this.retryMs*2**(e.tries-1);setTimeout(()=>{if(this.current(e)&&e.state==='failed'){this.setState(e,'queued');this.pump();}},delay);}}
-  }finally{release?.();this.active--;this.trim();this.pump();}
+   if(this.current(e)){e.error=String(error);this.setState(e,'failed');if(e.tries<this.maxRetries){const delay=this.retryMs*2**(e.tries-1);e.retryTimer=setTimeout(()=>{if(this.current(e)&&e.state==='failed'){this.setState(e,'queued');this.pump();}},delay);}}
+  }finally{release?.();this.active--;this.pendingBytes-=bytes;this.trim();this.enforceBudget();this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();}
  }
- stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,compiling:0,ready:0,failed:0};for(const e of this.entries.values())states[e.state]++;return {...states,desired:this.desired.size,active:this.active,settled:[...this.desired.keys()].every(id=>{const e=this.entries.get(id);return e?.state==='ready'||e?.state==='failed'&&e.tries>=this.maxRetries;}),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.state==='ready').map(([id])=>id)};}
- dispose(){this.closed=true;this.desired.clear();for(const [id,e] of this.entries){if(e.state==='ready')this.evict(id,e);else e.abort?.abort();}this.entries.clear();}
+ stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,prepared:0,compiling:0,ready:0,failed:0,deferred:0};for(const e of this.entries.values())states[e.state]++;const total=this.totals();return {...states,desired:this.desired.size,active:this.active,evictions:this.evictions,pendingBytes:this.pendingBytes,estimatedCpuBytes:total.cpu,estimatedGpuBytes:total.gpu,maxCpuBytes:Number.isFinite(this.maxCpuBytes)?this.maxCpuBytes:null,maxGpuBytes:Number.isFinite(this.maxGpuBytes)?this.maxGpuBytes:null,overBudget:this.overBudget(),settled:[...this.desired.keys()].every(id=>{const e=this.entries.get(id);return e?.state==='ready'||e?.state==='deferred'||e?.state==='failed'&&e.tries>=this.maxRetries;}),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.state==='ready').map(([id])=>id)};}
+ pause(){if(this.closed)return;this.paused=true;for(const [id,e] of this.entries)if(!['ready','deferred'].includes(e.state)){clearTimeout(e.retryTimer);this.entries.delete(id);e.abort?.abort();}}
+ resume(){if(this.closed)return;this.paused=false;for(const [id,{meta}] of this.desired)if(!this.entries.has(id))this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock()});this.pump();}
+ drain(){return this.active?new Promise(resolve=>this.waiters.push(resolve)):Promise.resolve();}
+ dispose(){this.closed=true;this.desired.clear();for(const [id,e] of this.entries){clearTimeout(e.retryTimer);if(e.state==='ready')this.evict(id,e);else e.abort?.abort();}this.entries.clear();return this.drain();}
 }
 
 /** Shared, reference-counted tile fetch pool. A tile is removed only after the
  * last pending or mounted chunk releases it. Aborted consumers do not cancel peers. */
 export class TerrainTilePool{
- constructor({load,mount,unmount,concurrency=4}){Object.assign(this,{load,mount,unmount,concurrency});this.tiles=new Map();this.queue=[];this.active=0;}
+ constructor({load,mount,unmount,concurrency=4}){Object.assign(this,{load,mount,unmount,concurrency});this.tiles=new Map();this.queue=[];this.active=0;this.waiters=[];}
+ drain(){return this.active?new Promise(resolve=>this.waiters.push(resolve)):Promise.resolve();}
  acquire(ids,signal){
   if(signal?.aborted)return Promise.reject(aborted());
   const records=[...new Set(ids)].map(id=>{let e=this.tiles.get(id);if(!e){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});e={id,refs:0,state:'queued',promise,resolve,reject,abort:new AbortController()};this.tiles.set(id,e);this.queue.push(e);}e.refs++;return e;});
@@ -71,5 +87,5 @@ export class TerrainTilePool{
   let rejectAbort;const cancellation=new Promise((_,reject)=>{rejectAbort=reject;});const cancel=()=>{rejectAbort(aborted());release();};signal?.addEventListener('abort',cancel,{once:true});
   const result=Promise.race([Promise.all(records.map(e=>e.promise)),cancellation]).then(()=>{signal?.removeEventListener('abort',cancel);return release;},err=>{release();throw err;});this.pump();return result;
  }
- pump(){while(this.active<this.concurrency&&this.queue.length){const e=this.queue.shift();if(e.refs===0||this.tiles.get(e.id)!==e)continue;this.active++;e.state='fetching';Promise.resolve().then(()=>this.load(e.id,e.abort.signal)).then(tile=>{if(e.refs===0||this.tiles.get(e.id)!==e)throw aborted();this.mount(tile);e.state='ready';e.resolve();}).catch(error=>{e.state='failed';e.reject(error);}).finally(()=>{this.active--;this.pump();});}}
+ pump(){while(this.active<this.concurrency&&this.queue.length){const e=this.queue.shift();if(e.refs===0||this.tiles.get(e.id)!==e)continue;this.active++;e.state='fetching';Promise.resolve().then(()=>this.load(e.id,e.abort.signal)).then(tile=>{if(e.refs===0||this.tiles.get(e.id)!==e)throw aborted();this.mount(tile);e.state='ready';e.resolve();}).catch(error=>{e.state='failed';e.reject(error);}).finally(()=>{this.active--;this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();});}}
 }

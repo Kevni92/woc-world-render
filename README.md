@@ -259,3 +259,40 @@ und Render-Submit. `scripts/check-browser.py dist --metrics browser-baseline.jso
 zeichnet Browser-Netzwerktrace und Kameraroute auf. Node-RSS/SwiftShader sind keine
 Mobilmessung. Für einen reproduzierbaren Vergleich erzeugt die PERF-002-CI zusätzlich
 eine Vollstart-Baseline des PERF-001-Commits mit derselben initialen 620-m-Kamera.
+
+## PERF-003: Chunk-Culling und Residency
+
+Der Renderer hält eine 3D-AABB aus allen Mesh-/Instanz-/Linien-Bounds je Chunk vor,
+inklusive vollständiger Gebäudehöhe und einem konservativen Bereich für Terrain-Scale 0–3.
+Aktuelle Bounds werden nach Relief- oder Markierungsänderungen neu berechnet. Der Host
+übergibt die Hauptkamera und optional die gerichtete Schattenkamera; Gruppen außerhalb
+beider Frusta werden deaktiviert. Markersicherheit: 64 px erweiterter Frustum, globale
+Katalogdaten bleiben erhalten. Schatten-only-Gruppen bleiben für die Schattenkarte verfügbar. Der Demo-Host aktualisiert
+bei Bedarf die Schattenkarte in einem separaten 1×1-Probe-Pass. Danach deaktiviert
+`withMainPass()` alle Geometriegruppen der Offscreen-Chunks, während Marker am
+Sicherheitsrand weiter zugelassen sind. Die Frame-Metrik enthält zusätzlich
+`mainCalls`, `shadowCalls`, `mainTriangles`, `shadowTriangles`; der Gesamtzähler
+enthält weiterhin alle Pässe einschließlich Postprocessing.
+
+Konfigurierbare Limits im Controller für Anzahl, CPU-/GPU-Buffer-Schätzung und Pending-
+Vektorbytes. Demo-Startwerte: Desktop 40 Chunks / 896 MiB CPU / 640 MiB GPU / 64 MiB pending;
+Touch/kleine Viewports 24 / 384 / 256 / 32. Das sind keine gemessenen Hardware-Grenzen.
+CPU-Schätzung umfasst Buffer, explizite typed arrays, Terrain-Samples und 2× serialisierte
+Vektorbytes als Proxy für retenierte JS-Daten; GPU-Schätzung umfasst alle residenten
+Geometriebuffer (auch nicht hochgeladene), geteilte Fine-Terrain-Buffer und Coarse-Übersicht.
+Keine exakte JS-Heap-, Treiber-, Textur- oder GPU-Allokationsmessung. Kurzzeitige synchrone
+Compile-Allokationen und notwendige geteilte Daten können das Budget transient überschreiten.
+Bei Druck: veraltete/ferne Chunks zuerst, danach Randzone; sichtbare und ausgewählte
+Prioritäten zuletzt. Falls selbst diese nicht passen, wird Detail deferred, bis sich die
+Ansicht um 150 m ändert; globale Übersicht/Marker bleiben und dekorative LODs werden
+reduziert. Bei Budgetdruck nutzt auch Fine-Terrain die kompakte Kartenübersicht als
+Textur, damit zurückgestellte Detail-Chunks keine leeren Flächen erzeugen. Verdrängung berücksichtigt Distanz/LRU mit 1,2 s Hysterese; kein permanentes
+Reload desselben budget-deferred Chunks. Pending/Prepared und montierte Residency sind
+separat; tatsächlicher GPU-Upload erfolgt lazy in Three.js. Shared Terrain über Refcounts.
+
+`window.wocResidency.snapshot()` zeigt Resident/Visible/Shadow-only, Terrain,
+Owner, Cache, Evictions und Budget. `dispose()` bricht Jobs ab, wartet auf laufende
+Abbruchpfade und räumt Geometrien/Terrain auf. Context-loss pausiert Jobstarts und Renderloop,
+Restore setzt sie fort. Cluster-Texturcache 128 nicht referenzierte Einträge (aktive
+Cluster werden nie vorzeitig entsorgt). PERF-003 vergleicht dieselbe Browser-Rundreise
+mit PERF-002; keine ungemessenen FPS-/RAM-Versprechen.

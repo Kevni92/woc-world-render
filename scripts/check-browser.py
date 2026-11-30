@@ -217,6 +217,8 @@ try:
         page.locator('#overview').click()
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
         assert page.evaluate('window.wocPerformance.streaming.ready === 0')
+        state=page.evaluate('window.wocResidency.snapshot()')
+        assert state['renderer']['resident']==0 and state['owners']==0
         assert not errors, errors
         browser.close()
 finally:
