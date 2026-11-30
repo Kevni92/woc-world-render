@@ -1,14 +1,14 @@
 name: World Render · GitHub Pages
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: woc-world-render-pages
+  group: woc-world-render-pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -51,9 +51,11 @@ jobs:
           path: dist/
           include-hidden-files: true
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist/
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     environment:

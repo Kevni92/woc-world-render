@@ -49,6 +49,13 @@ class ImportTests(unittest.TestCase):
             self.assertTrue(wanted(tags,'area'))
         self.assertFalse(wanted({'shop':'vacant'},'point'))
         self.assertFalse(wanted({'shop':'supermarket','disused':'yes'},'point'))
+    def test_facilities_import(self):
+        for tags in ({'amenity':'fire_station'},{'amenity':'police'},{'healthcare':'doctor'},{'amenity':'hospital'},{'amenity':'bank'},{'building':'warehouse'},{'building':'industrial'},{'building':'church'},{'leisure':'fitness_centre'},{'aeroway':'helipad'}):
+            self.assertTrue(wanted(tags,'point'),tags)
+            self.assertTrue(wanted(tags,'area'),tags)
+        self.assertFalse(wanted({'amenity':'pharmacy'},'point'))
+        self.assertFalse(wanted({'amenity':'police','disused':'yes'},'point'))
+        self.assertFalse(wanted({'amenity':'place_of_worship','religion':'muslim'},'point'))
     def test_chunk_ownership(self):
         geo=[LineString([(0,0),(140,0)]),Polygon([(95,-5),(105,-5),(105,5),(95,5)])];f=[{'id':'r','tags':{'highway':'primary'},'geometry':local_geometry(geo[0],(0,0))},{'id':'b','tags':{'building':'house'},'geometry':local_geometry(geo[1],(0,0))}];
         with tempfile.TemporaryDirectory() as d:

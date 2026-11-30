@@ -41,13 +41,13 @@ function parapet(segment,settings){
  try{const merged=intersect(segment.rings,union(strips));return merged.map(rings=>({material:'roofTrim',geometry:volume(rings,settings.parapetHeightM).translate(0,segment.heightM,0)}));}catch{return [];}
 }
 // All generated details stay on one plane of the actual roof, clear of ridges, holes and previous objects.
-export function roofDetails(plan,mesh,config={}){
+export function roofDetails(plan,mesh,config={},helipads=[]){
  if(['church','tower','outbuilding'].includes(plan.kind))return [];
- const settings={...roofDetailDefaults,...config},residential=['house','villa','apartments'].includes(plan.kind),industrial=plan.kind==='industrial',sample=roofSampler(mesh.roof),result=[],occupied=[];
- if(!residential&&!industrial&&plan.kind!=='commercial')return [];
+ const settings={...roofDetailDefaults,...config},residential=['house','villa','apartments'].includes(plan.kind),industrial=['industrial','warehouse'].includes(plan.kind),sample=roofSampler(mesh.roof),result=[],occupied=[];
+ if(!residential&&!industrial&&!['commercial','hospital','fire_station','police','bank','doctor','gym'].includes(plan.kind))return [];
  const choose=k=>rand(plan.seed+':roof-detail:'+k);
  const pv=choose('pv')<(industrial?settings.industrialPvChance:residential?settings.residentialPvChance:0),windows=residential&&choose('windows')<settings.windowChance,chimney=residential&&choose('chimney')<settings.chimneyChance;
- let pvCount=0,windowCount=0,chimneyCount=0;
+ let pvCount=0,windowCount=0,chimneyCount=0,padPlaced=false;
  for(const segment of mesh.segments){
   if(segment.roof==='flat')result.push(...parapet(segment,settings));
   const {dir,n,loU,hiU,loV,hiV}=segment.axes,rings=segment.rings;
@@ -70,6 +70,8 @@ export function roofDetails(plan,mesh,config={}){
    if(tilted)for(const d of [-.35,.35]){const support=move(q,dir,w*d),h=lift;result.push({material:'roofTrim',geometry:box(.10,h,.10,vec(support[0],f.center.y+h/2,support[1]),vec(1,0,0),vec(0,1,0),vec(0,0,1))});}
    return true;
   };
+  if(plan.kind==='hospital'&&segment.roof==='flat'&&!padPlaced){const mapped=helipads.filter(p=>inPolygon(p,segment.rings));const mid=at((loU+hiU)/2,(loV+hiV)/2),choices=mapped.length?mapped:helipads.length?[]:[mid,...candidates];for(const q of choices){const size=mapped.length?12:16;if(clearance(q,rings)<size*.72+.5)continue;const f=fit(q,size,size);if(!f||f.center.normal.y<.999)continue;const y=f.center.y;occupied.push({q,radius:f.radius});const {x,z}=basis(dir,vec(0,1,0));const piece=(w,l,dx,dz,material,lift)=>{const p=move(move(q,dir,dx),n,dz);result.push({material,geometry:box(w,.045,l,vec(p[0],y+lift,p[1]),x,vec(0,1,0),z)});};piece(size,size,0,0,'roofHelipad',.035);for(const d of [-1,1]){piece(.42,size*.86,d*size*.43,0,'roofHelipadMark',.085);piece(size*.86,.42,0,d*size*.43,'roofHelipadMark',.085);piece(.68,size*.42,d*size*.13,0,'roofHelipadMark',.085);}piece(size*.26,.68,0,0,'roofHelipadMark',.085);padPlaced=true;break;}}
+  if(segment.roof==='flat'&&['hospital','industrial','warehouse'].includes(plan.kind)){let count=0;for(const q of candidates){if(count>=2)break;if(emit(q,2.2,1.3,'roofTrim',.65))count++;}}
   // Chimneys remain vertical, static and smoke-free. Start near the ridge where possible.
   if(chimney&&segment.roof!=='flat'&&chimneyCount<2){
    const ranked=[...candidates].sort((a,b)=>(sample(b)?.y??0)-(sample(a)?.y??0)||dot(a,dir)-dot(b,dir));
