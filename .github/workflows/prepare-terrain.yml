@@ -1,0 +1,32 @@
+name: Prepare Copernicus terrain snapshot
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/terrain-elevation']
+    paths: ['scripts/prepare_terrain.py', '.github/workflows/prepare-terrain.yml']
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/requirements-terrain.txt
+      - run: python scripts/prepare_terrain.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neustadt-terrain-snapshot
+          path: datasets/neustadt.terrain.json
+      - name: Transfer compressed snapshot for repository import
+        run: |
+          python - <<'PY'
+          import base64, gzip
+          from pathlib import Path
+          s=base64.b64encode(gzip.compress(Path('datasets/neustadt.terrain.json').read_bytes(),mtime=0)).decode()
+          for i in range(0,len(s),1000):
+              print('WOC_TERRAIN '+str(i//1000)+' '+s[i:i+1000])
+          PY

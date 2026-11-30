@@ -11,3 +11,5 @@ demo-source/
 !/datasets/*.osm.pbf
 /datasets/.prepare-*/
 /.demo-build-*/
+
+/datasets/*.terrain.tmp

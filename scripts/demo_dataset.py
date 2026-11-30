@@ -102,6 +102,8 @@ def generate_chunks(pbf, meta, output):
                     '--region', str(ROOT/'demo-region.json'), '--output', str(output),
                     '--source-sha', meta['sourceSha256'], '--actual-source', meta['source']], check=True, cwd=ROOT)
     index = read_json(output/'index.json')
+    from prepare_terrain import publish
+    publish(read_json(ROOT/'demo-region.json'),index,output)
     index['snapshotSha256'] = meta['snapshotSha256']
     index['snapshotSizeBytes'] = meta['snapshotSizeBytes']
     write_json(output/'index.json', index)

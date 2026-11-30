@@ -10,6 +10,7 @@
     },
     "./classifier": "./src/classifier.js",
     "./chunk-source": "./src/chunk-source.js",
+    "./terrain": "./src/terrain.js",
     "./config": "./render-config.json"
   },
   "scripts": {
