@@ -122,6 +122,8 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
     # Whole-feature ownership (not clipping on individual tile borders): no duplicate roads/buildings or artificial roof cuts.
     # Context is non-rendered halo data used for placement checks across ownership boundaries.
     cell=region['chunkSizeM']; owners=collections.defaultdict(list)
+    if type(cell) is not int or cell <= 0:raise ValueError('chunkSizeM must be a positive integer')
+    if (out/'index.json').exists() or any(out.glob('c_*.json')):raise ValueError('Chunk output is not empty; use a fresh directory')
     for i,g in enumerate(geometries):
         p=g.representative_point(); ix=math.floor((p.x-origin[0])/cell); iz=math.floor((origin[1]-p.y)/cell);owners[ix,iz].append(i)
     index=STRtree(geometries);manifest=[];out.mkdir(parents=True,exist_ok=True)
@@ -144,10 +146,12 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
             tags=features[i]['tags']
             if wanted(tags,'area') or wanted(tags,'line') or wanted(tags,'point') or tags.get('woc:surface')=='sea':ctx.append(features[i])
         data={'version':1,'id':cid,'frameId':frame_id,'features':[features[i] for i in items],'context':ctx}
-        (out/(cid+'.json')).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+        payload=json.dumps(data,ensure_ascii=False,separators=(',',':')).encode('utf-8')
+        (out/(cid+'.json')).write_bytes(payload)
         # Actual bounds include owned geometries, enabling future viewport-based selection without missing long features.
         b=[geometries[i].bounds for i in items];local_bounds=[min(a[0] for a in b)-origin[0],origin[1]-max(a[3] for a in b),max(a[2] for a in b)-origin[0],origin[1]-min(a[1] for a in b)]
-        manifest.append({'id':cid,'bounds':local_bounds,'featureCount':len(items),'contextCount':len(ctx)})
+        local_bounds=[math.floor(v*1000)/1000 if j<2 else math.ceil(v*1000)/1000 for j,v in enumerate(local_bounds)]
+        manifest.append({'id':cid,'bounds':local_bounds,'featureBounds':local_bounds,'cellBounds':[ix*cell,iz*cell,(ix+1)*cell,(iz+1)*cell],'featureCount':len(items),'contextCount':len(ctx),'sizeBytes':len(payload)})
     return manifest
 
 
@@ -155,6 +159,7 @@ def run(args):
     import osmium
     from shapely import wkb
     region=json.loads(Path(args.region).read_text(encoding='utf-8'))
+    if getattr(args,'chunk_size',None) is not None:region['chunkSizeM']=args.chunk_size
     west,south,east,north=region['bboxWgs84']
     project=Transformer.from_crs('EPSG:4326',region['projection'],always_xy=True)
     corners=[project.transform(x,y) for x in (west,east) for y in (south,north)]
@@ -204,10 +209,10 @@ def run(args):
     out=Path(args.output);chunks=assign_chunks(features,geometries,region,origin,frame_id,out,bounds)
     sha=args.source_sha or hashlib.file_digest(open(args.pbf,'rb'),'sha256').hexdigest()
     bb=bounds.bounds;local_bounds=[bb[0]-origin[0],origin[1]-bb[3],bb[2]-origin[0],origin[1]-bb[1]]
-    index={'version':1,'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'actualSource':args.actual_source or region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
+    index={'version':1,'manifestVersion':2,'chunkSizeM':region['chunkSizeM'],'contextHaloM':220,'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'actualSource':args.actual_source or region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
     (out/'index.json').write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'features':len(features),'chunks':len(chunks),'counts':counts,'geometryWarnings':dict(errors)},ensure_ascii=False))
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('pbf',type=Path);parser.add_argument('--region',default='demo-region.json');parser.add_argument('--output',default='demo-data');parser.add_argument('--source-sha');parser.add_argument('--actual-source');run(parser.parse_args())
+    parser=argparse.ArgumentParser();parser.add_argument('pbf',type=Path);parser.add_argument('--region',default='demo-region.json');parser.add_argument('--output',default='demo-data');parser.add_argument('--source-sha');parser.add_argument('--actual-source');parser.add_argument('--chunk-size',type=int,choices=(2000,1000,500,250));run(parser.parse_args())

@@ -13,3 +13,6 @@ demo-source/
 /.demo-build-*/
 
 /datasets/*.terrain.tmp
+
+/perf-data/
+/perf-dist/

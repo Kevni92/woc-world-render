@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 
 parser = argparse.ArgumentParser()
 parser.add_argument('root', nargs='?', default='dist')
+parser.add_argument('--metrics', type=Path, help='Save startup and identical camera-route samples as JSON')
 args = parser.parse_args()
 root = Path(args.root).resolve()
 html = (root / 'index.html').read_text(encoding='utf-8')
@@ -78,6 +79,15 @@ try:
             assert page.locator('canvas').count() > 0
             print('Full browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
+        startup = page.evaluate("window.wocPerformance")
+        assert startup['firstMapMs'] <= startup['readyMs']
+        assert startup['ownedFeatures'] == sum(c['featureCount'] for c in manifest['chunks'])
+        assert startup['vectorBytes'] == sum(c['sizeBytes'] for c in manifest['chunks'])
+        camera_samples = []
+        def sample(label):
+            page.wait_for_timeout(500)
+            camera_samples.append({'label':label,'frames':page.evaluate("window.wocPerformance.frames.slice(-15)")})
+        sample('overview')
         mini = page.locator('#minimap')
         assert mini.is_visible()
         page.wait_for_function("document.getElementById('minimap').dataset.focus")
@@ -86,6 +96,7 @@ try:
         assert rect['x'] > 450 and rect['y'] > 300
         mini.click(position={'x': rect['width'] * .72, 'y': rect['height'] * .35})
         page.wait_for_function("(previous) => document.getElementById('minimap').dataset.focus !== previous", arg=before)
+        sample('minimap-pan')
         before_key = mini.get_attribute('data-focus')
         mini.press('ArrowLeft')
         page.wait_for_function("(previous) => document.getElementById('minimap').dataset.focus !== previous", arg=before_key)
@@ -96,6 +107,10 @@ try:
         assert station_button.is_enabled(), 'Real station is missing'
         station_button.click()
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) < 300", timeout=30000)
+        sample('station')
+        if args.metrics:
+            args.metrics.parent.mkdir(parents=True, exist_ok=True)
+            args.metrics.write_text(json.dumps({'startup':startup,'cameraRoute':camera_samples,'viewport':[900,600],'renderer':'Chromium SwiftShader (not mobile hardware)'},indent=2),encoding='utf-8')
         page.screenshot(path=str(root / 'transit-station-preview.png'), timeout=60000)
         print('Transit: station navigation and actual map screenshot verified', flush=True)
         selector = page.locator('#business-select')

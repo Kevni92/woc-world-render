@@ -180,3 +180,50 @@ Kartierte Straßen-, Fuß-/Radweg- und Schienenbrücken erhalten einen parametri
 Der Demo-Start lädt Vektordaten und Gelände parallel mit begrenzter Vektor-Prefetch-Queue, rendert früh einen progressiven Zwischenstand und aktualisiert globale Marker erst nach der Chunk-Kompilierung. `setChunk(chunk,{deferRefresh:true})` erlaubt Hosts dieselbe Batch-Strategie; anschließend `refreshBusinesses()` aufrufen. Waldflächen verwenden nur die gemeinsame Textur. Die Ferntextur ist eine mipmapped, wiederholbare Kronentextur. Marker werden synchron bei geänderter Ansicht bzw. Daten/Filter neu gruppiert; die Minimap berechnet den Terrain-Viewport nur bei Änderung. Fernsicht verzichtet auf Bloom, im Stillstand ist die Ausgabe auf 30 FPS begrenzt. Kleine Dreiecke innerhalb eines Terrain-Rasterdreiecks überspringen unnötige Clipping-Schritte. Die Werte sind konservative Startparameter, keine garantierten FPS.
 
 Segmentabstände vermeiden temporäre Vektoren und wiederholte Wurzelberechnungen. Im Demo-Stillstand bleibt die Shadow Map bis zur nächsten Kamera-/Terrainänderung gültig. Startup-Zeitwerte (erste Vorschau, Chunk-Kompilierung, vollständig bereit) werden in der Browserkonsole als `WOC startup metrics` ausgegeben.
+
+
+## PERF-001: reproduzierbare Chunk-Baseline
+
+Der Produktionsimport bleibt bei 2.000 m (`demo-region.json`). Der additive Index v2
+(`version: 1, manifestVersion: 2`) enthält `chunkSizeM`, `cellBounds`, `featureBounds`
+(und das kompatible `bounds`-Alias), Feature-/Kontextanzahlen und UTF-8-Dateibytes.
+`queryChunkIndex` aus `src/chunk-index.js` selektiert nach tatsächlichen Bounds,
+nicht nach der nominellen Zelle. Die öffentlichen WorldChunk-v1-Daten bleiben unverändert.
+
+Vergleich vom selben committed PBF, ohne OSM-Download (Python-Abhängigkeiten und npm vorher installieren):
+
+```sh
+for size in 2000 1000 500; do
+  python scripts/demo_dataset.py build --chunk-size "$size"
+  node scripts/check-demo.mjs "perf-data/$size" "perf-data/$size.json"
+done
+python scripts/compare-chunks.py
+```
+
+Explizite Varianten landen getrennt in `perf-data/SIZE`; sie überschreiben niemals
+`demo-data`. Direkter Importer: `--chunk-size 500 --output <neuer Pfad>`.
+Terrain bleibt aus dem Originalsnapshot mit 50-m-Raster und unveränderter
+Terrain-Kachelgröße/Datum. Der 220-m-Halo und geometrische Erweiterungen bleiben
+unverändert. Vergleiche `contextProfiles` mit `ownedProfiles`: Straßen/Brücken brauchen
+zusammenhängende Nachbarn; Gebäude und Business-POIs benötigen die Zuordnung,
+Parkflächen und Stellplätze die angrenzenden Wege. Keine pauschale Halo-Reduktion.
+Der Vergleich prüft vollständige Feature-Inhalte, IDs, Kontextreferenzen und Provenienz.
+Der Faktor (Owned + Context) / Owned misst Kopien, nicht zusätzliche OSM-Features.
+
+Browser-Baseline mit gleichem 900×600-Viewport, Übersicht, Minimap-Pan und Bahnhof:
+
+```sh
+node scripts/build.mjs --chunk-size 500
+python scripts/check-browser.py perf-dist/500 --metrics perf-data/browser-500.json
+```
+
+Analog 2000/1000; der explizite Build liegt getrennt von `dist`. Im Browser enthält
+`window.wocPerformance` Zeiten seit Navigation, Download/Body und JSON-Parse pro
+Chunk, Compile, erste echte Karte und Bedienbarkeit, Render-Submit und Frameabstände,
+Draw Calls, Dreiecke, Geometrien und Texturen. Render-Submit umfasst CPU-Treiberarbeit
+und eventuell erste Uploads; GPU-Upload und GPU-Zeit sind nicht separat zuverlässig
+messbar. Bufferbytes sind eine Schätzung, kein GPU-RAM. Node-RSS ist Stichproben-RSS,
+kein GPU-RAM. Browser-CI nutzt SwiftShader; echte Pixel-/Mobilhardware fehlt.
+500 m erst in PERF-002 aktivieren, wenn die p95/maximalen Chunkkosten sinken und
+zusätzlicher Kontext, Bytes, Draw Calls und visuelle Regressionen akzeptabel bleiben;
+sonst 1000 m prüfen. Keine Verbesserung ohne Messergebnis behaupten.

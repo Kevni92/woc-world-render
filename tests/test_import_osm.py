@@ -60,4 +60,31 @@ class ImportTests(unittest.TestCase):
         geo=[LineString([(0,0),(140,0)]),Polygon([(95,-5),(105,-5),(105,5),(95,5)])];f=[{'id':'r','tags':{'highway':'primary'},'geometry':local_geometry(geo[0],(0,0))},{'id':'b','tags':{'building':'house'},'geometry':local_geometry(geo[1],(0,0))}];
         with tempfile.TemporaryDirectory() as d:
             manifest=assign_chunks(f,geo,{'chunkSizeM':100},(0,0),'frame',Path(d),box(0,-100,200,100));chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest];self.assertEqual(sorted(x['id'] for c in chunks for x in c['features']),['b','r']);self.assertTrue(any(c['context'] for c in chunks));self.assertTrue(all(c['frameId']=='frame' for c in chunks))
+    def test_grid_variants_preserve_whole_features(self):
+        origin=(0,0)
+        geo=[Point(-500,500),Point(0,0),LineString([(-1400,0),(1800,0)]),box(-501,-501,501,501)]
+        tags=[{'highway':'traffic_signals'},{'highway':'traffic_signals'},{'highway':'primary'},{'building':'house'}]
+        features=[{'id':str(i),'tags':t,'geometry':local_geometry(g,origin)} for i,(g,t) in enumerate(zip(geo,tags))]
+        for size in (2000,1000,500):
+            with tempfile.TemporaryDirectory() as a,tempfile.TemporaryDirectory() as b:
+                def run(d):
+                    d=Path(d)
+                    manifest=assign_chunks(features,geo,{'chunkSizeM':size},origin,'frame',d,box(-2000,-2000,2000,2000))
+                    owned=[]
+                    for m in manifest:
+                        payload=(d/(m['id']+'.json')).read_bytes()
+                        c=json.loads(payload)
+                        self.assertEqual(len(payload),m['sizeBytes'])
+                        self.assertEqual(m['bounds'],m['featureBounds'])
+                        self.assertEqual(len(c['context']),m['contextCount'])
+                        self.assertFalse(set(f['id'] for f in c['features']) & set(f['id'] for f in c['context']))
+                        for f in c['features']:
+                            owned.append(f)
+                            i=int(f['id']);point=geo[i].representative_point()
+                            x,z=point.x,-point.y
+                            cell=m['cellBounds']
+                            self.assertTrue(cell[0]<=x<cell[2] and cell[1]<=z<cell[3])
+                    self.assertEqual(sorted(owned,key=lambda f:f['id']),features)
+                    return manifest,[(p.name,p.read_bytes()) for p in sorted(d.glob('*.json'))]
+                self.assertEqual(run(a),run(b))
 if __name__=='__main__':unittest.main()

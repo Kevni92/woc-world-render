@@ -97,10 +97,11 @@ def download_source(region, refresh):
     return target
 
 
-def generate_chunks(pbf, meta, output):
+def generate_chunks(pbf, meta, output, chunk_size=None):
     subprocess.run([sys.executable, str(ROOT/'scripts/import_osm.py'), str(pbf),
                     '--region', str(ROOT/'demo-region.json'), '--output', str(output),
-                    '--source-sha', meta['sourceSha256'], '--actual-source', meta['source']], check=True, cwd=ROOT)
+                    '--source-sha', meta['sourceSha256'], '--actual-source', meta['source']]
+                    + (['--chunk-size',str(chunk_size)] if chunk_size is not None else []), check=True, cwd=ROOT)
     index = read_json(output/'index.json')
     from prepare_terrain import publish
     publish(read_json(ROOT/'demo-region.json'),index,output)
@@ -109,8 +110,9 @@ def generate_chunks(pbf, meta, output):
     write_json(output/'index.json', index)
 
 
-def publish_chunks(output):
-    dest = ROOT/'demo-data'
+def publish_chunks(output, dest=None):
+    dest = dest or ROOT/'demo-data'
+    dest.parent.mkdir(parents=True,exist_ok=True)
     if dest.exists():
         shutil.rmtree(dest)
     shutil.move(str(output),str(dest))
@@ -155,13 +157,13 @@ def prepare(region, source_pbf, refresh, osmium):
         print('Warning: GitHub recommends files smaller than 50 MiB.',file=sys.stderr)
 
 
-def build(region):
+def build(region, chunk_size=None):
     pbf,manifest = dataset_paths(region)
     meta = validate_snapshot(region,pbf,manifest)
     with tempfile.TemporaryDirectory(prefix='.demo-build-',dir=ROOT) as tmp:
         output = Path(tmp)/'chunks'
-        generate_chunks(pbf,meta,output)
-        publish_chunks(output)
+        generate_chunks(pbf,meta,output,chunk_size)
+        publish_chunks(output, ROOT/'perf-data'/str(chunk_size) if chunk_size is not None else None)
     print(f'Offline import complete: {pbf.relative_to(ROOT)}',flush=True)
 
 
@@ -173,14 +175,15 @@ def main():
     source.add_argument('--source-pbf',type=Path,help='Reuse an existing regional PBF matching the configured source')
     source.add_argument('--refresh',action='store_true',help='Download a fresh regional PBF instead of reusing cache')
     prep.add_argument('--osmium',default='osmium',help='Osmium CLI executable')
-    sub.add_parser('build',help='Generate renderer chunks from the committed snapshot without OSM network access')
+    build_parser=sub.add_parser('build',help='Generate renderer chunks from the committed snapshot without OSM network access')
+    build_parser.add_argument('--chunk-size',type=int,choices=(2000,1000,500,250),help='Experimental vector grid; publishes to perf-data/SIZE, not demo-data')
     args = parser.parse_args()
     try:
         region = read_json(ROOT/'demo-region.json')
         if args.command == 'prepare':
             prepare(region,args.source_pbf,args.refresh,args.osmium)
         else:
-            build(region)
+            build(region,args.chunk_size)
     except (OSError,ValueError,KeyError,subprocess.CalledProcessError) as exc:
         parser.exit(1,f'Dataset error: {exc}\n')
 
