@@ -267,9 +267,12 @@ inklusive vollständiger Gebäudehöhe und einem konservativen Bereich für Terr
 Aktuelle Bounds werden nach Relief- oder Markierungsänderungen neu berechnet. Der Host
 übergibt die Hauptkamera und optional die gerichtete Schattenkamera; Gruppen außerhalb
 beider Frusta werden deaktiviert. Markersicherheit: 64 px erweiterter Frustum, globale
-Katalogdaten bleiben erhalten. Schatten-only-Gruppen bleiben für die Schattenkarte
-verfügbar; Three.js führt Einzelmesh-Culling im Hauptpass weiterhin durch. Die Draw-Call-
-Zähler enthalten Schatten/Postprocessing, nicht ausschließlich den Hauptpass.
+Katalogdaten bleiben erhalten. Schatten-only-Gruppen bleiben für die Schattenkarte verfügbar. Der Demo-Host aktualisiert
+bei Bedarf die Schattenkarte in einem separaten 1×1-Probe-Pass. Danach deaktiviert
+`withMainPass()` alle Geometriegruppen der Offscreen-Chunks, während Marker am
+Sicherheitsrand weiter zugelassen sind. Die Frame-Metrik enthält zusätzlich
+`mainCalls`, `shadowCalls`, `mainTriangles`, `shadowTriangles`; der Gesamtzähler
+enthält weiterhin alle Pässe einschließlich Postprocessing.
 
 Konfigurierbare Limits im Controller für Anzahl, CPU-/GPU-Buffer-Schätzung und Pending-
 Vektorbytes. Demo-Startwerte: Desktop 40 Chunks / 896 MiB CPU / 640 MiB GPU / 64 MiB pending;
@@ -282,7 +285,8 @@ Compile-Allokationen und notwendige geteilte Daten können das Budget transient 
 Bei Druck: veraltete/ferne Chunks zuerst, danach Randzone; sichtbare und ausgewählte
 Prioritäten zuletzt. Falls selbst diese nicht passen, wird Detail deferred, bis sich die
 Ansicht um 150 m ändert; globale Übersicht/Marker bleiben und dekorative LODs werden
-reduziert. Verdrängung berücksichtigt Distanz/LRU mit 1,2 s Hysterese; kein permanentes
+reduziert. Bei Budgetdruck nutzt auch Fine-Terrain die kompakte Kartenübersicht als
+Textur, damit zurückgestellte Detail-Chunks keine leeren Flächen erzeugen. Verdrängung berücksichtigt Distanz/LRU mit 1,2 s Hysterese; kein permanentes
 Reload desselben budget-deferred Chunks. Pending/Prepared und montierte Residency sind
 separat; tatsächlicher GPU-Upload erfolgt lazy in Three.js. Shared Terrain über Refcounts.
 

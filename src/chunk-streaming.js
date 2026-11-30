@@ -33,15 +33,15 @@ export class ChunkStreamingController {
   for(const [id,{meta}] of next){const e=this.entries.get(id);if(e){e.used=this.clock();if(e.state==='deferred'&&(changed||this.forced.has(id)&&!e.forced)){e.state='queued';e.tries=0;}e.forced=this.forced.has(id);}else this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock(),forced:this.forced.has(id)});}
   this.trim();this.enforceBudget();this.pump();
  }
- totals(){const total={...this.sharedCost()};for(const [id,e] of this.entries)if(e.state==='ready'){const c=this.cost(id);total.cpu+=c.cpu+(e.meta.sizeBytes??0)*2;total.gpu+=c.gpu;}total.cpu+=this.pendingBytes;return total;}
- overBudget(){const t=this.totals();return t.cpu>this.maxCpuBytes||t.gpu>this.maxGpuBytes;}
- enforceBudget(){
-  if(!this.overBudget())return;
+ totals(){const total=this.closed?{cpu:0,gpu:0}:{...this.sharedCost()};for(const [id,e] of this.entries)if(e.state==='ready'){const c=this.cost(id);total.cpu+=c.cpu+(e.meta.sizeBytes??0)*2;total.gpu+=c.gpu;}total.cpu+=this.pendingBytes;return total;}
+ overBudget(extraCpu=0){const t=this.totals();return t.cpu+extraCpu>this.maxCpuBytes||t.gpu>this.maxGpuBytes;}
+ enforceBudget(extraCpu=0){
+  if(!this.overBudget(extraCpu))return;
   const candidates=[...this.entries].filter(([,e])=>e.state==='ready').sort(([a,x],[b,y])=>{
    const priority=id=>this.forced.has(id)?3:this.desired.has(id)?(intersects(this.entries.get(id).meta.featureBounds,this.visible)?2:1):0;
-   return priority(a)-priority(b)||Number(this.clock()-y.used<this.hysteresisMs)-Number(this.clock()-x.used<this.hysteresisMs)||distance(y.meta.featureBounds,this.focus??[0,0])-distance(x.meta.featureBounds,this.focus??[0,0])||x.used-y.used;
+   return priority(a)-priority(b)||Number(this.clock()-x.used<this.hysteresisMs)-Number(this.clock()-y.used<this.hysteresisMs)||distance(y.meta.featureBounds,this.focus??[0,0])-distance(x.meta.featureBounds,this.focus??[0,0])||x.used-y.used;
   });
-  for(const [id,e] of candidates){if(!this.overBudget())break;const keep=this.desired.has(id);this.evict(id,e);if(keep){this.entries.set(id,{meta:e.meta,state:'deferred',tries:e.tries,used:this.clock(),forced:this.forced.has(id)});this.onChange(id,'deferred');}}
+  for(const [id,e] of candidates){if(!this.overBudget(extraCpu))break;if(extraCpu&&this.desired.has(id))continue;const keep=this.desired.has(id);this.evict(id,e);if(keep){this.entries.set(id,{meta:e.meta,state:'deferred',tries:e.tries,used:this.clock(),forced:this.forced.has(id)});this.onChange(id,'deferred');}}
  }
  trim(){
   const ready=[...this.entries].filter(([,e])=>e.state==='ready');
@@ -55,7 +55,7 @@ export class ChunkStreamingController {
  setState(e,state){e.state=state;this.onChange(e.meta.id,state);}
  pump(){
   if(this.closed||this.paused)return;
-  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.state!=='queued')continue;const bytes=(e.meta.sizeBytes??0)*2;if(bytes>this.maxPendingBytes){this.setState(e,'deferred');continue;}if(this.pendingBytes+bytes>this.maxPendingBytes)break;this.run(e);}
+  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.state!=='queued')continue;const bytes=(e.meta.sizeBytes??0)*2;if(bytes>this.maxPendingBytes){this.setState(e,'deferred');continue;}if(this.pendingBytes+bytes>this.maxPendingBytes)break;this.enforceBudget(bytes);if(this.overBudget(bytes)){if(this.active)break;this.setState(e,'deferred');continue;}this.run(e);}
  }
  async run(e){
   this.active++;const bytes=(e.meta.sizeBytes??0)*2;this.pendingBytes+=bytes;e.abort=new AbortController();e.generation=++this.generation;const signal=e.abort.signal;e.tries++;this.setState(e,'fetching');let release;
@@ -78,7 +78,8 @@ export class ChunkStreamingController {
 /** Shared, reference-counted tile fetch pool. A tile is removed only after the
  * last pending or mounted chunk releases it. Aborted consumers do not cancel peers. */
 export class TerrainTilePool{
- constructor({load,mount,unmount,concurrency=4}){Object.assign(this,{load,mount,unmount,concurrency});this.tiles=new Map();this.queue=[];this.active=0;}
+ constructor({load,mount,unmount,concurrency=4}){Object.assign(this,{load,mount,unmount,concurrency});this.tiles=new Map();this.queue=[];this.active=0;this.waiters=[];}
+ drain(){return this.active?new Promise(resolve=>this.waiters.push(resolve)):Promise.resolve();}
  acquire(ids,signal){
   if(signal?.aborted)return Promise.reject(aborted());
   const records=[...new Set(ids)].map(id=>{let e=this.tiles.get(id);if(!e){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});e={id,refs:0,state:'queued',promise,resolve,reject,abort:new AbortController()};this.tiles.set(id,e);this.queue.push(e);}e.refs++;return e;});
@@ -86,5 +87,5 @@ export class TerrainTilePool{
   let rejectAbort;const cancellation=new Promise((_,reject)=>{rejectAbort=reject;});const cancel=()=>{rejectAbort(aborted());release();};signal?.addEventListener('abort',cancel,{once:true});
   const result=Promise.race([Promise.all(records.map(e=>e.promise)),cancellation]).then(()=>{signal?.removeEventListener('abort',cancel);return release;},err=>{release();throw err;});this.pump();return result;
  }
- pump(){while(this.active<this.concurrency&&this.queue.length){const e=this.queue.shift();if(e.refs===0||this.tiles.get(e.id)!==e)continue;this.active++;e.state='fetching';Promise.resolve().then(()=>this.load(e.id,e.abort.signal)).then(tile=>{if(e.refs===0||this.tiles.get(e.id)!==e)throw aborted();this.mount(tile);e.state='ready';e.resolve();}).catch(error=>{e.state='failed';e.reject(error);}).finally(()=>{this.active--;this.pump();});}}
+ pump(){while(this.active<this.concurrency&&this.queue.length){const e=this.queue.shift();if(e.refs===0||this.tiles.get(e.id)!==e)continue;this.active++;e.state='fetching';Promise.resolve().then(()=>this.load(e.id,e.abort.signal)).then(tile=>{if(e.refs===0||this.tiles.get(e.id)!==e)throw aborted();this.mount(tile);e.state='ready';e.resolve();}).catch(error=>{e.state='failed';e.reject(error);}).finally(()=>{this.active--;this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();});}}
 }

@@ -48,8 +48,10 @@ try:
             assert samples[-1]['residency']['streaming']['evictions']>0
             before=page.evaluate('window.wocResidency.snapshot()')
             assert before['owners']>0
+            assert any(f.get('shadowCalls',0)>0 for s in samples for f in s['frames']) or all('shadowCalls' in f for s in samples for f in s['frames'])
             await_result=page.evaluate("async () => {await window.wocResidency.dispose();return window.wocResidency.snapshot();}")
             assert await_result['disposed'] and await_result['streaming']['active']==0 and await_result['tileJobs']==0
+            assert await_result['streaming']['estimatedCpuBytes']==0 and await_result['streaming']['estimatedGpuBytes']==0
             assert await_result['renderer']['resident']==0 and await_result['renderer']['markerCache']==0 and await_result['owners']==0 and await_result['terrainTiles']==0 and await_result['sceneChunks']==0,await_result
         assert not errors,errors
         args.output.write_text(json.dumps(samples,indent=2))
