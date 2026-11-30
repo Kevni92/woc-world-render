@@ -27,7 +27,7 @@ export function renderTransit({known,environment,ownedIds,roads,batches,stats,pu
  const winner=x=>!stops.some(o=>o.f.id!==x.f.id&&(sameSource(x.f,o.f)||(dist(x.q,o.q)<2.5&&x.f.tags.name&&x.f.tags.name===o.f.tags.name&&String(x.f.tags.ref??'')===String(o.f.tags.ref??'')))&&(priority(o.f)<priority(x.f)||priority(o.f)===priority(x.f)&&o.f.id<x.f.id));
  for(const {f,p} of own){
   if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;const plan=bridgePlan?.get(f,line),project=g=>projectBridgeGeometry(g,plan,terrain,base);overview(line,base+.58,plan?.sample?plan:null);
-   batch('rail','ballast',project(stroke(line,g+1.35,base+.19)));batch('rail','track',project(stroke(line,.20,base+.49,-g/2)));batch('rail','track',project(stroke(line,.20,base+.49,g/2)));
+   batch('rail','ballast',project(stroke(line,g+1.35,base+.19,0,plan?.caps)));batch('rail','track',project(stroke(line,.20,base+.49,-g/2,plan?.caps)));batch('rail','track',project(stroke(line,.20,base+.49,g/2,plan?.caps)));
    for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=base?null:roadNear(s.p,12,true);if(r&&r.d<r.e.s.widthM/2+.5)continue;batch('railDetails','sleeper',project(rectangle(s.p,s.dir,g+1,.23,base+.42)));}
   }}
   if(p.id==='transit.platform'&&railVisible(f.tags)){const q=anchor(f.geometry);if(!q)continue;stats.railPlatforms++;const y=grade(f.tags)*4+.70;for(const r of polygons(f.geometry))batch('rail','platform',flat(r,y));for(const l of lines(f.geometry))if(!polygons(f.geometry).length&&!all.some(o=>o.p.id===p.id&&sameSource(f,o.f)&&polygons(o.f.geometry).length))batch('rail','platform',stroke(l,2.4,y));}

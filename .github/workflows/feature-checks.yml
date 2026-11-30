@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
 
       - name: Verify terrain demo in Chromium
-        if: github.head_ref == 'feature/terrain-elevation'
+        if: github.head_ref == 'feature/terrain-elevation' || github.head_ref == 'feature/terrain-bridges' || github.ref_name == 'feature/terrain-bridges'
         run: |
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium

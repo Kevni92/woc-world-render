@@ -19,9 +19,9 @@ export function shape(rings){const s=draw(new THREE.Shape(),rings[0]);for(const 
 export function flat(rings,y=0){return new THREE.ShapeGeometry(shape(rings)).rotateX(-Math.PI/2).translate(0,y,0);}
 export function volume(rings,h){return new THREE.ExtrudeGeometry(shape(rings),{depth:h,bevelEnabled:false,curveSegments:1}).rotateX(-Math.PI/2);}
 export function triangles(vertices){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.computeVertexNormals();return g;}
-export function stroke(path,width,y,offset=0){if(width<=0)return null;const v=[],r=width/2;const add=(a,b,c)=>v.push(a[0],y,a[1],b[0],y,b[1],c[0],y,c[1]);const offsetPath=path.map((p,i)=>{const a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [p[0]-(b[1]-a[1])*offset/l,p[1]+(b[0]-a[0])*offset/l];});
+export function stroke(path,width,y,offset=0,caps=[true,true]){if(width<=0)return null;const v=[],r=width/2;const add=(a,b,c)=>v.push(a[0],y,a[1],b[0],y,b[1],c[0],y,c[1]);const offsetPath=path.map((p,i)=>{const a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [p[0]-(b[1]-a[1])*offset/l,p[1]+(b[0]-a[0])*offset/l];});
  for(let i=1;i<offsetPath.length;i++){const a=offsetPath[i-1],b=offsetPath[i],dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);if(n<.001)continue;const nx=-dz/n*r,nz=dx/n*r,p=[a[0]+nx,a[1]+nz],q=[a[0]-nx,a[1]-nz],u=[b[0]+nx,b[1]+nz],w=[b[0]-nx,b[1]-nz];add(p,u,q);add(q,u,w);}
- for(const p of offsetPath)for(let i=0;i<10;i++){const a=i*Math.PI/5,b=(i+1)*Math.PI/5;add(p,[p[0]+r*Math.cos(b),p[1]+r*Math.sin(b)],[p[0]+r*Math.cos(a),p[1]+r*Math.sin(a)]);}return v.length?triangles(v):null;}
+ for(const [j,p] of offsetPath.entries())if(!(j===0&&!caps[0]||j===offsetPath.length-1&&!caps[1]))for(let i=0;i<10;i++){const a=i*Math.PI/5,b=(i+1)*Math.PI/5;add(p,[p[0]+r*Math.cos(b),p[1]+r*Math.sin(b)],[p[0]+r*Math.cos(a),p[1]+r*Math.sin(a)]);}return v.length?triangles(v):null;}
 export function rectangle(p,dir,w,l,y){const n=[-dir[1],dir[0]],q=(a,b)=>[p[0]+dir[0]*a+n[0]*b,p[1]+dir[1]*a+n[1]*b];const a=q(-l/2,-w/2),b=q(l/2,-w/2),c=q(l/2,w/2),d=q(-l/2,w/2);return triangles([a,b,d,b,c,d].flatMap(p=>[p[0],y,p[1]]));}
 export class Batch {
  constructor(transform=null){this.parts=new Map();this.transform=transform;}

@@ -1,6 +1,7 @@
 // Terrain-aware static meshes; base and unscaled height are retained per vertex.
 import * as THREE from 'three';
 import {TerrainField} from './terrain.js';
+import {corridor} from './road-network.js';
 import {flat,triangles,pathSample,distance} from './geometry.js';
 const flatField={step:3,scale:0,height:()=>0};
 export function projectBridgeGeometry(g,plan,terrain,oldBase=0){
@@ -24,7 +25,7 @@ export function buildBridge(b,terrain,batch,detailBatch){
  // Closed slab, including the underside, using the same profile as the road.
  for(const polygon of b.deck){
   batch.add(material,projectBridgeGeometry(flat(polygon,deckTop),b,terrain));
-  if(b.structure!=='arch')batch.add(material,projectBridgeGeometry(flat(polygon,deckTop-thickness),b,terrain));
+  batch.add(material,projectBridgeGeometry(flat(polygon,deckTop),{sample:(x,z)=>{const [lift,raw]=b.sample(x,z);return [lift-depth([x,z]),raw];}},terrain));
   for(const ring of polygon)for(let i=1;i<ring.length;i++){const a=ring[i-1],c=ring[i],n=Math.max(1,Math.ceil(distance(a,c)/2));for(let j=0;j<n;j++){const point=k=>[a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n];const q=point(j),p=point(j+1);edge(q,p,deckTop,v=>deckTop-depth(v),body);}}
  }
  // Abutments and piers. Keep the lower road/track clearance free.
@@ -40,3 +41,22 @@ export function buildBridge(b,terrain,batch,detailBatch){
  batch.add(material,mesh(body,terrain));detailBatch.add('bridgeRail',mesh(details,terrain));
 }
 function projectDistance(q,b){let best=Infinity,along=0,walk=0;for(let i=1;i<b.line.length;i++){const a=b.line[i-1],c=b.line[i],l=distance(a,c);if(l<.001)continue;const t=Math.max(0,Math.min(1,((q[0]-a[0])*(c[0]-a[0])+(q[1]-a[1])*(c[1]-a[1]))/(l*l))),d=distance(q,[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t]);if(d<best){best=d;along=walk+l*t;}walk+=l;}return along;}
+
+ // Retaining sides under lifted approach ramps; their upper edges follow the
+ // same elevation as the road/rail and taper into existing terrain.
+export function buildApproach(plan,terrain,batch){
+ const surface=(q)=>{const [lift,raw]=plan.sample(...q);return [q,lift+.10,raw];};
+ const ground=q=>[q,-.12,terrain?.height(...q,1)??0];
+ const vertices=[];
+ for(const e of [0,1]){const ramp=plan.ramps[e];if(!ramp)continue;
+  const start=e?plan.length-ramp.length:0,end=e?plan.length:ramp.length,part=[];
+  const samples=new Set([start,end]);let walked=0;
+  for(let i=1;i<plan.line.length;i++){walked+=distance(plan.line[i-1],plan.line[i]);if(walked>start&&walked<end)samples.add(walked);}
+  for(const d of [...samples].sort((a,b)=>a-b)){const p=pathSample(plan.line,d);if(p)part.push(p.p);}
+  for(const polygon of corridor(part,plan.left,plan.right,[false,false])){
+   batch.add('bridgeConcrete',projectBridgeGeometry(flat(polygon,.10),plan,terrain));
+   for(const ring of polygon)for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],n=Math.max(1,Math.ceil(distance(a,b)/2));for(let j=0;j<n;j++){const point=k=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n],p=point(j),q=point(j+1),u=surface(p),v=surface(q),x=ground(p),y=ground(q);vertices.push(u,v,y,u,y,x);}}
+  }
+ }
+ batch.add('bridgeConcrete',mesh(vertices,terrain));
+}

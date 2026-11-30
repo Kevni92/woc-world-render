@@ -1,5 +1,5 @@
 // Visual bridge/approach profiles. Never modifies OSM ways or navigation.
-import {bounds,GridIndex,lines,polygons,inPolygon,pathLength,pathSample,distance} from './geometry.js';
+import {bounds,GridIndex,lines,polygons,inPolygon,pathLength,pathSample,distance,segmentDistance} from './geometry.js';
 import {grade,projectOnRoad} from './road-layout.js';
 import {railVisible,gaugeM} from './transit-layout.js';
 import {corridor} from './road-network.js';
@@ -8,6 +8,7 @@ export const isBridge=t=>!!t.bridge&&!['no','false','0','proposed','construction
 const clamp=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
+const covers=(q,rings)=>inPolygon(q,rings)||rings[0].slice(1).some((p,i)=>segmentDistance(q,rings[0][i],p)<.12);
 const endpointKey=q=>q.map(v=>Math.round(v*1000)).join(':');
 const key=(f,line)=>f.id+'|'+endpointKey(line[0])+'|'+endpointKey(line.at(-1));
 const mode=r=>r.f.tags.railway?'rail':r.p?.id==='road.path'?'path':'road';
@@ -27,7 +28,7 @@ export function planBridges(roads,environment,features,terrain){
  const bridges=[...byKey.values()].filter(r=>r.bridge).sort((a,b)=>key(a.f,a.line).localeCompare(key(b.f,b.line)));
  for(const b of bridges){
   const mid=pathSample(b.line,b.length/2).p;
-  const mapped=footprints.query(mid).filter(o=>inPolygon(mid,o.rings)&&grade(o.f.tags)===grade(b.f.tags)).sort((a,c)=>a.f.id.localeCompare(c.f.id))[0];
+  const mapped=footprints.query(mid).filter(o=>covers(mid,o.rings)&&grade(o.f.tags)===grade(b.f.tags)).sort((a,c)=>a.f.id.localeCompare(c.f.id))[0];
   b.mapped=mapped;b.structure=b.f.tags['bridge:structure']??mapped?.f.tags['bridge:structure']??'beam';
   b.wood=b.f.tags.bridge==='boardwalk'||b.f.tags['bridge:material']==='wood'||b.f.tags.surface==='wood';
   b.clearance=b.wood?.4:1.05;
@@ -43,12 +44,13 @@ export function planBridges(roads,environment,features,terrain){
   const candidates=(ends.get(endpointKey(q))??[]).filter(({item:o,e:i})=>o!==b&&o.mode===b.mode&&(o.bridge?grade(o.f.tags)===grade(b.f.tags):grade(o.f.tags)===0)&&direction(o,i).reduce((s,v,j)=>s+v*d[j],0)<-.8);
   candidates.sort((a,c)=>key(a.item.f,a.item.line).localeCompare(key(c.item.f,c.item.line)));
   if(candidates.length!==1)continue;
-  const {item:o,e:i}=candidates[0];o.caps[i]=false;
-  if(o.bridge){const h=Math.max(b.clearance,o.clearance);b.endLift[e]=Math.max(b.endLift[e],h);o.endLift[i]=Math.max(o.endLift[i],h);}
+  const {item:o,e:i}=candidates[0];
+  if(o.bridge){o.caps[i]=false;const h=Math.max(b.clearance,o.clearance);b.endLift[e]=Math.max(b.endLift[e],h);o.endLift[i]=Math.max(o.endLift[i],h);}
   else{
    // Do not lift an entire short approach or an ambiguous junction.
    const len=Math.min(o.length*.85,Math.max(8,b.clearance*(b.mode==='rail'?35:12)));
    if(len<2)continue;
+   o.caps[i]=false;
    b.endLift[e]=Math.max(b.endLift[e],b.clearance);
    if(!o.ramps[i]||o.ramps[i].lift<b.clearance)o.ramps[i]={lift:b.clearance,length:len};
   }
@@ -64,11 +66,26 @@ export function planBridges(roads,environment,features,terrain){
    return [lift,mix(ground,Math.max(chord,center),a*b)];
   };
  }
- // Use surveyed outlines when a single carrier covers the mapped structure.
- // Multi-carrier outlines remain separate decks until a common cross-section
- // can be resolved without guessing the height of independent carriageways.
+ // A surveyed footprint may carry multiple parallel ways. Share a deck only
+ // when the endpoints and height profiles really agree; complex footprints
+ // retain their independent carrier decks rather than invent connections.
  const groups=new Map();
- for(const b of bridges)if(b.mapped)(groups.get(b.mapped.f.id)??groups.set(b.mapped.f.id,[]).get(b.mapped.f.id)).push(b);
- for(const b of bridges){const use=b.mapped&&groups.get(b.mapped.f.id).length===1&&b.line.every(q=>inPolygon(q,b.mapped.rings)||b.mapped.rings[0].some(p=>distance(p,q)<.15));b.deck=use?[b.mapped.rings]:corridor(b.line,b.left+.12,b.right+.12,[false,false]);}
- return {bridges,get:(f,line)=>byKey.get(key(f,line)),attach:r=>{const p=byKey.get(key(r.f,r.line));if(p?.sample)r.bridgeCaps=p.caps;return p;}};
+ for(const b of bridges){b.deck=corridor(b.line,b.left+.12,b.right+.12,[false,false]);if(b.mapped)(groups.get(b.mapped.f.id)??groups.set(b.mapped.f.id,[]).get(b.mapped.f.id)).push(b);}
+ for(const members of groups.values()){
+  const leader=members[0],rings=leader.mapped.rings;
+  if(!members.every(b=>b.mode===leader.mode&&b.line.every(q=>covers(q,rings))))continue;
+  const aligned=members.every(b=>{
+   const a=projectOnRoad(b.line[0],leader.line),c=projectOnRoad(b.line.at(-1),leader.line);
+   if(!a||!c||Math.abs(a.along-c.along)<leader.length-.3||Math.abs(b.length-leader.length)>.4)return false;
+   return [b.line[0],b.line.at(-1)].every(q=>{const h=b.sample(...q),j=leader.sample(...q);return Math.abs(h[0]-j[0])<.025&&Math.abs(h[1]-j[1])<.025;});
+  });
+  if(!aligned)continue;
+  leader.deck=[rings];leader.structure=leader.mapped.f.tags['bridge:structure']??leader.structure;
+  // Outer railing extent from the mapped footprint, not each carriageway.
+  for(const q of rings[0]){const n=projectOnRoad(q,leader.line),d=(q[0]-n.p[0])*(-n.dir[1])+(q[1]-n.p[1])*n.dir[0];leader.left=Math.max(leader.left,-d);leader.right=Math.max(leader.right,d);}
+  for(const b of members.slice(1)){b.sample=leader.sample;b.sharedDeck=leader.f.id;}
+  const blockers=members.map(b=>b.blocked);leader.blocked=(q,r)=>blockers.some(fn=>fn(q,r));
+ }
+ const approaches=[...byKey.values()].filter(r=>!r.bridge&&r.ramps.some(Boolean));
+ return {bridges:bridges.filter(b=>!b.sharedDeck),approaches,get:(f,line)=>byKey.get(key(f,line)),attach:r=>{const p=byKey.get(key(r.f,r.line));if(p?.sample)r.bridgeCaps=p.caps;return p;}};
 }

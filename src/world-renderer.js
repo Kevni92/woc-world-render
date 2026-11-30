@@ -2,7 +2,7 @@ import * as THREE from 'three';
 export {TerrainField,loadTerrain} from './terrain.js';
 import {rescaleTerrainGeometry} from './terrain.js';
 import {planBridges} from './bridge-layout.js';
-import {buildBridge,projectBridgeGeometry} from './bridge-builder.js';
+import {buildBridge,buildApproach,projectBridgeGeometry} from './bridge-builder.js';
 import {roadRank,grade,minorRoad,roadLevels,projectOnRoad,motorRoad,crossingType,lanePlan,turnArrows,signalApproaches} from './road-layout.js';
 import {prepareRoadNetwork,buildRoadSurfaces,isPath,inside,corridor,intersect} from './road-network.js';
 import {buildCrossings,crossingPaint} from './crossing-builder.js';
@@ -96,6 +96,7 @@ export class WorldRenderer {
   const bridgePlan=planBridges(allRoads,environment,[...chunk.features,...(chunk.context??[])],terrain);for(const r of allRoads)bridgePlan.attach(r);
   const profile=r=>bridgePlan.get(r.f,r.source?.line??r.line),project=(g,r)=>projectBridgeGeometry(g,profile(r),terrain,r.levels.base);
   stats.bridges=0;for(const b of bridgePlan.bridges)if(ownedIds.has(b.f.id)){buildBridge(b,terrain,batches.bridges,batches.bridgeDetails);stats.bridges++;}
+  for(const a of bridgePlan.approaches)if(ownedIds.has(a.f.id))buildApproach(a,terrain,batches.bridges);
   const planner=createBuildingPlanner(environment,this.config),allFeatures=[...chunk.features,...(chunk.context??[])];
   const allBusinesses=layoutBusinesses(allFeatures,environment,allRoads,new Set(allFeatures.map(f=>f.id)),planner.plan).filter(b=>this.businessAssets[b.type]);
   const businesses=allBusinesses.filter(b=>ownedIds.has(b.id)),shopBuildings=new Set(allBusinesses.filter(b=>b.sign).map(b=>b.buildingId));
@@ -117,8 +118,9 @@ export class WorldRenderer {
   const waterLines=new GridIndex();for(const {f,p} of environment)if(p.family==='water')for(const line of lines(f.geometry)){const b=bounds(line),width=f.tags.waterway==='river'?6:f.tags.waterway==='canal'?4:1.25;waterLines.add([b[0]-width,b[1]-width,b[2]+width,b[3]+width],{line,width});}
   // Explicit trees win over generated forest instances.
   for(const {f,p} of known)if(p.family==='tree'){points(f.geometry).forEach((q,i)=>tree(q,p.id,f.id+i,true));for(const line of lines(f.geometry))for(let d=4;d<pathLength(line);d+=8){const q=pathSample(line,d);if(q)tree(q.p,p.id,f.id+d,true);}}
-  const lamp=(q,dir=[1,0],side=1)=>{const h=5.7,n=[-dir[1]*side,dir[0]*side],a=Math.atan2(-n[1],n[0]);poles.push(pose(q[0],h/2,q[1],.12,h,.12));arms.push(pose(q[0]+n[0]*.55,h-.14,q[1]+n[1]*.55,1.1,.10,.11,a));heads.push(pose(q[0]+n[0]*1.1,h-.22,q[1]+n[1]*1.1,.46,.14,.28,a));pools.push(pose(q[0]+n[0]*2.5,.47,q[1]+n[1]*2.5,17,1,12,Math.atan2(-dir[1],dir[0])));stats.lamps++;};
-  function findRoad(q,max=20){let best=null;for(const r of roadIndex.query(q,max)){if(!motorRoad(r)||grade(r.f.tags)!==0)continue;const n=projectOnRoad(q,r.line);if(n&&n.d<max&&(!best||n.d<best.d-.01||Math.abs(n.d-best.d)<.01&&roadRank(r.f.tags)>roadRank(best.r.f.tags)))best={...n,r};}return best;}
+  const placeOnRoad=(p,r,anchor=null,oldBase=0)=>{const plan=r&&profile(r);if(plan?.sample){const [lift,raw]=plan.sample(...(anchor??[p.x,p.z]));p.y+=lift-oldBase;p.terrainOffset=raw;}return p;};
+  const lamp=(q,dir=[1,0],side=1,r=null)=>{const put=(...args)=>placeOnRoad(pose(...args),r,q);const h=5.7,n=[-dir[1]*side,dir[0]*side],a=Math.atan2(-n[1],n[0]);poles.push(put(q[0],h/2,q[1],.12,h,.12));arms.push(put(q[0]+n[0]*.55,h-.14,q[1]+n[1]*.55,1.1,.10,.11,a));heads.push(put(q[0]+n[0]*1.1,h-.22,q[1]+n[1]*1.1,.46,.14,.28,a));pools.push(put(q[0]+n[0]*2.5,.47,q[1]+n[1]*2.5,17,1,12,Math.atan2(-dir[1],dir[0])));stats.lamps++;};
+  function findRoad(q,max=20,tags={}){let best=null;for(const r of roadIndex.query(q,max)){if(!motorRoad(r)||grade(r.f.tags)!==grade(tags))continue;const n=projectOnRoad(q,r.line);if(n&&n.d<max&&(!best||n.d<best.d-.01||Math.abs(n.d-best.d)<.01&&roadRank(r.f.tags)>roadRank(best.r.f.tags)))best={...n,r};}return best;}
   const offsetPoint=(q,dir,n)=>[q[0]-dir[1]*n,q[1]+dir[0]*n];
   const advance=(q,dir,d)=>[q[0]+dir[0]*d,q[1]+dir[1]*d];
   const sameGrade=(a,b)=>grade(a.f.tags)===grade(b.f.tags);
@@ -140,11 +142,12 @@ export class WorldRenderer {
   for(const ctrl of traffic.controls)if(ownedIds.has(ctrl.id)){
    const {r,dir,pos,center,width}=ctrl,yaw=Math.atan2(-dir[0],-dir[1]),base=r.levels.base;
    if(obstacle.query(pos).some(o=>inPolygon(pos,o.rings)))continue;
-   signalPoles.push(pose(pos[0],base+1.5,pos[1],.10,3,.10));
-   signalHeads.push(pose(pos[0],base+3.2,pos[1],.32,.85,.32,yaw));
+   const atSignal=(...args)=>placeOnRoad(pose(...args),r,pos,base);
+   signalPoles.push(atSignal(pos[0],base+1.5,pos[1],.10,3,.10));
+   signalHeads.push(atSignal(pos[0],base+3.2,pos[1],.32,.85,.32,yaw));
    const face=advance(pos,dir,-.18);
-   signalLamps.push(pose(face[0],base+3.44,face[1],.12,.12,.12));
-   signalInactive.push(pose(face[0],base+3.2,face[1],.12,.12,.12),pose(face[0],base+2.96,face[1],.12,.12,.12));
+   signalLamps.push(atSignal(face[0],base+3.44,face[1],.12,.12,.12));
+   signalInactive.push(atSignal(face[0],base+3.2,face[1],.12,.12,.12),atSignal(face[0],base+2.96,face[1],.12,.12,.12));
    const edge=offsetPoint(center,dir,-Math.max(.1,width-.15)/2),other=offsetPoint(center,dir,Math.max(.1,width-.15)/2);paint(batches.crossings,'prop.crossing',intersect(corridor([edge,other],.115,.115),surface.masks(r).asphalt),base+.53,r);
   }
   stats.crossings=crossings.filter(c=>ownedIds.has(c.id)).length;stats.signals=traffic.controls.filter(c=>ownedIds.has(c.id)).length;
@@ -169,7 +172,7 @@ export class WorldRenderer {
   const rebuildMarkings=theme=>{const next=new THREE.Group(),batch=new Batch(terrain?g=>g.getAttribute('terrainElevation')?g:terrain.drape(g):null);try{generateMarkings(batch,theme);batch.flush(next,this.materials);}catch(e){disposeGroup(next);throw e;}finally{batch.dispose();}for(const m of [...groups.markings.children]){m.geometry?.dispose();m.removeFromParent();}for(const m of [...next.children])groups.markings.add(m);};
   for(const r of ownedRoads){
    const {f,p,line,s,levels}=r,raised=levels.base,l=s.leftM,rr=s.rightM;
-   if(!raised&&s.lightSpacingM>0){const length=pathLength(line),step=s.lightSpacingM,start=Math.min(length*.5,step*(.35+rand(f.id+'lamp')*.3));for(let d=start,i=0;d<length-7;d+=step,i++){const q=pathSample(line,d);if(!q||(!isUrban(q.p)&&f.tags.lit!=='yes'))continue;const side=i%2?1:-1,offset=s.widthM/2+(side===1?l:rr)*.65+.25,n=[-q.dir[1]*side,q.dir[0]*side],pos=[q.p[0]+n[0]*offset,q.p[1]+n[1]*offset];if(mappedLamps.query(pos,20).some(q=>Math.hypot(q[0]-pos[0],q[1]-pos[1])<20)||obstacle.query(pos).some(o=>inPolygon(pos,o.rings))||roadIndex.query(pos).some(o=>o.f.id!==r.f.id&&nearestSegment(pos,o.line).d<o.s.widthM/2+1))continue;lamp(pos,q.dir,-side);mappedLamps.add([pos[0]-24,pos[1]-24,pos[0]+24,pos[1]+24],pos);}}
+   if((!raised||profile(r)?.bridge)&&s.lightSpacingM>0){const length=pathLength(line),step=s.lightSpacingM,start=Math.min(length*.5,step*(.35+rand(f.id+'lamp')*.3));for(let d=start,i=0;d<length-7;d+=step,i++){const q=pathSample(line,d);if(!q||(!isUrban(q.p)&&f.tags.lit!=='yes'))continue;const side=i%2?1:-1,offset=s.widthM/2+(side===1?l:rr)*.65+.25,n=[-q.dir[1]*side,q.dir[0]*side],pos=[q.p[0]+n[0]*offset,q.p[1]+n[1]*offset];if(mappedLamps.query(pos,20).some(q=>Math.hypot(q[0]-pos[0],q[1]-pos[1])<20)||obstacle.query(pos).some(o=>inPolygon(pos,o.rings))||roadIndex.query(pos).some(o=>o.f.id!==r.f.id&&nearestSegment(pos,o.line).d<o.s.widthM/2+1))continue;lamp(pos,q.dir,-side,r);mappedLamps.add([pos[0]-24,pos[1]-24,pos[0]+24,pos[1]+24],pos);}}
   }
   for(const {f,p} of known){
    if(p.family==='building'){
@@ -221,7 +224,7 @@ export class WorldRenderer {
    }else if(p.family==='prop'){
     if(p.shape==='coast'){for(const l of lines(f.geometry)){batches.terrain.add('coastOuter',stroke(l,8,.068));batches.terrain.add('coastInner',stroke(l,2.4,.072));}}
     if(p.shape==='pier'){for(const r of polygons(f.geometry))batches.street.add(p.id,flat(r,.33));for(const l of lines(f.geometry))batches.street.add(p.id,stroke(l,3,.33));}
-    if(p.shape==='lamp')for(const q of points(f.geometry)){const n=findRoad(q,40);lamp(q,n?.dir??[1,0],1);}
+    if(p.shape==='lamp')for(const q of points(f.geometry)){const n=findRoad(q,40,f.tags);lamp(q,n?.dir??[1,0],1,n?.r);}
 
    }
   }
