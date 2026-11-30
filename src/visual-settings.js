@@ -3,7 +3,6 @@ export const SETTINGS_KEY='woc-world-render.visual.v1';
 const color=(key,label,group)=>({key,label,group,type:'color'});
 const num=(key,label,group,min,max,step,fallback)=>({key,label,group,type:'number',min,max,step,fallback});
 export const themeFields=[
- num('forestDetailSpanM','Wald · Stämme bis (m)','lod',50,20000,50,400),num('forestCrownSpanM','Wald · Einzelkronen bis (m)','lod',50,20000,50,1500),num('forestClusterSpanM','Wald · Kronengruppen bis (m)','lod',50,20000,50,4000),
  num('terrainScale','Höhenintensität (1 = 100 %)','terrain',0,3,.05,.5),
  ...[['background','Hintergrund'],['ground','Grundboden'],['sidewalk','Gehweg'],['curb','Bordstein'],['window','Fenster'],['coastOuter','Küstensaum außen'],['coastInner','Küstensaum innen']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','basis'),color(k+'Day',l+' · Tag','basis')]),
  ...[['skyLight','Himmelslicht'],['groundLight','Bodenlicht'],['sunLight','Sonnenlicht']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','licht'),color(k+'Day',l+' · Tag','licht')]),
@@ -35,11 +34,11 @@ export function visualDefaults(config){
 function checkKeys(obj,allowed,label){if(!plain(obj))throw Error(label+' muss ein Objekt sein.');for(const k of Object.keys(obj))if(!allowed.includes(k))throw Error(label+': unbekanntes Feld '+k);}
 export function normalizeVisualSettings(config,input){
  const result=visualDefaults(config);checkKeys(input,['version','theme','profiles'],'Einstellungen');if(input.version!==1)throw Error('Nicht unterstützte Einstellungs-Version.');
- const theme=input.theme??{};checkKeys(theme,Object.keys(result.theme),'Theme');
- for(const [k,v] of Object.entries(theme)){const f=themeFields.find(x=>x.key===k);if(f.type==='color'?!hex(v):typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Ungültiger Wert: '+k);result.theme[k]=f.type==='color'?v.toLowerCase():v;}
+ const theme=input.theme??{},legacy=['forestDetailSpanM','forestCrownSpanM','forestClusterSpanM'];checkKeys(theme,[...Object.keys(result.theme),...legacy],'Theme');
+ for(const [k,v] of Object.entries(theme)){if(legacy.includes(k))continue;const f=themeFields.find(x=>x.key===k);if(f.type==='color'?!hex(v):typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Ungültiger Wert: '+k);result.theme[k]=f.type==='color'?v.toLowerCase():v;}
  const profiles=input.profiles??{};checkKeys(profiles,Object.keys(result.profiles),'Profile');
  for(const [id,p] of Object.entries(profiles)){checkKeys(p,Object.keys(result.profiles[id]),id);for(const [k,v] of Object.entries(p)){if(!hex(v))throw Error('Ungültige Farbe: '+id+'.'+k);result.profiles[id][k]=v.toLowerCase();}}
- for(const [a,b] of [['forestDetailSpanM','forestCrownSpanM'],['forestCrownSpanM','forestClusterSpanM'],['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM'],['buildingOverviewStartM','buildingOverviewFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
+ for(const [a,b] of [['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM'],['buildingOverviewStartM','buildingOverviewFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
  return result;
 }
 export function applyVisualSettings(config,input){const s=normalizeVisualSettings(config,input);const next={...config,theme:{...config.theme,...s.theme},profiles:{}};for(const [id,p] of Object.entries(config.profiles))next.profiles[id]={...p,...s.profiles[id]};return next;}
