@@ -199,8 +199,8 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   const transitHeights=transitLocations.map(l=>heightAt(...l.position));
   stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
   const markers=[...businesses.map((b,i)=>({kind:'business',id:b.id,material:'business:'+b.type,position:[b.roofPosition[0],businessTerrain[i]*(terrain?.scale??0)+b.buildingHeight+1.6,b.roofPosition[1]]})),...transitLocations.map((l,i)=>({kind:'transit',id:l.id,material:'transit:'+l.kind,position:[l.position[0],transitHeights[i]+(l.kind==='station'?8:4),l.position[1]]}))];
-  const bounds=unionBounds([...Object.values(groups).flat().map(e=>e.bounds),...['structures','windows','buildingDetails','roofDetails'].flatMap(k=>groups[k].map(e=>e.bounds.map((x,i)=>i%3===1?x+.38:x))),...markers.map(m=>[...m.position,...m.position])]);
+  const compiledBounds=unionBounds([...Object.values(groups).flat().map(e=>e.bounds),...['structures','windows','buildingDetails','roofDetails'].flatMap(k=>groups[k].map(e=>e.bounds.map((x,i)=>i%3===1?x+.38:x))),...markers.map(m=>[...m.position,...m.position])]);
   check('complete');
-  return {schemaVersion:SCHEMA_VERSION,compilerVersion:COMPILER_VERSION,chunkId:chunk.id,frameId:chunk.frameId,geometryConfigHash:revision(config),terrainRevision:terrainRevision(terrain,chunk),dataRevision:revision(chunk),quality,groups,bounds,stats,ids:chunk.features.map(f=>f.id),source:chunk,terrainDependencies:dependencies,businesses,businessTerrain,transitLocations,transitHeights,markers};
+  return {schemaVersion:SCHEMA_VERSION,compilerVersion:COMPILER_VERSION,chunkId:chunk.id,frameId:chunk.frameId,geometryConfigHash:revision(config),terrainRevision:terrainRevision(terrain,chunk),dataRevision:revision(chunk),quality,groups,bounds:compiledBounds,stats,ids:chunk.features.map(f=>f.id),source:chunk,terrainDependencies:dependencies,businesses,businessTerrain,transitLocations,transitHeights,markers};
  }finally{for(const b of Object.values(batches))b.dispose();}
 }
