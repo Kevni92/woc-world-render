@@ -1,7 +1,7 @@
 import unittest,sys,tempfile,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from import_osm import sea_from_coast,local_geometry,assign_chunks,wanted
+from import_osm import sea_from_coast,demo_sea,required_demo_categories,local_geometry,assign_chunks,wanted
 from shapely.geometry import box,LineString,Point,Polygon
 class ImportTests(unittest.TestCase):
     def test_directed_coast(self):
@@ -10,6 +10,15 @@ class ImportTests(unittest.TestCase):
         b=box(0,0,100,100); sea=sea_from_coast(b,[LineString([(40,-5),(40,105)]),LineString([(65,40),(75,40),(75,50),(65,50),(65,40)])]);self.assertAlmostEqual(sea.area,5900);self.assertFalse(sea.contains(Point(70,45)))
     def test_incomplete_coast_fails(self):
         with self.assertRaises(ValueError):sea_from_coast(box(0,0,100,100),[LineString([(60,5),(60,90)])])
+    def test_inland_region_needs_no_coast(self):
+        b=box(0,0,100,100)
+        self.assertIsNone(demo_sea(b,[],{'coastal':False}))
+        self.assertNotIn('sea',required_demo_categories({'coastal':False}))
+        self.assertIn('building',required_demo_categories({'coastal':False}))
+        with self.assertRaises(ValueError):demo_sea(b,[],{'coastal':True})
+        with self.assertRaises(ValueError):demo_sea(b,[],{})
+        with self.assertRaises(ValueError):demo_sea(b,[],{'coastal':'false'})
+        self.assertAlmostEqual(demo_sea(b,[LineString([(60,-10),(60,110)])],{'coastal':True}).area,4000)
     def test_hole_and_axis(self):
         g=Polygon([(100,100),(120,100),(120,120),(100,120)],holes=[[(105,105),(110,105),(110,110),(105,110)]]);local=local_geometry(g,(100,100));self.assertEqual(local['type'],'Polygon');self.assertEqual(len(local['coordinates']),2);self.assertIn([20.0,-20.0],local['coordinates'][0])
     def test_yard_import_and_halo(self):

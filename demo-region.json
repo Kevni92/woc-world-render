@@ -1,9 +1,16 @@
 {
-  "name":"Eckernförde / Windebyer Noor / Altenhof",
-  "source":"https://download.geofabrik.de/europe/germany/schleswig-holstein-latest.osm.pbf",
-  "bboxWgs84":[9.775,54.437,9.908,54.505],
-  "projection":"EPSG:25832",
-  "chunkSizeM":2000,
-  "license":"ODbL-1.0",
-  "attribution":"© OpenStreetMap contributors"
+  "name": "Neustadt an der Weinstraße / Lambrecht / Hambach",
+  "source": "https://download.geofabrik.de/europe/germany/rheinland-pfalz-latest.osm.pbf",
+  "bboxWgs84": [
+    8.045,
+    49.31,
+    8.19,
+    49.4
+  ],
+  "projection": "EPSG:25832",
+  "chunkSizeM": 2000,
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "title": "Neustadt an der Weinstraße",
+  "coastal": false
 }

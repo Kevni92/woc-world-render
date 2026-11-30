@@ -62,6 +62,18 @@ def sea_from_coast(bounds, coastlines):
     return unary_union(sea)
 
 
+def demo_sea(bounds, coastlines, region):
+    # Coastal regions must still have complete, unambiguous coastline data.
+    coastal = region.get('coastal', True)
+    if type(coastal) is not bool:
+        raise ValueError('coastal must be a boolean')
+    return sea_from_coast(bounds, coastlines) if coastal else None
+
+
+def required_demo_categories(region):
+    return ('building', 'road', 'forest', 'lake', 'sea') if region.get('coastal', True) else ('building', 'road', 'forest')
+
+
 def transit_kind(tags):
     rail=tags.get('railway')
     pt=tags.get('public_transport')
@@ -171,13 +183,14 @@ def run(args):
             except (RuntimeError,ValueError):errors['invalid_area']+=1;return
             source='way' if a.from_way() else 'relation';add(f'{source}:{a.orig_id()}:area',t,g,{'Polygon'})
     Handler().apply_file(str(args.pbf),locations=True,idx='flex_mem')
-    sea=sea_from_coast(bounds,coast);add('derived:sea',{'woc:surface':'sea'},sea,{'Polygon'})
+    sea=demo_sea(bounds,coast,region)
+    if sea is not None:add('derived:sea',{'woc:surface':'sea'},sea,{'Polygon'})
     counts={'building':sum('building' in f['tags'] for f in features),'road':sum(f['geometry']['type']=='LineString' and 'highway' in f['tags'] for f in features),'forest':sum(f['tags'].get('landuse')=='forest' or f['tags'].get('natural')=='wood' for f in features),'lake':sum(f['geometry']['type']=='Polygon' and f['tags'].get('natural')=='water' for f in features),'sea':sum(f['tags'].get('woc:surface')=='sea' for f in features)}
-    if not all(counts.values()):raise ValueError(f'Missing required demo categories: {counts}')
+    if not all(counts[k] for k in required_demo_categories(region)):raise ValueError(f'Missing required demo categories: {counts}')
     out=Path(args.output);chunks=assign_chunks(features,geometries,region,origin,frame_id,out,bounds)
     sha=args.source_sha or hashlib.file_digest(open(args.pbf,'rb'),'sha256').hexdigest()
     bb=bounds.bounds;local_bounds=[bb[0]-origin[0],origin[1]-bb[3],bb[2]-origin[0],origin[1]-bb[1]]
-    index={'version':1,'name':region['name'],'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
+    index={'version':1,'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
     (out/'index.json').write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'features':len(features),'chunks':len(chunks),'counts':counts,'geometryWarnings':dict(errors)},ensure_ascii=False))
 

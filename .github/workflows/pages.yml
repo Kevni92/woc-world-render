@@ -42,7 +42,7 @@ jobs:
           path: |
             demo-data
             demo-source
-          key: osm-eckernfoerde-v1-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/requirements.txt', 'src/business-config.json') }}
+          key: osm-demo-region-v2-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/requirements.txt', 'src/business-config.json') }}
       - name: Install Osmium CLI
         if: steps.osm-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
@@ -55,17 +55,17 @@ jobs:
           if test -f demo-data/index.json; then
             cat demo-data/index.json
           else
-            echo '::error::Eckernförde OSM snapshot required. Inspect the import step.'
+            echo '::error::Configured OSM snapshot required. Inspect the import step.'
             exit 1
           fi
       - name: Validate and compile real demo chunks with Three.js
         if: ${{ hashFiles('demo-data/index.json') != '' }}
         run: node scripts/check-demo.mjs
       - name: Preserve PBF excerpt and provenance
-        if: ${{ hashFiles('demo-source/eckernfoerde.osm.pbf') != '' }}
+        if: ${{ hashFiles('demo-source/demo-region.osm.pbf') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: eckernfoerde-osm-extract
+          name: demo-region-osm-extract
           path: demo-source/
       - name: Build static demo
         run: npm run build

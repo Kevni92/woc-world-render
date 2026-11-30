@@ -42,8 +42,11 @@ try:
         page = browser.new_page(viewport={'width': 900, 'height': 600}, device_scale_factor=1)
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/browser-probe.html')
         index = root / 'demo-data/index.json'
-        assert index.is_file(), 'Eckernförde snapshot missing'
-        real_id = json.loads(index.read_text(encoding='utf-8'))['chunks'][0]['id']
+        assert index.is_file(), 'Configured OSM snapshot missing'
+        manifest = json.loads(index.read_text(encoding='utf-8'))
+        region = json.loads((root / 'demo-region.json').read_text(encoding='utf-8'))
+        assert manifest['bboxWgs84'] == region['bboxWgs84'] and manifest['source'] == region['source']
+        real_id = manifest['chunks'][0]['id']
         result = page.evaluate("""async ({moduleDir, realId}) => {
             const {HttpChunkSource} = await import('./' + moduleDir + '/chunk-source.js');
             const source = new HttpChunkSource('./probe/');
@@ -69,11 +72,11 @@ try:
             }""", timeout=180000)
             loading = page.locator('#loading')
             assert loading.is_hidden(), loading.text_content()
-            assert page.locator('#title').inner_text() == 'Eckernförde'
+            assert page.locator('#title').inner_text() == region.get('title', region['name'])
             assert page.locator('#dataset').count() == 0
             assert int(page.locator('#chunks').inner_text()) > 0
             assert page.locator('canvas').count() > 0
-            print(f'Full browser map startup: Eckernförde, chunks={page.locator("#chunks").inner_text()}', flush=True)
+            print('Full browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
         mini = page.locator('#minimap')
         assert mini.is_visible()
