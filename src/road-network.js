@@ -1,4 +1,4 @@
-import clipping from 'polygon-clipping';
+import ClipperLib from 'clipper-lib';
 import {grade,roadRank,minorRoad,projectOnRoad} from './road-layout.js';
 
 const EPS=.001,round=n=>Math.round(n*1000)/1000;
@@ -19,19 +19,40 @@ const before=(a,b)=>rank(a)>rank(b)||rank(a)===rank(b)&&key(a)<key(b);
 const bounds=line=>line.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[Infinity,Infinity,-Infinity,-Infinity]);
 const expand=(b,n)=>[b[0]-n,b[1]-n,b[2]+n,b[3]+n];
 const intersects=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
-// Robustness guard for near-coincident boundaries from sequential overlay operations.
-// Retry with a deterministic finer-to-coarser metric precision grid; never discard a failed mask.
-function snapMulti(g,scale){
- const multi=typeof g[0]?.[0]?.[0]==='number'?[g]:g;
- const ring=r=>{const p=[];for(const q of r){const a=q.map(v=>Math.round(v*scale)/scale);if(!p.length||a[0]!==p.at(-1)[0]||a[1]!==p.at(-1)[1])p.push(a);}if(p.length&& (p[0][0]!==p.at(-1)[0]||p[0][1]!==p.at(-1)[1]))p.push(p[0]);return p.length>=4&&Math.abs(p.slice(1).reduce((s,q,i)=>s+p[i][0]*q[1]-q[0]*p[i][1],0))>1/(scale*scale)?p:null;};
- const out=[];for(const p of multi){const outer=ring(p[0]);if(outer)out.push([outer,...p.slice(1).map(ring).filter(Boolean)]);}return out;
-}
+// Integer polygon overlay avoids the floating-point sweep ordering stalls
+// encountered with real Neustadt roads. Use a fixed micrometre grid, keeping
+// the public coordinate system in metres and the same MultiPolygon contract.
+const SCALE=1000000;
+ClipperLib.Error=message=>{throw Error(message);};
+const multi=g=>typeof g[0]?.[0]?.[0]==='number'?[g]:g;
+const overlayBounds=new WeakMap();
+const boxOf=g=>{if(overlayBounds.has(g))return overlayBounds.get(g);let b=[Infinity,Infinity,-Infinity,-Infinity];for(const p of multi(g))for(const r of p)for(const q of r){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1]);}overlayBounds.set(g,b);return b;};
 function overlay(op,geoms){
- try{return clipping[op](...geoms);}catch(first){for(const scale of [100000,10000,1000,100]){try{const p=geoms.map(g=>snapMulti(g,scale));if(op==='intersection'&&p.some(g=>!g.length)||op==='difference'&&!p[0].length)return [];const nonempty=p.filter(g=>g.length);if(!nonempty.length)return [];return clipping[op](...nonempty);}catch{ /* retry at a slightly coarser grid */ }}throw first;}
+ const origin=boxOf(geoms[0]).slice(0,2).map(Math.floor);
+ const paths=g=>multi(g).flatMap(p=>p.flatMap((r,i)=>{
+  const path=[];
+  for(const q of r){const v={X:Math.round((q[0]-origin[0])*SCALE),Y:Math.round((q[1]-origin[1])*SCALE)};if(!Number.isSafeInteger(v.X)||!Number.isSafeInteger(v.Y))throw Error('Invalid polygon coordinate');const prev=path.at(-1);if(!prev||prev.X!==v.X||prev.Y!==v.Y)path.push(v);}
+  if(path.length>1&&path[0].X===path.at(-1).X&&path[0].Y===path.at(-1).Y)path.pop();
+  if(path.length<3||ClipperLib.Clipper.Area(path)===0)return [];
+  if(ClipperLib.Clipper.Orientation(path)!==(i===0))path.reverse();
+  return [path];
+ }));
+ const c=new ClipperLib.Clipper(2),tree=new ClipperLib.PolyTree(),{ptSubject,ptClip}=ClipperLib.PolyType,{pftNonZero}=ClipperLib.PolyFillType;
+ const {ctUnion,ctDifference,ctIntersection}=ClipperLib.ClipType;
+ const subject=paths(geoms[0]);if(op!=='union'&&!subject.length)return [];
+ let added=false;
+ if(op==='union'){for(const g of geoms)added=c.AddPaths(paths(g),ptSubject,true)||added;}
+ else{added=c.AddPaths(subject,ptSubject,true);let clips=false;for(const g of geoms.slice(1))clips=c.AddPaths(paths(g),ptClip,true)||clips;if(op==='intersection'&&!clips)return [];}
+ if(!added)return [];
+ if(!c.Execute({union:ctUnion,difference:ctDifference,intersection:ctIntersection}[op],tree,pftNonZero,pftNonZero))throw Error('Integer polygon overlay failed: '+op);
+ const ring=p=>{const r=p.map(q=>[q.X/SCALE+origin[0],q.Y/SCALE+origin[1]]);return [...r,r[0]];};
+ const out=[];
+ function visit(node){for(const child of node.Childs()){if(!child.IsHole()){const outer=child.Contour();if(outer.length>=3)out.push([ring(outer),...child.Childs().filter(h=>h.IsHole()&&h.Contour().length>=3).map(h=>ring(h.Contour()))]);}visit(child);}}
+ visit(tree);return out;
 }
 export const union=polys=>{const p=polys.filter(x=>x?.length);return p.length?overlay('union',p):[];};
-export const subtract=(a,polys)=>{const p=polys.filter(x=>x?.length);return !a.length?[]:p.length?overlay('difference',[a,...p]):a;};
-export const intersect=(a,b)=>a.length&&b.length?overlay('intersection',[a,b]):[];
+export const subtract=(a,polys)=>{if(!a.length)return [];const b=boxOf(a),p=polys.filter(x=>x?.length&&intersects(b,boxOf(x)));return p.length?overlay('difference',[a,...p]):a;};
+export const intersect=(a,b)=>a.length&&b.length&&intersects(boxOf(a),boxOf(b))?overlay('intersection',[a,b]):[];
 export function polygonArea(multi){return multi.reduce((s,polygon)=>s+polygon.reduce((a,ring,i)=>{const area=Math.abs(ring.slice(1).reduce((v,p,j)=>v+ring[j][0]*p[1]-p[0]*ring[j][1],0))/2;return a+(i?-area:area);},0),0);}
 export function inside(p,multi){return multi.some(poly=>{const hit=ring=>{let inside=false;for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;}return inside;};return hit(poly[0])&&!poly.slice(1).some(hit);});}
 // Segment rectangles plus circular joins, with a limited number of vertices.

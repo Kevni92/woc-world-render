@@ -34,6 +34,7 @@ jobs:
       - name: Report real demo availability
         run: cat demo-data/index.json
       - name: Validate and compile real demo chunks with Three.js
+        timeout-minutes: 5
         run: node scripts/check-demo.mjs
       - name: Build static demo
         run: npm run build
