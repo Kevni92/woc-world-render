@@ -54,6 +54,8 @@ export class TerrainField {
   const emit=poly=>{if(poly.length<3)return;const samples=poly.map(v=>sampler?sampler(v[0],v[2]):[0,this.height(v[0],v[2],1)]),raw=samples.map(v=>v[1]),base=poly.map((v,i)=>v[1]+samples[i][0]),lifted=poly.map((v,i)=>[v[0],base[i]+raw[i]*this.scale,v[2]]);for(let i=1;i<lifted.length-1;i++){const a=lifted[0],b=lifted[i],c=lifted[i+1];const x=b.map((v,j)=>v-a[j]),y=c.map((v,j)=>v-a[j]);if(Math.hypot(x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0])>eps){out.push(...a,...b,...c);for(const j of [0,i,i+1])elevations.push(base[j],raw[j]);}}};
   for(let k=0;k<p.count;k+=3){const q=[0,1,2].map(i=>[p.getX(k+i),p.getY(k+i),p.getZ(k+i)]),lo=axis=>Math.min(...q.map(v=>v[axis])),hi=axis=>Math.max(...q.map(v=>v[axis]));
    const x0=Math.floor(lo(0)/s),x1=Math.max(x0,Math.ceil(hi(0)/s)-1),z0=Math.floor(lo(2)/s),z1=Math.max(z0,Math.ceil(hi(2)/s)-1);
+   // Most short markings and tiny details already lie in one terrain triangle.
+   if(x0===x1&&z0===z1){const diagonal=(x0+z0+1)*s;if(q.every(v=>v[0]+v[2]<=diagonal+eps)||q.every(v=>v[0]+v[2]>=diagonal-eps)){emit(q);continue;}}
    for(let j=z0;j<=z1;j++){const row=clip(clip(q,v=>v[2]-j*s),v=>(j+1)*s-v[2]);if(row.length<3)continue;
     const a=Math.max(x0,Math.floor(Math.min(...row.map(v=>v[0]))/s)),b=Math.min(x1,Math.max(a,Math.ceil(Math.max(...row.map(v=>v[0]))/s)-1));
     for(let i=a;i<=b;i++){const cell=clip(clip(row,v=>v[0]-i*s),v=>(i+1)*s-v[0]);if(cell.length<3)continue;const diag=v=>(i+j+1)*s-v[0]-v[2];if(cell.every(v=>diag(v)>=-eps))emit(cell);else if(cell.every(v=>diag(v)<=eps))emit(cell);else{emit(clip(cell,diag));emit(clip(cell,v=>-diag(v)));}}
