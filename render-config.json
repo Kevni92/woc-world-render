@@ -64,7 +64,12 @@
     "businessSignSpanM": 250,
     "businessMarkerSpanM": 600,
     "businessOverviewSpanM": 1500,
-    "businessSignEmission": 0.22
+    "businessSignEmission": 0.22,
+    "transitRailOverviewSpanM": 450,
+    "transitRailOverviewWidthPx": 2,
+    "transitStopMarkerSpanM": 3200,
+    "transitStationMarkerSpanM": 15000,
+    "transitCrossingMarkerSpanM": 900
   },
   "profiles": {
     "road.arterial": {
@@ -462,13 +467,13 @@
     },
     "transit.track": {
       "family": "transit",
-      "night": "#777b7a",
-      "day": "#626967"
+      "night": "#b2b8b2",
+      "day": "#3f4b4d"
     },
     "transit.ballast": {
       "family": "transit",
-      "night": "#4c504d",
-      "day": "#9b9990"
+      "night": "#686c65",
+      "day": "#a5a29a"
     },
     "transit.sleeper": {
       "family": "transit",
@@ -559,6 +564,11 @@
       "family": "business",
       "night": "#bb9c6d",
       "day": "#9b794b"
+    },
+    "transit.track_overview": {
+      "family": "transit",
+      "night": "#a7b3b0",
+      "day": "#53666a"
     }
   },
   "rules": [

@@ -12,7 +12,7 @@ const source=id=>id.split(':').slice(0,2).join(':');
 const priority=f=>polygons(f.geometry).length?0:points(f.geometry).length?1:2;
 function nearest(q,entries,predicate=()=>true,max=25){let best=null;for(const e of entries){if(!predicate(e))continue;const n=projectOnRoad(q,e.line);if(n&&n.d<=max&&(!best||n.d<best.d))best={...n,e};}return best;}
 export function railIndex(environment){const index=new GridIndex();for(const {f,p} of environment)if(p.id==='transit.track'&&railVisible(f.tags))for(const line of lines(f.geometry)){const b=bounds(line);index.add([b[0]-3,b[1]-3,b[2]+3,b[3]+3],{f,line});}return index;}
-export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails}){
+export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails,overview=()=>{},location=()=>{}}){
  const all=environment.filter(x=>x.p.family==='transit'), own=known.filter(x=>x.p.family==='transit');
  const trackNear=(q,max=3)=>nearest(q,rails.query(q,max),e=>grade(e.f.tags)===0,max);
  const roadNear=(q,max=25,foot=false)=>nearest(q,roads,e=>grade(e.f.tags)===0&&(foot||motorRoad(e)),max);
@@ -23,25 +23,25 @@ export function renderTransit({known,environment,ownedIds,roads,batches,stats,pu
  const stops=all.filter(x=>x.p.id==='transit.bus').map(x=>({...x,q:anchor(x.f.geometry)})).filter(x=>x.q);
  const winner=x=>!stops.some(o=>o.f.id!==x.f.id&&(sameSource(x.f,o.f)||(dist(x.q,o.q)<2.5&&x.f.tags.name&&x.f.tags.name===o.f.tags.name&&String(x.f.tags.ref??'')===String(o.f.tags.ref??'')))&&(priority(o.f)<priority(x.f)||priority(o.f)===priority(x.f)&&o.f.id<x.f.id));
  for(const {f,p} of own){
-  if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;
-   batch('rail','ballast',stroke(line,g+1.35,base+.19));batch('rail','track',stroke(line,.14,base+.49,-g/2));batch('rail','track',stroke(line,.14,base+.49,g/2));
+  if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;overview(line,base+.58);
+   batch('rail','ballast',stroke(line,g+1.35,base+.19));batch('rail','track',stroke(line,.20,base+.49,-g/2));batch('rail','track',stroke(line,.20,base+.49,g/2));
    for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=roadNear(s.p,12,true);if(!base&&r&&r.d<r.e.s.widthM/2+.5)continue;mark('railDetails','sleeper',s.p,g+1,.23,base+.42,s.dir);}
   }}
   if(p.id==='transit.platform'&&railVisible(f.tags)){const q=anchor(f.geometry);if(!q)continue;stats.railPlatforms++;const y=grade(f.tags)*4+.70;for(const r of polygons(f.geometry))batch('rail','platform',flat(r,y));for(const l of lines(f.geometry))if(!polygons(f.geometry).length&&!all.some(o=>o.p.id===p.id&&sameSource(f,o.f)&&polygons(o.f.geometry).length))batch('rail','platform',stroke(l,2.4,y));}
   if(p.id==='transit.station'||p.id==='transit.bus_station'){const q=anchor(f.geometry);if(!q||!railVisible(f.tags))continue;if(p.id==='transit.station')stats.railStations++;
-   const key=p.id==='transit.station'?'station':'bus_station';for(const r of polygons(f.geometry))batch('rail',key,flat(r,.185));
+   const key=p.id==='transit.station'?'station':'bus_station';location({id:f.id,kind:key,name:f.tags.name??(key==='station'?'Bahnhof':'Busbahnhof'),position:q});for(const r of polygons(f.geometry))batch('rail',key,flat(r,.185));
    mark('transitStations',key,q,5,5,.80);mark('transitStations','fixture',q,2,2,.81);box(key,q,2.1,1.8,2.6,.6);
   }
   if(p.id==='transit.bus'){const x=stops.find(o=>o.f.id===f.id);if(!x||!winner(x)||!railVisible(f.tags))continue;let q=x.q;const r=roadNear(q);if(!r)continue;const dir=r.dir,n=normal(dir),side=(q[0]-r.p[0])*n[0]+(q[1]-r.p[1])*n[1];if(Math.abs(side)<.3)continue;
    if(r.d<r.e.s.widthM/2+.45)q=move(r.p,n,Math.sign(side)*(r.e.s.widthM/2+.6));
-   stats.busStops++;mark('transitStops','bus',q,1.7,2.8,.54,dir);box('fixture',q,1.4,.12,2.8,.12);box('bus',q,2.7,.64,.65,.16,dir);
+   stats.busStops++;location({id:f.id,kind:'bus',name:f.tags.name??'Bushaltestelle',position:q});mark('transitStops','bus',q,1.7,2.8,.54,dir);box('fixture',q,1.4,.12,2.8,.12);box('bus',q,2.7,.64,.65,.16,dir);
    const clear=!blocked(q,1.5)&&r.d<20; if(clear&&f.tags.shelter==='yes'){const s=move(q,dir,1.7);box('fixture',s,2.45,3,.14,1.45,dir);for(const k of [-1,1])box('fixture',move(s,dir,k*1.35),1.25,.12,2.5,.12,dir);}
    if(clear&&f.tags.bench==='yes')box('fixture',move(q,dir,-1.3),.55,1.6,.15,.45,dir);
   }
   if(p.id==='transit.crossing'){const q=anchor(f.geometry);if(!q)continue;const tr=trackNear(q,.12),r=roadNear(q,.20,true);if(!tr||!r||Math.abs(tr.dir[0]*r.dir[0]+tr.dir[1]*r.dir[1])>.94)continue;stats.railCrossings++;
    const g=gaugeM(tr.e.f.tags),w=r.e.s.widthM;mark('rail','crossing',q,g+1,w+.4,r.e.levels.asphalt+.008,tr.dir);
    // One surface per mapped crossing node; controls only for mapped attributes.
-   const peers=all.filter(o=>o.p.id===p.id&&o.f.id<f.id&&points(o.f.geometry).some(a=>dist(a,q)<14&&projectOnRoad(a,r.e.line)?.d<.2));if(peers.length)continue;
+   const peers=all.filter(o=>o.p.id===p.id&&o.f.id<f.id&&points(o.f.geometry).some(a=>dist(a,q)<14&&projectOnRoad(a,r.e.line)?.d<.2));if(peers.length)continue;location({id:f.id,kind:'crossing',name:f.tags.name??'Bahnübergang',position:q});
    for(const sign of [-1,1]){const a=move(move(q,r.dir,sign*(g/2+3)),normal(r.dir),sign*(w/2+.55));if(f.tags['crossing:light']==='yes'){box('fixture',a,1.2,.12,2.4,.12);box('warning',a,2.5,.42,.55,.24,r.dir);}if(f.tags['crossing:saltire']==='yes'){box('fixture',a,1.3,.12,2.6,.12);box('crossing',a,2.75,.85,.23,.15,r.dir);}if(['full','half','double_half','yes'].includes(f.tags['crossing:barrier'])){box('fixture',a,.55,.38,1.1,.38);box('warning',a,1.8,.12,2.7,.12);}}
   }
  }

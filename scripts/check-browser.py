@@ -88,6 +88,12 @@ try:
         page.locator('#day').click()
         assert page.locator('#day').evaluate("(el) => el.classList.contains('active')")
         print('Minimap: lower right, pointer navigation, keyboard navigation and day switch verified', flush=True)
+        station_button = page.locator('#station-focus')
+        assert station_button.is_enabled(), 'Real station is missing'
+        station_button.click()
+        page.wait_for_function("parseInt(document.getElementById('zoom').textContent) < 300", timeout=30000)
+        page.screenshot(path=str(root / 'transit-station-preview.png'), timeout=60000)
+        print('Transit: station navigation and actual map screenshot verified', flush=True)
         selector = page.locator('#business-select')
         assert selector.locator('option').count() > 9
         selector.select_option(index=1)

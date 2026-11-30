@@ -5,6 +5,7 @@ import {buildCrossings,crossingPaint} from './crossing-builder.js';
 import {trafficControls,lineMarkings,arrowPositions} from './lane-markings.js';
 import {urbanBase,yardSurface,areaHeight,gardenIndex,gardenPlants,playgroundLayout,nearPolygon} from './yard-layout.js';
 import {renderTransit,railIndex} from './transit-layout.js';
+import {createTransitAssets,updateTransitAssets,disposeTransitAssets,transitOverview,createTransitMarkers,applyTransitLod} from './transit-visuals.js';
 import {layoutBusinesses} from './business-layout.js';
 import {createBusinessAssets,updateBusinessAssets,disposeBusinessAssets,addBusinessVisual,applyBusinessLod,pickBusiness} from './business-render.js';
 import {parkingLayout} from './parking-layout.js';
@@ -20,7 +21,7 @@ function radialTexture(cloud=false){const n=64,bytes=new Uint8Array(n*n*4);for(l
 function closeRing(r){return r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r:[...r,r[0]];}
 function ring4(r){return r.slice(0,-1);}
 function gableRoof(rings,h){const r=ring4(rings[0]);if(r.length!==4||rings.length!==1)return null;const [a,b,c,d]=r,dx=b[0]-a[0],dz=b[1]-a[1],ex=c[0]-b[0],ez=c[1]-b[1],l=Math.hypot(dx,dz),w=Math.hypot(ex,ez);if(l<3||w<3||Math.abs(dx*ex+dz*ez)>l*w*.04||Math.hypot(a[0]+c[0]-b[0]-d[0],a[1]+c[1]-b[1]-d[1])>.2)return null;const p=l>=w?[a,b,c,d]:[b,c,d,a],mid=(q,s)=>[(q[0]+s[0])/2,(q[1]+s[1])/2],m=mid(p[0],p[3]),n=mid(p[1],p[2]),rise=Math.min(h*.30,Math.min(l,w)*.30,6);const base=h-rise,vec=(q,y)=>[q[0],y,q[1]],A=vec(p[0],base),B=vec(p[1],base),C=vec(p[2],base),D=vec(p[3],base),M=vec(m,h),N=vec(n,h);return {base,geometry:triangles([A,B,M,B,N,M,D,M,C,C,M,N,A,M,D,B,C,N].flat())};}
-function disposeGroup(group){group.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();});group.removeFromParent();group.clear();}
+function disposeGroup(group){group.traverse(o=>{if(!o.isSprite)o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();});group.removeFromParent();group.clear();}
 
 /** Independent of the DOM, simulation and database. Scene, camera and render loop are owned by the caller. */
 export class WorldRenderer {
@@ -35,6 +36,7 @@ export class WorldRenderer {
   const cloudTex=radialTexture(true);this.textures.push(cloudTex);this.cloudGroup=new THREE.Group();this.root.add(this.cloudGroup);this.cloudMat=new THREE.SpriteMaterial({map:cloudTex,color:'#b8cbd8',transparent:true,opacity:0,depthWrite:false});this.clouds=[];
   for(let i=0;i<13;i++){const s=new THREE.Sprite(this.cloudMat);s.renderOrder=90;this.cloudGroup.add(s);this.clouds.push(s);}
   const [x,z,X,Z]=groundBounds;const g=new THREE.Mesh(new THREE.PlaneGeometry(X-x,Z-z).rotateX(-Math.PI/2),this.materials.ground);g.position.set((x+X)/2,-.12,(z+Z)/2);g.receiveShadow=true;this.root.add(g);
+  this.transitAssets=createTransitAssets(config);
   this.businessAssets=createBusinessAssets(config);
   this.roadColors=this.makeRoadColors(config);
   this.setNight(true);
@@ -47,7 +49,7 @@ export class WorldRenderer {
   this.roadColors=this.makeRoadColors(next);
   this.materials.lampHead.emissive.set(t.lampColor);this.materials.lightPool.opacity=t.lightPoolOpacity??.31;this.setNight(this.night);
  }
- setNight(night){this.night=Boolean(night);for(const [id,c] of Object.entries(this.colors))this.materials[id].color.set(c[this.night?0:1]);this.materials.litWindow.emissiveIntensity=this.night?(this.config.theme.windowEmission??1.2):0;this.materials.lampHead.emissiveIntensity=this.night?(this.config.theme.lampEmission??1.5):0;this.materials.signalRed.emissiveIntensity=this.night?.65:.15;this.updateRoadPalette();updateBusinessAssets(this.businessAssets,this.config,this.night);for(const c of this.chunks.values())this.applyLod(c);}
+ setNight(night){this.night=Boolean(night);for(const [id,c] of Object.entries(this.colors))this.materials[id].color.set(c[this.night?0:1]);this.materials.litWindow.emissiveIntensity=this.night?(this.config.theme.windowEmission??1.2):0;this.materials.lampHead.emissiveIntensity=this.night?(this.config.theme.lampEmission??1.5):0;this.materials.signalRed.emissiveIntensity=this.night?.65:.15;this.updateRoadPalette();updateBusinessAssets(this.businessAssets,this.config,this.night);updateTransitAssets(this.transitAssets,this.config,this.night);for(const c of this.chunks.values())this.applyLod(c);}
  makeRoadColors(config){const asphalt=config.profiles['road.local'];return Object.entries(config.profiles).filter(([id,p])=>p.family==='road'||['area.parking','area.parking_space'].includes(id)).map(([id,p])=>{const near=id==='road.path'?p:asphalt??p;return {id,near:[new THREE.Color(near.night),new THREE.Color(near.day)],far:[new THREE.Color(p.overviewNight??p.night),new THREE.Color(p.overviewDay??p.day)]};});}
  updateRoadPalette(){const t=this.config.theme,k=this.night?0:1,blend=smooth(this.span,t.roadOverviewStartM??450,t.roadOverviewFullM??2300);for(const r of this.roadColors)this.materials[r.id].color.copy(r.near[k]).lerp(r.far[k],blend);}
  setChunk(chunk){validateChunk(chunk,this.frameId);for(const f of chunk.features){const owner=this.owners.get(f.id);if(owner!==undefined&&owner!==chunk.id)throw Error(`Feature ${f.id} belongs to ${owner}, not ${chunk.id}`);}
@@ -55,7 +57,7 @@ export class WorldRenderer {
  }
  removeChunk(id){const c=this.chunks.get(id);if(!c)return false;for(const fid of c.ids)this.owners.delete(fid);disposeGroup(c.group);this.chunks.delete(id);return true;}
  compile(chunk,group){
-  const groups=Object.fromEntries(['terrain','street','minorStreet','structures','windows','trees','lamps','pools','markings','crossings','signals','yardDetails','rail','railDetails','transitStops','transitStations','transitProps','businessSigns','businessMarkers'].map(k=>{const g=new THREE.Group();g.name=k;group.add(g);return [k,g];}));const batches=Object.fromEntries(['terrain','street','minorStreet','structures','markings','crossings','yardDetails','rail','railDetails','transitStops','transitStations'].map(k=>[k,new Batch()]));
+  const groups=Object.fromEntries(['terrain','street','minorStreet','structures','windows','trees','lamps','pools','markings','crossings','signals','yardDetails','rail','railDetails','transitStops','transitStations','transitProps','railOverview','transitMarkers','businessSigns','businessMarkers'].map(k=>{const g=new THREE.Group();g.name=k;group.add(g);return [k,g];}));const batches=Object.fromEntries(['terrain','street','minorStreet','structures','markings','crossings','yardDetails','rail','railDetails','transitStops','transitStations'].map(k=>[k,new Batch()]));
   const fts=chunk.features.map(f=>({f,p:classify(f,this.config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,this.config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0,parkingConnected:0,parkingUnconnected:0,transitTracks:0,busStops:0,railStations:0,railPlatforms:0,railCrossings:0,businesses:0,businessSigns:0,businessTypes:{}};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
   const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=gardenIndex(environment);const windows=[[],[]],poles=[],heads=[],arms=[],pools=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
   for(const {f,p} of environment){if(p.family==='building'||(p.family==='area'&&urbanBase(p.id))||(p.family==='water'&&polygons(f.geometry).length)){for(const r of polygons(f.geometry)){const b=bounds(r[0]);if(p.family==='building'||p.family==='water')obstacle.add(b,{rings:r});if(p.family==='building')urban.add([b[0]-55,b[1]-55,b[2]+55,b[3]+55],{rings:r,b,building:true});else if(urbanBase(p.id))urban.add(b,{rings:r});}}
@@ -177,7 +179,8 @@ export class WorldRenderer {
 
    }
   }
-  const transitParts={};renderTransit({known,environment,ownedIds,roads:allRoads,batches,stats,blocked,rails,put:(key,q,y,w,h,l,yaw)=>{(transitParts[key]??=[]).push(pose(q[0],y,q[1],w,h,l,yaw));}});
+  const transitParts={},overviewLines=[],transitLocations=[];renderTransit({known,environment,ownedIds,roads:allRoads,batches,stats,blocked,rails,overview:(line,y)=>overviewLines.push({line,y}),location:l=>transitLocations.push(l),put:(key,q,y,w,h,l,yaw)=>{(transitParts[key]??=[]).push(pose(q[0],y,q[1],w,h,l,yaw));}});
+  transitOverview(overviewLines,groups.railOverview,this.transitAssets);const transitEntries=createTransitMarkers(transitLocations,groups.transitMarkers,this.transitAssets);stats.transitMarkers=transitEntries.length;
   for(const [key,poses] of Object.entries(transitParts))instances(groups.transitProps,new THREE.BoxGeometry(1,1,1),this.materials['transit.'+key],poses);
   try{for(const [key,b] of Object.entries(batches))b.flush(groups[key],this.materials,{shadows:key==='structures'});}finally{for(const b of Object.values(batches))b.dispose();}
   groups.structures.position.y=groups.windows.position.y=.38;
@@ -189,12 +192,13 @@ export class WorldRenderer {
   instances(groups.signals,new THREE.CylinderGeometry(1,1,1,5),this.materials['prop.signal'],signalPoles);instances(groups.signals,new THREE.BoxGeometry(1,1,1),this.materials['prop.signal'],signalHeads);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.signalRed,signalLamps);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.window,signalInactive);
   groups.businessSigns.position.y=.38;
   const businesses=layoutBusinesses([...chunk.features,...(chunk.context??[])],environment,allRoads,ownedIds).filter(b=>this.businessAssets[b.type]);const businessEntries=businesses.map(b=>addBusinessVisual(b,groups,this.businessAssets)).filter(Boolean);stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
-  return {group,groups,stats,businesses,businessEntries,rebuildMarkings,ids:chunk.features.map(f=>f.id)};
+  return {group,groups,stats,businesses,businessEntries,transitLocations,transitEntries,rebuildMarkings,ids:chunk.features.map(f=>f.id)};
  }
- applyLod(c){const t=this.config.theme,g=c.groups,s=this.span,h=.018+.982*(1-smooth(s,t.fullHeightSpanM,t.flatSpanM));g.structures.scale.y=g.windows.scale.y=h;g.windows.visible=s<t.windowSpanM;g.trees.visible=s<t.treeSpanM;g.yardDetails.visible=s<(t.yardDetailSpanM??550);g.lamps.visible=s<t.lampSpanM;g.pools.visible=this.night&&s<(t.poolSpanM??2200);g.markings.visible=s<t.markingSpanM;g.minorStreet.visible=s<(t.minorRoadSpanM??1800);g.crossings.visible=s<t.crossingSpanM;g.signals.visible=s<t.signalSpanM;g.railDetails.visible=g.transitProps.visible=s<(t.transitDetailSpanM??650);g.transitStops.visible=s<(t.transitStopSpanM??1600);g.transitStations.visible=s<(t.transitStationSpanM??5000);applyBusinessLod(c.businessEntries,g,t,s,h);}
+ applyLod(c){const t=this.config.theme,g=c.groups,s=this.span,h=.018+.982*(1-smooth(s,t.fullHeightSpanM,t.flatSpanM));g.structures.scale.y=g.windows.scale.y=h;g.windows.visible=s<t.windowSpanM;g.trees.visible=s<t.treeSpanM;g.yardDetails.visible=s<(t.yardDetailSpanM??550);g.lamps.visible=s<t.lampSpanM;g.pools.visible=this.night&&s<(t.poolSpanM??2200);g.markings.visible=s<t.markingSpanM;g.minorStreet.visible=s<(t.minorRoadSpanM??1800);g.crossings.visible=s<t.crossingSpanM;g.signals.visible=s<t.signalSpanM;g.railDetails.visible=g.transitProps.visible=s<(t.transitDetailSpanM??650);g.transitStops.visible=s<(t.transitStopSpanM??1600);g.transitStations.visible=s<(t.transitStationSpanM??5000);applyBusinessLod(c.businessEntries,g,t,s,h);applyTransitLod(c.transitEntries,g,t,s);}
  update({spanM,focus=[0,0],seconds=0,clouds=true}={}){if(!Number.isFinite(spanM)||spanM<=0)throw Error('Invalid camera span');this.span=spanM;this.updateRoadPalette();for(const c of this.chunks.values())this.applyLod(c);const t=this.config.theme;const alpha=clouds?smooth(spanM,t.cloudStartM,t.cloudFullM)*(this.night?(t.cloudOpacityNight??.13):(t.cloudOpacityDay??.22)):0;this.cloudMat.opacity=alpha;this.cloudGroup.visible=alpha>.001;if(alpha)for(let i=0;i<this.clouds.length;i++){const s=this.clouds[i],x=((rand('cx'+i)*2+seconds*.0005)%2-1)*spanM,z=(rand('cz'+i)*2-1)*spanM,w=spanM*(.22+rand('cw'+i)*.30);s.position.set(focus[0]+x,spanM*.20,focus[1]+z);s.scale.set(w,w*.44,1);}}
+ getTransitLocations(){return [...this.chunks.values()].flatMap(c=>c.transitLocations).map(l=>structuredClone(l));}
  getBusinesses(){return [...this.chunks.values()].flatMap(c=>c.businesses).map(b=>structuredClone(b));}
  pickBusiness(raycaster){this.root.updateMatrixWorld(true);const b=pickBusiness([...this.chunks.values()].flatMap(c=>c.businessEntries),raycaster);return b?structuredClone(b):null;}
  getStats(){return {chunks:this.chunks.size,features:[...this.chunks.values()].reduce((n,c)=>n+c.stats.features,0),details:[...this.chunks.values()].map(c=>({id:c.group.name,...c.stats}))};}
- dispose(){for(const id of [...this.chunks.keys()])this.removeChunk(id);disposeGroup(this.root);Object.values(this.materials).forEach(m=>m.dispose());this.cloudMat.dispose();disposeBusinessAssets(this.businessAssets);this.textures.forEach(t=>t.dispose());}
+ dispose(){for(const id of [...this.chunks.keys()])this.removeChunk(id);disposeGroup(this.root);Object.values(this.materials).forEach(m=>m.dispose());this.cloudMat.dispose();disposeBusinessAssets(this.businessAssets);disposeTransitAssets(this.transitAssets);this.textures.forEach(t=>t.dispose());}
 }
