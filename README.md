@@ -112,3 +112,7 @@ Der OSM-Import übernimmt aktive Gleise, Bahnhofs- und Bahnsteiggeometrie, Busst
 ### Nahverkehr: Lesbarkeit und Übersicht
 
 Ab 450 m sichtbarer Weltspanne ersetzt eine 2 px breite, farblich kontrastierende Bildschirmraumlinie die metrischen Gleisdetails. In der Nahansicht bleiben zwei Schienen, Schwellen und Schotterbett erhalten. Zusätzliche dezente, kameragerichtete Symbole machen Bushaltestellen (H), Bahnhöfe, Busbahnhöfe und Bahnübergänge sichtbar; Busmarker bis 3200 m, Bahnhofsmarker bis 15000 m, Übergangsmarker bis 900 m. Separate Stil-/LOD-Einstellungen ergänzen alte Presets. Die Demo-Schaltfläche Bahnhof fokussiert den kartierten Bahnhof. `getTransitLocations()` liefert Kopien der tatsächlich gerenderten Standorte. Keine Änderung der OSM-Topologie.
+
+### Interaktive Gewerbekarte
+
+Dachnahe, bildschirmgrößenabhängige Piktogramme bleiben auch in der Draufsicht sichtbar. Gleichartige Gewerbe werden rein visuell mit zoomabhängigem Mindestabstand (35/85/180 m) ausgedünnt; alle OSM-Daten und Gebäude bleiben erhalten. Hover hebt den jeweiligen Standort hervor; die Auswahl nutzt echte gebatchte Gebäudeflächen mit Feature-ID statt nur Schilder. Filter über die rechte Gewerbeleiste und `setBusinessFilter(type)`; nicht passende Gebäude werden deckend abgedunkelt (keine Alpha-Transparenz, um Tiefensortierung und Batching zu erhalten). `setBusinessHover(id)` steuert die Hervorhebung; keine Änderungen am Spielzustand. Markerabstände sind erste, noch visuell zu prüfende Designwerte.

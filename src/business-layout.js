@@ -40,7 +40,7 @@ export function layoutBusinesses(features,environment,roadEntries,ownedIds){
   if(b){buildingHeight=buildingStyle(b.f.tags,b.p).heightM;}
   if(edge){const group=slots.get(b.f.id+':'+b.part+':'+edge.index).sort((a,b)=>a.f.id.localeCompare(b.f.id)),n=group.length,i=group.indexOf(x),slot=edge.len/n,w=Math.min(type.sign.length*.34+.65,6,slot-.30),h=Math.min(.76,buildingHeight*.22);
    if(w>=1.15&&h>=.32){const p=move(edge.a,edge.d,slot*(i+.5));position=move(p,edge.n,.12);sign={position,direction:edge.d,normal:edge.n,width:w,height:h,y:Math.min(buildingHeight*.68,2.9),facade:type.facade};}}
-  result.push({id:f.id,type:type.id,label:type.label,signText:type.sign,name:f.tags.name??f.tags.brand??type.label,brand:f.tags.brand??null,tags:{...f.tags},position:[...q],displayPosition:[...position],buildingId:b?.f.id??null,buildingHeight,sign,overview:type.overview,source:'osm'});
+  result.push({id:f.id,type:type.id,label:type.label,signText:type.sign,name:f.tags.name??f.tags.brand??type.label,brand:f.tags.brand??null,tags:{...f.tags},position:[...q],displayPosition:[...position],buildingId:b?.f.id??null,roofPosition:b?[...b.q]:[...q],roofRings:b?b.rings.map(r=>r.map(p=>[...p])):null,buildingHeight,sign,overview:type.overview,source:'osm'});
  }
  return result;
 }
