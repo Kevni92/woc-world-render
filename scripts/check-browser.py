@@ -202,6 +202,13 @@ try:
         print('Style editor: live minimap, JSON export/import, validation and reset verified', flush=True)
         assert not (root / 'legacy').exists()
         assert not (root / 'src/breakwater.js').exists()
+        # Camera controls and the category rail must not intercept each other.
+        for button in ('left','right','tilt','north','plus','minus'):
+            control = page.locator('#'+button)
+            assert control.evaluate("""el => {
+                const r=el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            }"""), 'Camera button obstructed: '+button
         # Rotate and reverse immediately without waiting for vector loads.
         page.locator('#left').click()
         page.locator('#right').click()
