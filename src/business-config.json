@@ -254,11 +254,6 @@
       "marker": "STORE",
       "matchAny": [
         {
-          "building": [
-            "warehouse"
-          ]
-        },
-        {
           "building:use": [
             "warehouse"
           ]
@@ -266,7 +261,12 @@
       ],
       "overview": true,
       "facade": "warehouse",
-      "group": "facility"
+      "group": "facility",
+      "architectureMatch": {
+        "building": [
+          "warehouse"
+        ]
+      }
     },
     {
       "id": "industrial",
@@ -274,12 +274,6 @@
       "sign": "INDUSTRY",
       "marker": "IND",
       "matchAny": [
-        {
-          "building": [
-            "industrial",
-            "factory"
-          ]
-        },
         {
           "building:use": [
             "industrial",
@@ -294,7 +288,13 @@
       ],
       "overview": false,
       "facade": "industrial",
-      "group": "facility"
+      "group": "facility",
+      "architectureMatch": {
+        "building": [
+          "industrial",
+          "factory"
+        ]
+      }
     },
     {
       "id": "church",

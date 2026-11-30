@@ -38,7 +38,7 @@ export function layoutBusinesses(features,environment,roadEntries,ownedIds,build
  for(const x of unique){if(!ownedIds.has(x.f.id))continue;const {f,type,q,b,edge}=x;let sign=null,position=q,buildingHeight=0;
   if(b){buildingHeight=buildingPlan?.(b.f,b.part)?.heightM??buildingStyle(b.f.tags,b.p).heightM;}
   if(edge){const group=slots.get(b.f.id+':'+b.part+':'+edge.index).sort((a,b)=>a.f.id.localeCompare(b.f.id)),n=group.length,i=group.indexOf(x),slot=edge.len/n,w=Math.min(type.sign.length*.34+.65,6,slot-.30),h=Math.min(.76,buildingHeight*.22);
-   if(w>=1.15&&h>=.32){const p=move(edge.a,edge.d,slot*(i+.5));position=move(p,edge.n,.12);sign={position,direction:edge.d,normal:edge.n,width:w,height:h,y:Math.min(buildingHeight*.80,['fire','warehouse','industrial'].includes(type.facade)?4.2:type.facade==='hospital'?3.6:2.9),facade:type.facade};}}
+   if(w>=1.15&&h>=.32){const p=move(edge.a,edge.d,slot*(i+.5));position=move(p,edge.n,.12);sign={position,direction:edge.d,normal:edge.n,width:w,height:h,y:['fire','warehouse','industrial','hospital'].includes(type.facade)?Math.min(buildingHeight*.80,type.facade==='hospital'?3.6:4.2):Math.min(buildingHeight*.68,2.9),facade:type.facade};}}
   result.push({id:f.id,type:type.id,label:type.label,signText:type.sign,name:f.tags.name??f.tags.brand??type.label,brand:f.tags.brand??null,tags:{...f.tags},position:[...q],displayPosition:[...position],buildingId:b?.f.id??null,roofPosition:b?[...b.q]:[...q],roofRings:b?b.rings.map(r=>r.map(p=>[...p])):null,buildingHeight,sign,overview:type.overview,source:'osm',classificationBasis:x.functional?'function':'building'});
  }
  return result;
