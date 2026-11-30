@@ -14,7 +14,9 @@ await cp(resolve(root,'src'),resolve(dist,'src-'+revision),{recursive:true});
 const index=resolve(dist,'index.html');
 const html=await readFile(index,'utf8');
 if(!html.includes("./src/demo.js"))throw Error('Demo entrypoint missing');
-await writeFile(index,html.replace('./src/demo.js','./src-'+revision+'/demo.js').replace('Chunk Renderer · V0.3','Chunk Renderer · V0.3 · Build '+revision));
+const versionedHtml=html.replace('./src/demo.js','./src-'+revision+'/demo.js').replace('Chunk Renderer · V0.3','Chunk Renderer · V0.3 · Build '+revision);
+await writeFile(index,versionedHtml);
+await writeFile(resolve(dist,'preview-'+revision+'.html'),versionedHtml);
 console.log('Browser build: '+revision);
 for(const f of ['build','examples/jsm','LICENSE']){const target=resolve(dist,'vendor/three',f);await mkdir(dirname(target),{recursive:true});await cp(resolve(root,'node_modules/three',f),target,{recursive:true});}
 const legacy=resolve(dist,'legacy/index.html');await writeFile(legacy,(await readFile(legacy,'utf8')).replace('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js','../vendor/three/build/three.module.js').replace('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/','../vendor/three/examples/jsm/'));

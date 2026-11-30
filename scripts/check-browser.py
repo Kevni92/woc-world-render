@@ -38,8 +38,8 @@ server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Han
 threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None, args=['--no-sandbox'])
-        page = browser.new_page()
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        page = browser.new_page(viewport={'width': 900, 'height': 600}, device_scale_factor=1)
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/browser-probe.html')
         index = root / 'demo-data/index.json'
         real_id = json.loads(index.read_text(encoding='utf-8'))['chunks'][0]['id'] if index.exists() else None
@@ -54,8 +54,29 @@ try:
             return chunk.id;
         }""", {'moduleDir': module_dir, 'realId': real_id})
         assert result == 'c_test'
+        print(f'Chromium: native Window.fetch loaded chunks via {module_dir}; real OSM: {bool(real_id)}', flush=True)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        preview = f'preview-{module_dir[4:]}.html'
+        assert (root / preview).is_file(), 'Unique preview entrypoint missing'
+        page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/{preview}', wait_until='domcontentloaded', timeout=60000)
+        def wait_for_map(expected):
+            page.wait_for_function("""() => {
+                const loading = document.getElementById('loading');
+                return loading.hidden || /Kartendaten konnten nicht geladen werden|Renderer konnte nicht starten/.test(loading.textContent);
+            }""", timeout=180000)
+            loading = page.locator('#loading')
+            assert loading.is_hidden(), loading.text_content()
+            assert page.locator('#dataset').input_value() == expected
+            assert int(page.locator('#chunks').inner_text()) > 0
+            assert page.locator('canvas').count() > 0
+            print(f'Full browser map startup: {expected}, chunks={page.locator("#chunks").inner_text()}', flush=True)
+        wait_for_map('osm' if real_id else 'breakwater')
+        if real_id:
+            page.locator('#dataset').select_option('breakwater')
+            wait_for_map('breakwater')
+        assert not errors, errors
         browser.close()
-        print(f'Chromium: native Window.fetch loaded chunks via {module_dir}; real OSM: {bool(real_id)}')
 finally:
     server.shutdown()
     server.server_close()
