@@ -65,7 +65,7 @@ export class WorldRenderer {
  }
  setVisualSettings(settings){
   const prev=this.config.theme,next=applyVisualSettings(this.config,settings),t=next.theme;this.config=next;this.applyTerrainScale(t.terrainScale);
-  if(['markWidthM','markDashM','markGapM'].some(k=>prev[k]!==t[k]))for(const c of this.chunks.values()){const old=c.geometries;rebuildMountedMarkings(compileMarkings(c.source,next,this.terrain),c.groups.markings,this.materials);const next=geometries(c.group);for(const g of old)if(!next.has(g))this.geometryRefs.delete(g);for(const g of next)if(!old.has(g))this.geometryRefs.set(g,(this.geometryRefs.get(g)??0)+1);c.geometries=next;this.refreshChunkBounds(c);this.measureChunk(c);}this.cullKey=null;
+  if(['markWidthM','markDashM','markGapM'].some(k=>prev[k]!==t[k]))for(const c of this.chunks.values()){const old=c.geometries;rebuildMountedMarkings(compileMarkings(c.source,next,this.terrain),c.groups.markings,this.materials);const updated=geometries(c.group);for(const g of old)if(!updated.has(g))this.geometryRefs.delete(g);for(const g of updated)if(!old.has(g))this.geometryRefs.set(g,(this.geometryRefs.get(g)??0)+1);c.geometries=updated;this.refreshChunkBounds(c);this.measureChunk(c);}this.cullKey=null;
   for(const [id,p] of Object.entries(next.profiles)){this.colors[id]=[p.night,p.day];if(p.family==='building'){const dark=c=>'#'+new THREE.Color(c).multiplyScalar(.62).getHexString();this.colors[id+'.wall']=[dark(p.night),dark(p.day)];}}
   for(const key of ['ground','sidewalk','curb','window','coastOuter','coastInner','mark'])if(t[key+'Night']&&t[key+'Day'])this.colors[key]=[t[key+'Night'],t[key+'Day']];
   this.roadColors=this.makeRoadColors(next);
