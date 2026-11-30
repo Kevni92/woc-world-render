@@ -15,7 +15,7 @@ class ImportTests(unittest.TestCase):
     def test_yard_import_and_halo(self):
         for tags in ({'amenity':'parking'},{'amenity':'parking_space'},{'leisure':'playground'},{'highway':'pedestrian','area':'yes'}):
             self.assertTrue(wanted(tags,'area'))
-        self.assertFalse(wanted({'amenity':'restaurant'},'area'))
+        self.assertFalse(wanted({'amenity':'library'},'area'))
         self.assertFalse(wanted({'amenity':'parking'},'point'))
         geo=[box(0,0,140,30),box(125,5,130,10),box(115,15,125,25)]
         f=[{'id':i,'tags':tags,'geometry':local_geometry(g,(0,0))} for i,tags,g in zip(['r','s','p'],[{'landuse':'residential'},{'amenity':'parking_space'},{'leisure':'playground'}],geo)]

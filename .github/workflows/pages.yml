@@ -42,7 +42,7 @@ jobs:
           path: |
             demo-data
             demo-source
-          key: osm-eckernfoerde-v1-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/requirements.txt') }}
+          key: osm-eckernfoerde-v1-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/requirements.txt', 'src/business-config.json') }}
       - name: Install Osmium CLI
         if: steps.osm-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
