@@ -104,7 +104,7 @@ export class WorldRenderer {
   for(const f of allFeatures)if(f.tags.aeroway==='helipad'){const locations=[...points(f.geometry),...polygons(f.geometry).map(r=>{const b=bounds(r[0]);return [(b[0]+b[2])/2,(b[1]+b[3])/2];})];for(const q of locations)helipads.add([q[0],q[1],q[0],q[1]],q);}
   const allBusinesses=layoutBusinesses(allFeatures,environment,allRoads,new Set(allFeatures.map(f=>f.id)),planner.plan).filter(b=>this.businessAssets[b.type]);
   const businesses=allBusinesses.filter(b=>ownedIds.has(b.id)),shopBuildings=new Set(allBusinesses.filter(b=>b.sign&&!['fire_station','hospital','industrial','warehouse','church','police'].includes(b.type)).map(b=>b.buildingId));
-  stats.buildingArchetypes={};stats.buildingRoofs={};stats.buildingDetails=0;stats.roofSegments=0;stats.roofDetails=0;
+  stats.buildingArchetypes={};stats.buildingRoofs={};stats.buildingDetails=0;stats.roofSegments=0;stats.roofDetails=0;stats.solarGroups=0;stats.solarModules=0;
   function blocked(q,radius=0){return rails.query(q,radius+3).some(r=>grade(r.f.tags)===0&&nearestSegment(q,r.line).d<radius+2)|| obstacle.query(q,radius).some(o=>inPolygon(q,o.rings)||o.rings.some(r=>r.slice(1).some((b,i)=>segmentDistance(q,r[i],b)<radius)))||roadIndex.query(q,radius).some(r=>nearestSegment(q,r.line).d<r.s.widthM/2+Math.max(r.s.leftM,r.s.rightM)+radius);}
   function addTree(q,id,seed,explicit=false,scale=1){
    const p=this.config.profiles[id];if(!p)return false;
@@ -186,7 +186,7 @@ export class WorldRenderer {
      stats.buildingArchetypes[plan.kind]=(stats.buildingArchetypes[plan.kind]??0)+1;
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
      const mesh=buildingMesh(plan);stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
-     if(f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,this.config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;}
+     if(f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,this.config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
      batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+'.wall',rigid(mesh.walls),f.id);
      const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
      if(f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){

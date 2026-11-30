@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {intersect,union} from './road-network.js';
 import {inPolygon,segmentDistance,rand,volume} from './geometry.js';
 import {footprintArea} from './building-layout.js';
+import {planSolarArray,solarArrayGeometry,overlapsSolarArray} from './solar-arrays.js';
 
 export const roofDetailDefaults={windowChance:.25,chimneyChance:.65,residentialPvChance:.15,industrialPvChance:.20,parapetHeightM:.32,parapetWidthM:.18};
 const move=(q,d,s)=>[q[0]+d[0]*s,q[1]+d[1]*s];
@@ -47,7 +48,8 @@ export function roofDetails(plan,mesh,config={},helipads=[]){
  if(!residential&&!industrial&&!['commercial','hospital','fire_station','police','bank','doctor','gym'].includes(plan.kind))return [];
  const choose=k=>rand(plan.seed+':roof-detail:'+k);
  const pv=choose('pv')<(industrial?settings.industrialPvChance:residential?settings.residentialPvChance:0),windows=residential&&choose('windows')<settings.windowChance,chimney=residential&&choose('chimney')<settings.chimneyChance;
- let pvCount=0,windowCount=0,chimneyCount=0,padPlaced=false;
+ let pvCount=0,pvGroups=0,windowCount=0,chimneyCount=0,padPlaced=false;
+ const pvLimit=industrial?48:plan.kind==='apartments'||plan.kind==='villa'?20:12,groupLimit=industrial?4:plan.kind==='apartments'||plan.kind==='villa'?2:1;
  for(const segment of mesh.segments){
   if(segment.roof==='flat')result.push(...parapet(segment,settings));
   const {dir,n,loU,hiU,loV,hiV}=segment.axes,rings=segment.rings;
@@ -57,7 +59,7 @@ export function roofDetails(plan,mesh,config={},helipads=[]){
    const center=sample(q);if(!center||!inPolygon(q,rings)||clearance(q,rings)<.5)return null;
    const corners=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([a,b])=>move(move(q,dir,a*w/2),n,b*l/2));
    for(const p of corners){const s=sample(p);if(!s||!inPolygon(p,rings)||clearance(p,rings)<.35||s.normal.dot(center.normal)<.999)return null;const predicted=center.y-(center.normal.x*(p[0]-q[0])+center.normal.z*(p[1]-q[1]))/center.normal.y;if(Math.abs(predicted-s.y)>.025)return null;}
-   const radius=Math.hypot(w,l)/2+.12;if(occupied.some(o=>dist(o.q,q)<o.radius+radius))return null;
+   const radius=Math.hypot(w,l)/2+.12;if(occupied.some(o=>o.ring?overlapsSolarArray(q,radius,o.ring):dist(o.q,q)<o.radius+radius))return null;
    return {center,radius};
   };
   const emit=(q,w,l,material,height,{tilted=false,vertical=false}={})=>{
@@ -77,11 +79,12 @@ export function roofDetails(plan,mesh,config={},helipads=[]){
    const ranked=[...candidates].sort((a,b)=>(sample(b)?.y??0)-(sample(a)?.y??0)||dot(a,dir)-dot(b,dir));
    for(const q of ranked)if(emit(q,.55,.55,'roofChimney',1.25,{vertical:true})){chimneyCount++;break;}
   }
-  if(pv){const max=industrial?48:12;for(const q of candidates){if(pvCount>=max)break;const s=sample(q);if(!s)continue;
-   // Prefer south-facing sloped roofs; flat industrial rows have a slight tilt.
-   if(segment.roof!=='flat'&&s.normal.z<-.15)continue;
-   if(emit(q,1.05,1.72,'roofSolar',.08,{tilted:segment.roof==='flat'}))pvCount++;
-  }}
+  if(pv)while(pvGroups<groupLimit&&pvCount<pvLimit){
+   const group=planSolarArray(segment,sample,occupied,{limit:Math.min(industrial?24:12,pvLimit-pvCount),industrial,preferLandscape:choose('pv-orientation')<(industrial?.75:.35)});
+   if(!group)break;
+   occupied.push({ring:group.ring});pvGroups++;pvCount+=group.shape.count;
+   result.push({material:'roofSolar',geometry:solarArrayGeometry(group),solarModules:group.shape.count,solarGroup:group});
+  }
   if(windows&&segment.roof!=='flat')for(const q of candidates){if(windowCount>=4)break;if(choose('window:'+windowCount+':'+q.map(v=>v.toFixed(2)).join(','))>.35)continue;if(emit(q,.72,1.08,'roofWindow',.07))windowCount++;}
  }
  return result;
