@@ -1,6 +1,6 @@
 import {themeFields,visualDefaults,normalizeVisualSettings,SETTINGS_KEY} from './visual-settings.js';
 const $=id=>document.getElementById(id);
-const groups=[['basis','Grundfarben'],['area','Landflächen'],['water','Gewässer'],['road','Straßen'],['building','Gebäude'],['tree','Vegetation'],['prop','Infrastruktur'],['licht','Beleuchtung'],['effekte','Effekte'],['lod','LOD / Zoom']];
+const groups=[['basis','Grundfarben'],['area','Landflächen'],['water','Gewässer'],['road','Straßen'],['markierungen','Markierungen'],['building','Gebäude'],['tree','Vegetation'],['prop','Infrastruktur'],['licht','Beleuchtung'],['effekte','Effekte'],['lod','LOD / Zoom']];
 const names={'area.farm':'Ackerflächen','area.urban':'Siedlung','area.grass':'Wiese / Gras','area.park':'Park','area.forest.conifer':'Nadelwald','area.forest.broadleaf':'Laubwald','area.forest.mixed':'Mischwald','area.orchard':'Obstplantage','area.scrub':'Buschland','area.wetland':'Feuchtgebiet','area.reedbed':'Schilf','area.marsh':'Sumpf','area.wet_meadow':'Feuchtwiese','area.bog':'Moor','area.mud':'Schlamm','area.allotments':'Kleingärten','area.beach':'Strand','area.bare':'Fels / Geröll','area.construction':'Baustelle / Brachland','area.vineyard':'Weinberg','water.sea':'Meer','water.lake':'See','water.river':'Fluss','road.arterial':'Hauptstraße','road.collector':'Verbindungsstraße','road.local':'Wohnstraße','road.service':'Zufahrt','road.path':'Weg / Pfad','building.house':'Wohnhaus','building.apartments':'Mehrfamilienhaus','building.commercial':'Gewerbe','building.industrial':'Industrie','building.special':'Sondergebäude','building.generic':'Allgemeines Gebäude','tree.broadleaf':'Laubbaum','tree.conifer':'Nadelbaum','tree.palm':'Palme','prop.lamp':'Laternenmast','prop.signal':'Ampel','prop.crossing':'Zebrastreifen','prop.pier':'Steg','prop.coast':'Küstenlinie'};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
 export class StyleEditor {
@@ -22,7 +22,7 @@ export class StyleEditor {
  apply(candidate){const next=normalizeVisualSettings(this.base,candidate);this.onApply(next);this.settings=next;try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));this.note('Live angewendet · lokal gespeichert.');}catch{this.note('Live angewendet · Browserspeicher nicht verfügbar.');}return next;}
  change(section,id,key,value){const next=structuredClone(this.settings);if(section==='theme')next.theme[key]=value;else next.profiles[id][key]=value;try{this.apply(next);return true;}catch(e){this.note(e.message,true);return false;}}
  select(id){this.group=id;for(const b of this.nav.children)b.classList.toggle('active',b.dataset.group===id);this.fields.replaceChildren();
-  if(['basis','licht','effekte','lod'].includes(id)){for(const f of themeFields.filter(f=>f.group===id&&Object.hasOwn(this.settings.theme,f.key)))this.addRow(f.label,'theme',null,f.key,f);return;}
+  if(['basis','licht','effekte','lod','markierungen'].includes(id)){for(const f of themeFields.filter(f=>f.group===id&&Object.hasOwn(this.settings.theme,f.key)))this.addRow(f.label,'theme',null,f.key,f);return;}
   for(const [key,p] of Object.entries(this.base.profiles)){if(p.family!==id||key==='prop.coast')continue;const head=el('h3',names[key]??key);head.title=key;this.fields.append(head);for(const [k,label] of [['night','Nacht'],['day','Tag'],['overviewNight','Fernzoom · Nacht'],['overviewDay','Fernzoom · Tag']])if(Object.hasOwn(this.settings.profiles[key],k))this.addRow(label,'profiles',key,k,{type:'color'});}
  }
  addRow(label,section,id,key,field){
@@ -33,8 +33,9 @@ export class StyleEditor {
   if(field.type==='color'){primary.type='color';entry.type='text';entry.maxLength=7;entry.spellcheck=false;}else{primary.type='range';entry.type='number';for(const e of [primary,entry]){e.min=field.min;e.max=field.max;e.step=field.step;}}
   primary.value=entry.value=value();controls.append(primary,entry);this.fields.append(row);
   const parse=x=>field.type==='color'?x:Number(x);
-  primary.oninput=()=>{if(this.change(section,id,key,parse(primary.value)))entry.value=value();};
-  primary.onchange=()=>{primary.value=entry.value=value();};
+  const geometrySlider=['markWidthM','markDashM','markGapM'].includes(key);
+  primary.oninput=()=>{if(geometrySlider){entry.value=primary.value;return;}if(this.change(section,id,key,parse(primary.value)))entry.value=value();};
+  primary.onchange=()=>{if(geometrySlider)this.change(section,id,key,parse(primary.value));primary.value=entry.value=value();};
   entry.onchange=()=>{if(entry.value.trim()!=='')this.change(section,id,key,parse(entry.value.trim()));primary.value=entry.value=value();};
   entry.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();entry.blur();}});
  }

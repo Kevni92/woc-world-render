@@ -3,6 +3,7 @@ export const geometryKind = type => ({Point:'point',MultiPoint:'point',LineStrin
 const own = (o,k) => Object.hasOwn(o,k);
 export function validateConfig(config){
  if(config?.version!==1||config.units!=='meters'||config.fallback!=='skip'||!config.profiles||!Array.isArray(config.rules)||!config.theme) throw Error('Invalid render-config v1');
+ if(config.roadGeometry){for(const [k,min,max] of [['snapM',0,2],['widthM',.06,.3],['dashM',1,8],['gapM',1,15],['clearanceM',0,5],['residentialMinWidthM',3,12],['residentialMinLengthM',10,100]]){const v=config.roadGeometry[k];if(v!==undefined&&(!Number.isFinite(v)||v<min||v>max))throw Error('Invalid roadGeometry '+k);}}
  const families=new Set(['road','building','area','tree','water','prop']);
  for(const [id,p] of Object.entries(config.profiles)){
   if(!families.has(p.family)||!/^#[0-9a-f]{6}$/i.test(p.night)||!/^#[0-9a-f]{6}$/i.test(p.day))throw Error(`Invalid profile ${id}`);
@@ -33,7 +34,7 @@ export function roadStyle(tags,p,urban=false){
  // Explicit one-sided sidewalk is retained; inferred widths are deliberately conservative.
  const left=sidewalkTag==='right'||tags['sidewalk:left']==='no'||tags['sidewalk:left']==='separate'?0:tags['sidewalk:left']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
  const right=sidewalkTag==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
- const lanes=metres(tags.lanes),defaultWidth=highway==='service'?({driveway:2.7,parking_aisle:3.2,alley:3.0}[tags.service]??p.widthM):highway==='footway'||highway==='path'?1.4:highway==='steps'?1.2:highway==='cycleway'?2.0:highway.endsWith('_link')?Math.min(p.widthM,4.2):p.widthM,width=metres(tags.width)??(lanes&&!path?lanes*3.1:defaultWidth);
+ const lanes=metres(tags.lanes),defaultWidth=highway==='service'?({driveway:2.7,parking_aisle:3.2,alley:3.0}[tags.service]??p.widthM):highway==='footway'||highway==='path'?1.4:highway==='steps'?1.2:highway==='cycleway'?2.0:highway.endsWith('_link')?Math.min(p.widthM,4.2):p.widthM,width=metres(tags.width)??metres(tags.est_width)??(lanes&&!path?lanes*3.1:defaultWidth);
  const lit=tags.lit==='yes'||(tags.lit!=='no'&&!fast&&urban&&p.lightSpacingM>0);
  return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
 }

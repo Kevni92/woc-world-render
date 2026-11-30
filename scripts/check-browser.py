@@ -109,7 +109,15 @@ try:
         page.locator('#style-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{"version":2}'})
         page.wait_for_function("document.getElementById('style-status').textContent.includes('abgelehnt')")
         assert farm.input_value() == '#a1b280'
+        page.locator('[data-group="markierungen"]').click()
+        dash = page.locator('[data-value="theme.markDashM"]')
+        dash.fill('4')
+        dash.press('Enter')
+        assert dash.input_value() == '4'
+        assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1')).theme.markDashM") == 4
         page.locator('#style-reset').click()
+        assert dash.input_value() == '3'
+        page.locator('[data-group="area"]').click()
         assert farm.input_value() == original
         page.locator('#close-style').click()
         assert page.locator('#style-editor').is_hidden()

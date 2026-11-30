@@ -8,7 +8,7 @@ await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});
 for(const f of ['index.html','render-config.json','demo-region.json','src'])await cp(resolve(root,f),resolve(dist,f),{recursive:true});
 // A new module directory prevents cached ES modules from different releases mixing.
 const hash=createHash('sha256');
-for(const f of ['index.html','render-config.json','scripts/build.mjs',...(await readdir(resolve(root,'src'))).sort().map(f=>'src/'+f)]){hash.update(f);hash.update(await readFile(resolve(root,f)));}
+for(const f of ['index.html','render-config.json','package.json','scripts/build.mjs',...(await readdir(resolve(root,'src'))).sort().map(f=>'src/'+f)]){hash.update(f);hash.update(await readFile(resolve(root,f)));}
 const revision=/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA.slice(0,12):hash.digest('hex').slice(0,12);
 await cp(resolve(root,'src'),resolve(dist,'src-'+revision),{recursive:true});
 const index=resolve(dist,'index.html');
@@ -19,6 +19,12 @@ await writeFile(index,versionedHtml);
 await writeFile(resolve(dist,'preview-'+revision+'.html'),versionedHtml);
 console.log('Browser build: '+revision);
 for(const f of ['build','examples/jsm','LICENSE']){const target=resolve(dist,'vendor/three',f);await mkdir(dirname(target),{recursive:true});await cp(resolve(root,'node_modules/three',f),target,{recursive:true});}
+// Use the self-contained UMD distribution in browsers, exposed as an ES module.
+const polyVendor=resolve(dist,'vendor/polygon-clipping');
+await mkdir(polyVendor,{recursive:true});
+await cp(resolve(root,'node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js'),resolve(polyVendor,'polygon-clipping.umd.min.js'));
+for(const license of ['LICENSE.md','LICENSE']){try{await cp(resolve(root,'node_modules/polygon-clipping',license),resolve(polyVendor,license));break;}catch(e){if(e.code!=='ENOENT')throw e;}}
+await writeFile(resolve(polyVendor,'index.js'),"import './polygon-clipping.umd.min.js';\nif(!globalThis.polygonClipping)throw Error('Polygon clipping unavailable');\nexport default globalThis.polygonClipping;\n");
 await access(resolve(root,'demo-data/index.json')).catch(()=>{throw Error('Eckernförde-Daten fehlen. Zuerst bash scripts/fetch-demo.sh ausführen.');});
 await cp(resolve(root,'demo-data'),resolve(dist,'demo-data'),{recursive:true});
 await writeFile(resolve(dist,'.nojekyll'),'');console.log('Static demo ready in dist/');

@@ -5,7 +5,8 @@ const num=(key,label,group,min,max,step,fallback)=>({key,label,group,type:'numbe
 export const themeFields=[
  ...[['background','Hintergrund'],['ground','Grundboden'],['sidewalk','Gehweg'],['curb','Bordstein'],['window','Fenster'],['coastOuter','Küstensaum außen'],['coastInner','Küstensaum innen']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','basis'),color(k+'Day',l+' · Tag','basis')]),
  ...[['skyLight','Himmelslicht'],['groundLight','Bodenlicht'],['sunLight','Sonnenlicht']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','licht'),color(k+'Day',l+' · Tag','licht')]),
- color('lampColor','Lampenfarbe','licht'),
+ color('lampColor','Lampenfarbe','licht'),color('markNight','Fahrbahnmarkierung · Nacht','markierungen'),color('markDay','Fahrbahnmarkierung · Tag','markierungen'),
+ num('markWidthM','Strichbreite (m)','markierungen',.06,.3,.01,.12),num('markDashM','Strichlänge (m)','markierungen',1,8,.25,3),num('markGapM','Strichabstand (m)','markierungen',1,15,.25,6),
  num('skyIntensityNight','Himmelslicht · Nacht','licht',0,4,.05,1.65),num('skyIntensityDay','Himmelslicht · Tag','licht',0,4,.05,2.3),
  num('sunIntensityNight','Sonnenlicht · Nacht','licht',0,5,.05,2),num('sunIntensityDay','Sonnenlicht · Tag','licht',0,5,.05,2.55),
  num('exposureNight','Belichtung · Nacht','licht',.2,2.5,.05,1.12),num('exposureDay','Belichtung · Tag','licht',.2,2.5,.05,1.12),
