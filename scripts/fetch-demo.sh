@@ -5,7 +5,9 @@ mkdir -p demo-source
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 url=$(python -c 'import json;print(json.load(open("demo-region.json"))["source"])')
-curl --fail --location --retry 3 --retry-delay 2 --max-time 600 "$url" -o "$work/region.osm.pbf"
+# Retry transient network failures, including DNS and connection refusal (curl exit 7).
+# Bound the retry window; retain the normal transfer timeout for a large regional PBF.
+curl --fail --location --retry 5 --retry-all-errors --retry-max-time 240 --connect-timeout 20 --max-time 600 "$url" -o "$work/region.osm.pbf"
 sha=$(sha256sum "$work/region.osm.pbf" | cut -d' ' -f1)
 # Wide extraction halo ensures multipolygons and coastline ways can be assembled before AOI clipping.
 bbox=$(python -c 'import json; a=json.load(open("demo-region.json"))["bboxWgs84"];print(",".join(map(str,[a[0]-.035,a[1]-.035,a[2]+.035,a[3]+.035])))')
