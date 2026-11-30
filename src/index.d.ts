@@ -9,10 +9,20 @@ export interface WorldFeature {id:string;tags:Record<string,string>;geometry:Geo
 export interface WorldChunk {version:1;id:string;frameId:string;features:WorldFeature[];context?:WorldFeature[]}
 export interface RenderProfile {family:'road'|'building'|'area'|'tree'|'water'|'prop'|'transit'|'business';night:string;day:string;[key:string]:unknown}
 export interface RenderConfig {version:1;units:'meters';fallback:'skip';theme:Record<string,number|string>;profiles:Record<string,RenderProfile>;roadGeometry?:Record<string,number>;roofDetails?:{windowChance?:number;chimneyChance?:number;residentialPvChance?:number;industrialPvChance?:number;parapetHeightM?:number;parapetWidthM?:number};buildingGeometry?:{seed:string;contextRadiusM:number;archetypes?:Record<string,{levels:[number,number];storeyM:number;roofs:('flat'|'gabled'|'hipped'|'skillion')[]}>};rules:{profile:string;geometry:('point'|'line'|'polygon')[];match:Record<string,string|string[]>}[]}
-export interface ChunkStats {compileMs?:number;bridges?:number;features:number;classified:number;skipped:number;profiles:Record<string,number>;trees:number;lamps:number;buildings:number;buildingArchetypes?:Record<string,number>;buildingRoofs?:Record<string,number>;buildingDetails?:number;roofSegments?:number;roofDetails?:number;solarGroups?:number;solarModules?:number;crossings?:number;signals?:number;gardenPlants?:number;parkingMarkings?:number;parkingConnected?:number;parkingUnconnected?:number;playgrounds?:number;transitTracks?:number;busStops?:number;railStations?:number;railPlatforms?:number;railCrossings?:number;transitMarkers?:number;businesses?:number;businessSigns?:number;businessTypes?:Record<string,number>}
+export interface ChunkStats {compileMs?:number;mountMs?:number;bridges?:number;features:number;classified:number;skipped:number;profiles:Record<string,number>;trees:number;lamps:number;buildings:number;buildingArchetypes?:Record<string,number>;buildingRoofs?:Record<string,number>;buildingDetails?:number;roofSegments?:number;roofDetails?:number;solarGroups?:number;solarModules?:number;crossings?:number;signals?:number;gardenPlants?:number;parkingMarkings?:number;parkingConnected?:number;parkingUnconnected?:number;playgrounds?:number;transitTracks?:number;busStops?:number;railStations?:number;railPlatforms?:number;railCrossings?:number;transitMarkers?:number;businesses?:number;businessSigns?:number;businessTypes?:Record<string,number>}
 export interface BusinessInfo {id:string;type:string;label:string;signText:string;name:string;brand:string|null;tags:Record<string,string>;position:XZ;displayPosition:XZ;buildingId:string|null;roofPosition:XZ;roofRings:XZ[][]|null;buildingHeight:number;sign:{position:XZ;direction:XZ;normal:XZ;width:number;height:number;y:number;facade:string}|null;overview:boolean;source:'osm';classificationBasis?:'function'|'building'}
 export type MapMarkerMember=(BusinessInfo & {kind:'business'})|{id:string;kind:'transit';transitKind:'bus'|'station'|'bus_station'|'crossing';name:string;label:string;position:XZ};
 export interface MapMarker {count:number;position:XZ;members:MapMarkerMember[]}
+export const SCHEMA_VERSION:1;
+export const COMPILER_VERSION:'1.0.0';
+export type Bounds3=[number,number,number,number,number,number];
+export interface CompiledAttribute {array:Float32Array;itemSize:number;normalized:boolean}
+export interface CompiledGeometry {attributes:Record<string,CompiledAttribute>;index:Uint16Array|Uint32Array|null;bounds:Bounds3}
+export type CompiledEntry = {kind:'mesh';material:string;geometry:CompiledGeometry;featureRanges?:{id?:string;start:number;end:number}[];bounds:Bounds3;castShadow:boolean;receiveShadow:boolean;renderOrder:number}|{kind:'instances';primitive:'box'|'ramp'|'trunk'|'cone'|'ico1'|'ico0'|'cylinder'|'plane'|'sphere';material:string;matrices:Float32Array;elevations:Float32Array|null;bounds:Bounds3;castShadow:boolean;receiveShadow:boolean;renderOrder:number}|{kind:'rail';positions:Float32Array;baseY:Float32Array|null;rawY:Float32Array|null;bounds:Bounds3};
+export interface CompiledChunk {schemaVersion:1;compilerVersion:'1.0.0';chunkId:string;frameId:string;geometryConfigHash:string;terrainRevision:string;dataRevision:string;quality:'full';groups:Record<string,CompiledEntry[]>;bounds:Bounds3|null;stats:ChunkStats;ids:string[];source:WorldChunk;terrainDependencies:string[];businesses:BusinessInfo[];businessTerrain:number[];transitLocations:{id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[];transitHeights:number[];markers:{kind:'business'|'transit';id:string;material:string;position:[number,number,number]}[]}
+export function compileChunk(chunk:WorldChunk,config:RenderConfig,options?:{terrain?:TerrainField|null;quality?:'full';signal?:AbortSignal;checkpoint?:(stage:string)=>void}):CompiledChunk;
+export function validateCompiledChunk(payload:unknown,options?:{maxBytes?:number;materialRoles?:Set<string>|null}):CompiledChunk;
+export function transferList(payload:CompiledChunk):ArrayBuffer[];
 export class WorldRenderer {
  constructor(scene:Scene,config:RenderConfig,options:{frameId:string;groundBounds?:[number,number,number,number];terrain?:TerrainField});
  readonly root:Group;
@@ -21,6 +31,7 @@ export class WorldRenderer {
  setTerrainTile(tile:TerrainTile):void;
  removeTerrainTile(id:string):boolean;
  setChunk(chunk:WorldChunk,options?:{deferRefresh?:boolean}):ChunkStats;
+ mountCompiledChunk(payload:CompiledChunk,options?:{deferRefresh?:boolean}):ChunkStats;
  refreshBusinesses():void;
  removeChunk(id:string,options?:{deferRefresh?:boolean}):boolean;
  setNight(night:boolean):void;
