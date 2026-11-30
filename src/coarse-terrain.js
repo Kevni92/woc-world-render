@@ -9,7 +9,7 @@ export class CoarseTerrain{
   this.material=new THREE.MeshBasicMaterial({color:0xffffff});const n=data.cellsPerTile,s=data.stride,step=data.stepM,cols=n/s+1,ref=data.referenceM,[minX,minZ,maxX,maxZ]=bounds;
   for(const t of data.tiles){this.tiles.set(t.id,t);const vertices=[],heights=[],uv=[];
    const h=(i,j)=>j===0?t.north[i]:j===n?t.south[i]:i===0?t.west[j]:i===n?t.east[j]:t.grid[j/s*cols+i/s];
-   const vertex=(i,j,raw)=>{const x=(t.ix*n+i)*step,z=(t.iz*n+j)*step,y=raw/10-ref;vertices.push(x,y*scale-.13,z);heights.push(-.13,y);uv.push((x-minX)/(maxX-minX),1-(z-minZ)/(maxZ-minZ));};
+   const vertex=(i,j,raw)=>{const x=(t.ix*n+i)*step,z=(t.iz*n+j)*step,y=raw/10-ref;vertices.push(x,y*scale-.12,z);heights.push(-.12,y);uv.push((x-minX)/(maxX-minX),1-(z-minZ)/(maxZ-minZ));};
    for(let j=0;j<n;j+=s)for(let i=0;i<n;i+=s){
     const edge=[];const add=(a,b)=>edge.push([a,b,h(a,b)]);
     for(let k=0;k<s;k+=j===0?1:s)add(i+k,j);

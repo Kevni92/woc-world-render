@@ -13,6 +13,7 @@ rows=[
  ('Compact overview/catalog/terrain metadata bytes','n/a',sum(d['bytes'] for d in y.get('assets',[]) if not d['path'].startswith('terrain/t_'))),
  ('Initial terrain downloaded bytes','n/a',sum(d['bytes'] for d in y.get('assets',[]) if d['path'].startswith('terrain/t_'))),
  ('Geometry buffer estimate bytes at first ready',x['geometryBufferBytesEstimate'],y['geometryBufferBytesEstimate']),
+ ('Geometry buffer estimate bytes at initial settlement',x['geometryBufferBytesEstimate'],y['initialGeometryBufferBytesEstimate']),
 ]
 for label,key in [('p50 compile ms','p50'),('p95 compile ms','p95'),('Max compile ms','max')]:
     rows.append((label,round(x['compileSummary'][key]),round(y['compileSummary'][key])))

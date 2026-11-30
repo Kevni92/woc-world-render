@@ -17,7 +17,7 @@ export class WorldRenderer {
  constructor(scene:Scene,config:RenderConfig,options:{frameId:string;groundBounds?:[number,number,number,number];terrain?:TerrainField});
  readonly root:Group;
  heightAt(x:number,z:number):number;
- setGlobalCatalog(catalog:{version:1;frameId:string;businesses:(Pick<BusinessInfo,'id'|'type'|'label'|'name'|'brand'|'position'|'displayPosition'|'roofPosition'|'buildingId'|'classificationBasis'|'overview'>&{chunkId:string})[];transit:{chunkId:string;id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[]}):void;
+ setGlobalCatalog(catalog:{version:1;frameId:string;businesses:(BusinessInfo&{chunkId:string})[];transit:{chunkId:string;id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[]}):void;
  setTerrainTile(tile:TerrainTile):void;
  removeTerrainTile(id:string):boolean;
  setChunk(chunk:WorldChunk,options?:{deferRefresh?:boolean}):ChunkStats;

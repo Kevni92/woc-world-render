@@ -79,7 +79,7 @@ try:
             assert page.locator('#dataset').count() == 0
             assert int(page.locator('#chunks').inner_text()) > 0
             assert page.locator('canvas').count() > 0
-            print('Full browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
+            print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
         page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
         startup = page.evaluate("window.wocPerformance")
@@ -196,6 +196,11 @@ try:
         print('Style editor: live minimap, JSON export/import, validation and reset verified', flush=True)
         assert not (root / 'legacy').exists()
         assert not (root / 'src/breakwater.js').exists()
+        # Rotate and reverse immediately without waiting for vector loads.
+        page.locator('#left').click()
+        page.locator('#right').click()
+        page.locator('#angle').evaluate("el => {el.value=55;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        page.wait_for_function("parseInt(document.getElementById('degrees').textContent) >= 50",timeout=30000)
         page.locator('#overview').click()
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
         assert page.evaluate('window.wocPerformance.streaming.ready === 0')
@@ -206,6 +211,8 @@ finally:
     server.server_close()
 ,url)}
         assert 0 < len(requested) < len(manifest['chunks']), requested
+        selected={id+'.json' for s in startup['initialSelectionHistory'] for id in s['ids']}
+        assert requested <= selected, requested-selected
         if manifest.get('terrain'):
             total_tiles=len(json.loads((root/'demo-data/terrain/index.json').read_text())['tiles'])
             assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
