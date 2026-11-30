@@ -122,10 +122,17 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
         cid=f'c_{ix}_{iz}'
         base=[origin[0]+ix*cell,origin[1]-(iz+1)*cell,origin[0]+(ix+1)*cell,origin[1]-iz*cell]
         # Include the bounds of owned roads/forest/park even if they extend across the tile edge.
-        useful=[geometries[i].bounds for i in items if 'building' in features[i]['tags'] or features[i]['tags'].get('man_made') in ('tower','water_tower','lighthouse') or business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
-        extent=box(min([base[0]]+[b[0] for b in useful])-220,min([base[1]]+[b[1] for b in useful])-220,max([base[2]]+[b[2] for b in useful])+220,max([base[3]]+[b[3] for b in useful])+220)
+        useful=[i for i in items if 'building' in features[i]['tags'] or features[i]['tags'].get('man_made') in ('tower','water_tower','lighthouse') or business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
+        # Base halo plus the true geometry of features extending beyond it.
+        # Avoid pulling in whole towns inside the bounding box of a winding road/forest.
+        extent=box(base[0]-220,base[1]-220,base[2]+220,base[3]+220)
+        candidates=set(map(int,index.query(extent,predicate='intersects')))
+        core=box(*base)
+        extensions=[geometries[i] for i in useful if not core.covers(geometries[i])]
+        if extensions:
+            candidates.update(map(int,index.query(extensions,predicate='dwithin',distance=220)[1]))
         own=set(items); ctx=[]
-        for i in sorted(map(int,index.query(extent,predicate='intersects'))):
+        for i in sorted(candidates):
             if i in own:continue
             tags=features[i]['tags']
             if wanted(tags,'area') or wanted(tags,'line') or wanted(tags,'point') or tags.get('woc:surface')=='sea':ctx.append(features[i])
@@ -133,7 +140,7 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
         (out/(cid+'.json')).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
         # Actual bounds include owned geometries, enabling future viewport-based selection without missing long features.
         b=[geometries[i].bounds for i in items];local_bounds=[min(a[0] for a in b)-origin[0],origin[1]-max(a[3] for a in b),max(a[2] for a in b)-origin[0],origin[1]-min(a[1] for a in b)]
-        manifest.append({'id':cid,'bounds':local_bounds,'featureCount':len(items)})
+        manifest.append({'id':cid,'bounds':local_bounds,'featureCount':len(items),'contextCount':len(ctx)})
     return manifest
 
 

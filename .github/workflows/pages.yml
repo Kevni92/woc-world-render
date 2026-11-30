@@ -3,11 +3,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      refresh_osm:
-        description: 'OSM-Demo neu von Geofabrik importieren'
-        type: boolean
-        default: false
 permissions:
   contents: read
   pages: write
@@ -34,47 +29,13 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r scripts/requirements.txt
       - run: python -m unittest discover -s tests -p 'test_*.py'
-      - name: Restore OSM snapshot
-        if: ${{ inputs.refresh_osm != true }}
-        uses: actions/cache/restore@v4
-        id: osm-cache
-        with:
-          path: |
-            demo-data
-            demo-source
-          key: osm-demo-region-v2-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/overpass_snapshot.py', 'scripts/requirements.txt', 'src/business-config.json') }}
-      - name: Install Osmium CLI
-        if: steps.osm-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
-      - name: Generate OSM snapshot
-        if: steps.osm-cache.outputs.cache-hit != 'true'
-        id: osm-import
-        run: bash scripts/fetch-demo.sh
+      - name: Import committed OSM snapshot (offline)
+        run: python scripts/demo_dataset.py build
       - name: Report real demo availability
-        run: |
-          if test -f demo-data/index.json; then
-            cat demo-data/index.json
-          else
-            echo '::error::Configured OSM snapshot required. Inspect the import step.'
-            exit 1
-          fi
-      - name: Cache imported OSM snapshot
-        if: steps.osm-cache.outputs.cache-hit != 'true' && inputs.refresh_osm != true
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            demo-data
-            demo-source
-          key: ${{ steps.osm-cache.outputs.cache-primary-key }}
+        run: cat demo-data/index.json
       - name: Validate and compile real demo chunks with Three.js
-        if: ${{ hashFiles('demo-data/index.json') != '' }}
+        timeout-minutes: 5
         run: node scripts/check-demo.mjs
-      - name: Preserve PBF excerpt and provenance
-        if: ${{ hashFiles('demo-source/demo-region.osm.pbf') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: demo-region-osm-extract
-          path: demo-source/
       - name: Build static demo
         run: npm run build
       - name: Install Chromium browser test

@@ -12,5 +12,7 @@
   "license": "ODbL-1.0",
   "attribution": "© OpenStreetMap contributors",
   "title": "Neustadt an der Weinstraße",
-  "coastal": false
+  "coastal": false,
+  "snapshotPbf": "datasets/neustadt.osm.pbf",
+  "extractHaloDegrees": 0.035
 }

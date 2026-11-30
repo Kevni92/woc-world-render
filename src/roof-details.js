@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import clipping from 'polygon-clipping';
+import {intersect,union} from './road-network.js';
 import {inPolygon,segmentDistance,rand,volume} from './geometry.js';
 import {footprintArea} from './building-layout.js';
 
@@ -38,7 +38,7 @@ function parapet(segment,settings){
   const p=move(a,n,width),q=move(b,n,width),s=move(b,n,-width),t=move(a,n,-width);strips.push([[p,q,s,t,p]]);
  }
  if(!strips.length||width<=0||settings.parapetHeightM<=0)return [];
- try{const merged=clipping.intersection(segment.rings,clipping.union(...strips));return merged.map(rings=>({material:'roofTrim',geometry:volume(rings,settings.parapetHeightM).translate(0,segment.heightM,0)}));}catch{return [];}
+ try{const merged=intersect(segment.rings,union(strips));return merged.map(rings=>({material:'roofTrim',geometry:volume(rings,settings.parapetHeightM).translate(0,segment.heightM,0)}));}catch{return [];}
 }
 // All generated details stay on one plane of the actual roof, clear of ridges, holes and previous objects.
 export function roofDetails(plan,mesh,config={}){

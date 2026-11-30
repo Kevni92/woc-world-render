@@ -5,3 +5,9 @@ demo-data/
 __pycache__/
 .venv/
 demo-source/
+
+# Only compact, deliberately published demo snapshots belong in Git.
+!/datasets/**/*.osm.pbf
+!/datasets/*.osm.pbf
+/datasets/.prepare-*/
+/.demo-build-*/

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {prepareRoadNetwork,buildRoadSurfaces,polygonArea,intersect,inside} from '../src/road-network.js';
+import {prepareRoadNetwork,buildRoadSurfaces,polygonArea,intersect,inside,union,subtract,corridor} from '../src/road-network.js';
 import {buildCrossings,crossingPaint,crossingClearance} from '../src/crossing-builder.js';
 import {trafficControls,lineMarkings,markingPolicy,overlaps} from '../src/lane-markings.js';
 import {roadLevels} from '../src/road-layout.js';
@@ -56,3 +56,17 @@ test('wider residential streets get markings; driveways, shared streets and expl
 });
 
 test('parking access preserves the main road sidewalk and cuts the curb only at the driveway',()=>{const a=road('main','primary',[[-40,0],[40,0]],8,{},2),b=road('drive','service',[[0,0],[0,20]],3,{service:'driveway'},0);const {results}=buildRoadSurfaces(prepareRoadNetwork([a,b]),()=>true);const [main,drive]=results;assert.ok(inside([0,5],main.sidewalk));assert.ok(!inside([0,5],drive.asphalt));assert.ok(inside([0,8],drive.asphalt));close(area(main.sidewalk,drive.asphalt),0);assert.ok(!inside([0,4.1],main.curb));});
+
+test('integer overlays preserve holes and islands, mixed ring orientation and negative coordinates',()=>{
+ const ring=(x,z,X,Z)=>[[x,z],[X,z],[X,Z],[x,Z],[x,z]];
+ const a=[[ring(-100,-100,100,100).reverse(),ring(-50,-50,50,50)]],island=[[ring(-10,-10,10,10)]];
+ const result=union([a,island]);close(polygonArea(result),30400);assert.ok(inside([0,0],result));assert.ok(!inside([25,25],result));
+ close(polygonArea(subtract(result,[island])),30000);close(polygonArea(intersect(result,island)),400);
+});
+test('near-coincident winding road masks terminate and remain finite',()=>{
+ const l=Array.from({length:100},(_,i)=>[-4000+i*.8,-3000+Math.sin(i*.27)*.11]);
+ const a=road('a','primary',l,6,{},1.5),b=road('b','residential',l.map(([x,z],i)=>[x,z+(i%2?.0001:-.0001)]),5,{},1);
+ const result=buildRoadSurfaces(prepareRoadNetwork([a,b]),()=>true).results;
+ assert.ok(polygonArea(result[0].asphalt)>300);assert.ok(result.every(x=>['asphalt','sidewalk','curb'].every(k=>Number.isFinite(polygonArea(x[k])))));
+ assert.ok(polygonArea(corridor(l,3,3))>300);
+});

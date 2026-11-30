@@ -33,6 +33,16 @@ class ImportTests(unittest.TestCase):
             chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest]
             owner=next(c for c in chunks if any(x['id']=='r' for x in c['features']))
             self.assertTrue({'s','p'}.issubset({x['id'] for x in owner['context']}))
+    def test_large_diagonal_feature_does_not_pull_unrelated_context(self):
+        road=LineString([(0,0),(4000,4000)])
+        geo=[road,box(3900,3900,3910,3910),box(3800,100,3810,110)]
+        f=[{'id':i,'tags':tags,'geometry':local_geometry(g,(0,0))} for i,tags,g in zip(['r','near','far'],[{'highway':'primary'},{'building':'house'},{'building':'house'}],geo)]
+        with tempfile.TemporaryDirectory() as d:
+            manifest=assign_chunks(f,geo,{'chunkSizeM':1000},(0,0),'frame',Path(d),box(0,0,5000,5000))
+            chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest]
+            owner=next(c for c in chunks if any(x['id']=='r' for x in c['features']))
+            ids={x['id'] for x in owner['context']}
+            self.assertIn('near',ids);self.assertNotIn('far',ids)
     def test_business_import(self):
         for tags in ({'shop':'supermarket'},{'shop':'clothes'},{'shop':'car'},{'shop':'car_repair'},{'amenity':'fuel'},{'shop':'doityourself'},{'shop':'hairdresser'},{'amenity':'pub'},{'amenity':'restaurant'}):
             self.assertTrue(wanted(tags,'point'))

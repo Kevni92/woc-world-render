@@ -1,6 +1,6 @@
 // Conservative wing decomposition. Cuts occur at concave corners, not on a regular grid.
 // The original footprint/feature ID remains authoritative.
-import clipping from 'polygon-clipping';
+import {intersect} from './road-network.js';
 import {footprintAxes,footprintArea} from './building-layout.js';
 const eps=1e-5;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
@@ -23,7 +23,7 @@ function bestSplit(rings){
  for(const [axis,k] of cuts.sort((a,b)=>a[0]-b[0]||a[1]-b[1])){
   if(axis===0&&(k-x<2.8||X-k<2.8)||axis===1&&(k-z<2.8||Z-k<2.8))continue;
   const boxes=axis===0?[rect(x-1,z-1,k,Z+1),rect(k,z-1,X+1,Z+1)]:[rect(x-1,z-1,X+1,k),rect(x-1,k,X+1,Z+1)];
-  let pieces;try{pieces=boxes.flatMap(b=>clipping.intersection(rings,b));}catch{continue;}
+  let pieces;try{pieces=boxes.flatMap(b=>intersect(rings,b));}catch{continue;}
   if(pieces.length<2||pieces.length>4||pieces.some(p=>!valid(p)))continue;
   const sum=pieces.reduce((s,p)=>s+footprintArea(p),0);
   if(Math.abs(sum-total)>Math.max(.01,total*1e-6))continue;

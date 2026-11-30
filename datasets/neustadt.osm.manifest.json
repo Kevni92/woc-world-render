@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "https://download.geofabrik.de/europe/germany/rheinland-pfalz-latest.osm.pbf",
+  "sourceSha256": "3b044a6fd51d3f1a77d94ac1be5f33cee5664d26955e9203b33396d4beeaf83e",
+  "sourceAcquisition": "configured-download-or-cache",
+  "bboxWgs84": [
+    8.045,
+    49.31,
+    8.19,
+    49.4
+  ],
+  "extractBboxWgs84": [
+    8.01,
+    49.275,
+    8.225,
+    49.435
+  ],
+  "snapshotSha256": "5db0308f61940984e548d35c230972ee770196d1e7f67df4d1e25e03e46ba407",
+  "snapshotSizeBytes": 5477924,
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "preparedAtUtc": "2026-11-30T15:22:38.598850+00:00"
+}

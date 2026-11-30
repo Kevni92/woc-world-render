@@ -19,14 +19,15 @@ await writeFile(index,versionedHtml);
 await writeFile(resolve(dist,'preview-'+revision+'.html'),versionedHtml);
 console.log('Browser build: '+revision);
 for(const f of ['build','examples/jsm','LICENSE']){const target=resolve(dist,'vendor/three',f);await mkdir(dirname(target),{recursive:true});await cp(resolve(root,'node_modules/three',f),target,{recursive:true});}
-// Use the self-contained UMD distribution in browsers, exposed as an ES module.
-const polyVendor=resolve(dist,'vendor/polygon-clipping');
+// Clipper's browser distribution retains its embedded Boost license notice.
+const polyVendor=resolve(dist,'vendor/clipper-lib');
 await mkdir(polyVendor,{recursive:true});
-await cp(resolve(root,'node_modules/polygon-clipping/dist/polygon-clipping.umd.min.js'),resolve(polyVendor,'polygon-clipping.umd.min.js'));
-for(const license of ['LICENSE.md','LICENSE']){try{await cp(resolve(root,'node_modules/polygon-clipping',license),resolve(polyVendor,license));break;}catch(e){if(e.code!=='ENOENT')throw e;}}
-await writeFile(resolve(polyVendor,'index.js'),"import './polygon-clipping.umd.min.js';\nif(!globalThis.polygonClipping)throw Error('Polygon clipping unavailable');\nexport default globalThis.polygonClipping;\n");
-await access(resolve(root,'demo-data/index.json')).catch(()=>{throw Error('OSM-Demodaten fehlen. Zuerst bash scripts/fetch-demo.sh ausführen.');});
+await cp(resolve(root,'node_modules/clipper-lib/clipper.js'),resolve(polyVendor,'clipper.js'));
+await writeFile(resolve(polyVendor,'index.js'),"import './clipper.js';\nif(!globalThis.ClipperLib)throw Error('Integer polygon clipping unavailable');\nexport default globalThis.ClipperLib;\n");
+await access(resolve(root,'demo-data/index.json')).catch(()=>{throw Error('OSM-Demodaten fehlen. Zuerst python scripts/demo_dataset.py build ausführen (oder prepare für neue Daten).');});
 const region=JSON.parse(await readFile(resolve(root,'demo-region.json'),'utf8')),manifest=JSON.parse(await readFile(resolve(root,'demo-data/index.json'),'utf8'));
-if(manifest.name!==region.name||manifest.source!==region.source||manifest.projection!==region.projection||JSON.stringify(manifest.bboxWgs84)!==JSON.stringify(region.bboxWgs84)||manifest.coastal!==(region.coastal??true))throw Error('OSM-Snapshot passt nicht zur Demo-Region. Zuerst bash scripts/fetch-demo.sh ausführen.');
+if(manifest.name!==region.name||manifest.source!==region.source||manifest.projection!==region.projection||JSON.stringify(manifest.bboxWgs84)!==JSON.stringify(region.bboxWgs84)||manifest.coastal!==(region.coastal??true))throw Error('OSM-Snapshot passt nicht zur Demo-Region. Zuerst python scripts/demo_dataset.py build ausführen (oder prepare für neue Daten).');
+const snapshot=JSON.parse(await readFile(resolve(root,region.snapshotPbf.replace(/\.pbf$/,'.manifest.json')),'utf8'));
+if(manifest.snapshotSha256!==snapshot.snapshotSha256||!manifest.snapshotSha256)throw Error('Generierte Chunks passen nicht zum PBF-Snapshot. Python scripts/demo_dataset.py build ausführen.');
 await cp(resolve(root,'demo-data'),resolve(dist,'demo-data'),{recursive:true});
 await writeFile(resolve(dist,'.nojekyll'),'');console.log('Static demo ready in dist/');

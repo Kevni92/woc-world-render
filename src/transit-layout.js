@@ -15,7 +15,9 @@ export function railIndex(environment){const index=new GridIndex();for(const {f,
 export function renderTransit({known,environment,ownedIds,roads,batches,stats,put,blocked,rails,overview=()=>{},location=()=>{}}){
  const all=environment.filter(x=>x.p.family==='transit'), own=known.filter(x=>x.p.family==='transit');
  const trackNear=(q,max=3)=>nearest(q,rails.query(q,max),e=>grade(e.f.tags)===0,max);
- const roadNear=(q,max=25,foot=false)=>nearest(q,roads,e=>grade(e.f.tags)===0&&(foot||motorRoad(e)),max);
+ const roadIndex=new GridIndex(),order=new Map();
+ for(const [i,r] of roads.entries()){if(grade(r.f.tags)!==0)continue;roadIndex.add(bounds(r.line),r);order.set(r,i);}
+ const roadNear=(q,max=25,foot=false)=>nearest(q,roadIndex.query(q,max).sort((a,b)=>order.get(a)-order.get(b)),e=>foot||motorRoad(e),max);
  const batch=(group,key,g)=>batches[group].add('transit.'+key,g);
  const box=(key,q,y,w,h,l,dir=[1,0])=>put(key,q,y,w,h,l,Math.atan2(-dir[1],dir[0]));
  const mark=(group,key,q,w,l,y,dir=[1,0])=>batch(group,key,rectangle(q,dir,w,l,y));
@@ -25,7 +27,7 @@ export function renderTransit({known,environment,ownedIds,roads,batches,stats,pu
  for(const {f,p} of own){
   if(p.id==='transit.track'&&railVisible(f.tags)){for(const line of lines(f.geometry)){const base=grade(f.tags)*4,g=gaugeM(f.tags),len=pathLength(line);if(len<.15)continue;stats.transitTracks++;overview(line,base+.58);
    batch('rail','ballast',stroke(line,g+1.35,base+.19));batch('rail','track',stroke(line,.20,base+.49,-g/2));batch('rail','track',stroke(line,.20,base+.49,g/2));
-   for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=roadNear(s.p,12,true);if(!base&&r&&r.d<r.e.s.widthM/2+.5)continue;mark('railDetails','sleeper',s.p,g+1,.23,base+.42,s.dir);}
+   for(let d=.4;d<len;d+=.65){const s=pathSample(line,d);if(!s)continue;const r=base?null:roadNear(s.p,12,true);if(r&&r.d<r.e.s.widthM/2+.5)continue;mark('railDetails','sleeper',s.p,g+1,.23,base+.42,s.dir);}
   }}
   if(p.id==='transit.platform'&&railVisible(f.tags)){const q=anchor(f.geometry);if(!q)continue;stats.railPlatforms++;const y=grade(f.tags)*4+.70;for(const r of polygons(f.geometry))batch('rail','platform',flat(r,y));for(const l of lines(f.geometry))if(!polygons(f.geometry).length&&!all.some(o=>o.p.id===p.id&&sameSource(f,o.f)&&polygons(o.f.geometry).length))batch('rail','platform',stroke(l,2.4,y));}
   if(p.id==='transit.station'||p.id==='transit.bus_station'){const q=anchor(f.geometry);if(!q||!railVisible(f.tags))continue;if(p.id==='transit.station')stats.railStations++;
