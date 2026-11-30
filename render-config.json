@@ -79,7 +79,8 @@
     "buildingOverviewFullM": 2200,
     "buildingOverviewNight": "#a1aaa8",
     "buildingOverviewDay": "#b8b9b1",
-    "buildingDetailSpanM": 300
+    "buildingDetailSpanM": 300,
+    "roofDetailSpanM": 350
   },
   "profiles": {
     "road.arterial": {
@@ -1519,5 +1520,13 @@
         ]
       }
     }
+  },
+  "roofDetails": {
+    "windowChance": 0.25,
+    "chimneyChance": 0.65,
+    "residentialPvChance": 0.15,
+    "industrialPvChance": 0.2,
+    "parapetHeightM": 0.32,
+    "parapetWidthM": 0.18
   }
 }
