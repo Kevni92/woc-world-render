@@ -58,6 +58,7 @@ try:
         print(f'Chromium: native Window.fetch loaded chunks via {module_dir}; real OSM: {bool(real_id)}', flush=True)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' and ('Shader Error' in msg.text or 'VALIDATE_STATUS' in msg.text) else None)
         preview = f'preview-{module_dir[4:]}.html'
         assert (root / preview).is_file(), 'Unique preview entrypoint missing'
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/{preview}', wait_until='domcontentloaded', timeout=60000)
