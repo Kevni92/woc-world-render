@@ -42,7 +42,8 @@ try:
         page = browser.new_page(viewport={'width': 900, 'height': 600}, device_scale_factor=1)
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/browser-probe.html')
         index = root / 'demo-data/index.json'
-        real_id = json.loads(index.read_text(encoding='utf-8'))['chunks'][0]['id'] if index.exists() else None
+        assert index.is_file(), 'Eckernförde snapshot missing'
+        real_id = json.loads(index.read_text(encoding='utf-8'))['chunks'][0]['id']
         result = page.evaluate("""async ({moduleDir, realId}) => {
             const {HttpChunkSource} = await import('./' + moduleDir + '/chunk-source.js');
             const source = new HttpChunkSource('./probe/');
@@ -60,21 +61,35 @@ try:
         preview = f'preview-{module_dir[4:]}.html'
         assert (root / preview).is_file(), 'Unique preview entrypoint missing'
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/{preview}', wait_until='domcontentloaded', timeout=60000)
-        def wait_for_map(expected):
+        def wait_for_map():
             page.wait_for_function("""() => {
                 const loading = document.getElementById('loading');
                 return loading.hidden || /Kartendaten konnten nicht geladen werden|Renderer konnte nicht starten/.test(loading.textContent);
             }""", timeout=180000)
             loading = page.locator('#loading')
             assert loading.is_hidden(), loading.text_content()
-            assert page.locator('#dataset').input_value() == expected
+            assert page.locator('#title').inner_text() == 'Eckernförde'
+            assert page.locator('#dataset').count() == 0
             assert int(page.locator('#chunks').inner_text()) > 0
             assert page.locator('canvas').count() > 0
-            print(f'Full browser map startup: {expected}, chunks={page.locator("#chunks").inner_text()}', flush=True)
-        wait_for_map('osm' if real_id else 'breakwater')
-        if real_id:
-            page.locator('#dataset').select_option('breakwater')
-            wait_for_map('breakwater')
+            print(f'Full browser map startup: Eckernförde, chunks={page.locator("#chunks").inner_text()}', flush=True)
+        wait_for_map()
+        mini = page.locator('#minimap')
+        assert mini.is_visible()
+        page.wait_for_function("document.getElementById('minimap').dataset.focus")
+        before = mini.get_attribute('data-focus')
+        rect = mini.bounding_box()
+        assert rect['x'] > 450 and rect['y'] > 300
+        mini.click(position={'x': rect['width'] * .72, 'y': rect['height'] * .35})
+        page.wait_for_function("(previous) => document.getElementById('minimap').dataset.focus !== previous", arg=before)
+        before_key = mini.get_attribute('data-focus')
+        mini.press('ArrowLeft')
+        page.wait_for_function("(previous) => document.getElementById('minimap').dataset.focus !== previous", arg=before_key)
+        page.locator('#day').click()
+        assert page.locator('#day').evaluate("(el) => el.classList.contains('active')")
+        print('Minimap: lower right, pointer navigation, keyboard navigation and day switch verified', flush=True)
+        assert not (root / 'legacy').exists()
+        assert not (root / 'src/breakwater.js').exists()
         assert not errors, errors
         browser.close()
 finally:

@@ -1,12 +1,12 @@
 # WOC World Render — 0.3 (Render Lab)
 
-Abstrakter, eigenständiger Three.js-Kartenrenderer für Project WOC. Er erhält geografische Geometrien und OSM-Tags in metrischen Chunks, nicht PostgreSQL-Verbindungen, Spiellogik oder fest verdrahtete Karten. Der originale V2-Prototyp bleibt unter `/legacy/` als Vergleich erhalten (Commit `463fd40d254ca2140229b3bccf6d58fca8a1930b`).
+Abstrakter, eigenständiger Three.js-Kartenrenderer für Project WOC. Er erhält geografische Geometrien und OSM-Tags in metrischen Chunks, nicht PostgreSQL-Verbindungen, Spiellogik oder fest verdrahtete Karten. Die einzige Demo ist der reale OSM-Ausschnitt Eckernförde.
 
 ## Ausprobieren
 
 - GitHub Pages (nach erfolgreichem Deployment): https://kevni92.github.io/woc-world-render/
-- Lokal: Node.js 22+, `npm install`, `npm start`, http://127.0.0.1:8000/.
-- Maus: Scrollen zum Zoomen, links ziehen zum Verschieben, rechts ziehen zum Drehen/Neigen. Schalter für Tag/Nacht, Bloom und Wolken. `legacy/` zeigt die unveränderte Stilbasis; lediglich Modulpfade wurden für das Hosting angepasst.
+- Lokal: Node.js 22+, OSM-Datenimport wie unten beschrieben, `npm install`, `npm start`, http://127.0.0.1:8000/.
+- Maus: Scrollen zum Zoomen, links ziehen zum Verschieben, rechts ziehen zum Drehen/Neigen. Schalter für Tag/Nacht, Bloom und Wolken. Die Minimap rechts unten bleibt nach Norden ausgerichtet, zeigt den aktuellen auf den Boden projizierten Kameraausschnitt und erlaubt Navigation per Klick, Ziehen oder Pfeiltasten. Ihre 2D-Grundkarte wird aus denselben OSM-Chunks und Klassifizierungsregeln aufgebaut und bei Größen- oder Tag/Nacht-Wechsel neu gezeichnet; nur der Kameraindikator wird dynamisch aktualisiert.
 - Die Demo verwendet lokale, versionierte Three.js-Module (kein CDN zur Laufzeit). Kein PostGIS-Zugang und keine Zugangsdaten im Browser.
 
 ## Bibliothek und Konfiguration
@@ -65,8 +65,8 @@ Lokal (Linux/WSL, mit Osmium CLI und Python 3.12): `python -m pip install -r scr
 
 ## CI / Pages
 
-Workflow `.github/workflows/pages.yml` testet JS/Three.js und die Python-Geometrie, lädt/generiert die OSM-Demo, prüft deren Renderprofile, erstellt eine statische Site in `dist/` und veröffentlicht mit GitHub Pages. Ist der externe OSM-Download/Import nicht möglich, wird ein Warnhinweis ausgegeben und nur Breakwater veröffentlicht, nicht erfundene OSM-Daten. Die Preview wird zusätzlich als Actions-Artefakt abgelegt. Einmalig im Repository **Settings → Pages → Source → GitHub Actions** einstellen und ggf. den Workflow erneut ausführen. Die Site ist öffentlich, keine privaten Datenbankdaten einbauen.
+Workflow `.github/workflows/pages.yml` testet JS/Three.js und die Python-Geometrie, lädt/generiert die OSM-Demo, prüft deren Renderprofile, erstellt eine statische Site in `dist/` und veröffentlicht mit GitHub Pages. Ist der OSM-Download/Import nicht möglich und kein gültiger Snapshot vorhanden, schlägt der Build fehl und die letzte funktionierende Pages-Version bleibt erhalten. Die CI testet den vollständigen Kartenstart in Chromium, Minimap-Navigation und die veröffentlichte Build-URL. Die Preview wird zusätzlich als Actions-Artefakt abgelegt. Einmalig im Repository **Settings → Pages → Source → GitHub Actions** einstellen und ggf. den Workflow erneut ausführen. Die Site ist öffentlich, keine privaten Datenbankdaten einbauen.
 
 ## Tests / Grenzen
 
-Lokal: `npm run check`, `python -m unittest discover -s tests -p 'test_*.py'`. 12 Node-Tests und 5 Python-Tests liefen erfolgreich; der zusätzliche Three.js-Szenentest ist ohne installiertes Three.js lokal übersprungen. CI verlangt Three.js und lässt den Szenentest nicht überspringen. Der echte PBF-Import und visuelle WebGL-/Performance-Tests waren in der netzwerkisolierten Entwicklungsumgebung nicht ausführbar. CI-Ausführung und Pages-Freischaltung gesondert prüfen. Keine Änderungen an `project-woc` oder dessen Simulation. Keine Produktionsfreigabe.
+Lokal: `npm run check`, `python -m unittest discover -s tests -p 'test_*.py'`. Die Node-Tests nutzen ausschließlich kleine künstliche Geometrie-Fixtures im Testverzeichnis, keine zweite Demo. CI verlangt Three.js, validiert echte OSM-Chunks und prüft den vollständigen Viewer in Chromium. Testergebnisse stehen im jeweiligen Actions-Lauf. Keine Änderungen an `project-woc` oder dessen Simulation. Keine Produktionsfreigabe.

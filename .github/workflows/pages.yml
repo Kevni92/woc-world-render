@@ -49,14 +49,14 @@ jobs:
       - name: Generate OSM snapshot
         if: steps.osm-cache.outputs.cache-hit != 'true'
         id: osm-import
-        continue-on-error: true
         run: bash scripts/fetch-demo.sh
       - name: Report real demo availability
         run: |
           if test -f demo-data/index.json; then
             cat demo-data/index.json
           else
-            echo '::warning::OSM import not available; Pages will offer Breakwater only. Inspect the import step.'
+            echo '::error::Eckernförde OSM snapshot required. Inspect the import step.'
+            exit 1
           fi
       - name: Validate and compile real demo chunks with Three.js
         if: ${{ hashFiles('demo-data/index.json') != '' }}

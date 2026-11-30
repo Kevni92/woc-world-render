@@ -1,0 +1,39 @@
+import {classify,roadStyle} from './classifier.js';
+
+// All map coordinates share the world frame: x east, z south. No WebGL or network needed.
+export function fitMinimap(bounds,width,height,padding=6){
+ const [x,z,X,Z]=bounds;
+ if(!(X>x&&Z>z&&width>2*padding&&height>2*padding))throw Error('Invalid minimap bounds');
+ const scale=Math.min((width-2*padding)/(X-x),(height-2*padding)/(Z-z));
+ const w=(X-x)*scale,h=(Z-z)*scale,left=(width-w)/2,top=(height-h)/2;
+ return {scale,left,top,width:w,height:h,toPixel:([a,b])=>[left+(a-x)*scale,top+(b-z)*scale],toWorld:([u,v])=>[Math.max(x,Math.min(X,x+(u-left)/scale)),Math.max(z,Math.min(Z,z+(v-top)/scale))]};
+}
+const rings=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+const lines=g=>g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+const order=p=>p.id==='water.sea'?0:p.id==='area.urban'?1:p.family==='area'?2:p.family==='water'?3:p.family==='road'?4:p.family==='building'?5:6;
+export class Minimap {
+ constructor(canvas,config,bounds,chunks,onFocus){
+  this.canvas=canvas;this.config=config;this.bounds=bounds;this.onFocus=onFocus;this.night=true;this.focus=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];this.corners=[];
+  this.features=chunks.flatMap(c=>c.features.map(f=>({f,p:classify(f,config)}))).filter(({f,p})=>p&&(rings(f.geometry).length||lines(f.geometry).length)&&['area','water','road','building'].includes(p.family)||p?.id==='prop.pier').sort((a,b)=>order(a.p)-order(b.p));
+  this.cache=document.createElement('canvas');this.ctx=canvas.getContext('2d');this.base=this.cache.getContext('2d');
+  this.move=e=>{if(this.pointer!==e.pointerId||!this.fit)return;const r=canvas.getBoundingClientRect();this.onFocus(this.fit.toWorld([(e.clientX-r.left)*this.width/r.width,(e.clientY-r.top)*this.height/r.height]));};
+  this.down=e=>{if(e.button!==0)return;this.pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);this.move(e);};
+  this.up=e=>{if(e.pointerId===this.pointer)this.pointer=null;};
+  this.key=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;e.preventDefault();this.onFocus([this.focus[0]+d[0]*(bounds[2]-bounds[0])*.06,this.focus[1]+d[1]*(bounds[3]-bounds[1])*.06]);};
+  canvas.addEventListener('pointerdown',this.down);canvas.addEventListener('pointermove',this.move);canvas.addEventListener('pointerup',this.up);canvas.addEventListener('pointercancel',this.up);canvas.addEventListener('lostpointercapture',this.up);canvas.addEventListener('keydown',this.key);
+  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);this.resize();
+ }
+ resize(){const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dpr=Math.min(globalThis.devicePixelRatio||1,2);if(w<20||h<20||w===this.width&&h===this.height&&dpr===this.dpr)return;this.width=w;this.height=h;this.dpr=dpr;this.canvas.width=this.cache.width=Math.round(w*dpr);this.canvas.height=this.cache.height=Math.round(h*dpr);this.fit=fitMinimap(this.bounds,w,h);this.rebuild();}
+ setNight(night){if(this.night===night)return;this.night=night;if(this.fit)this.rebuild();}
+ trace(ctx,path,closed=false){for(let i=0;i<path.length;i++){const [x,y]=this.fit.toPixel(path[i]);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}if(closed)ctx.closePath();}
+ rebuild(){const c=this.base,f=this.fit,t=this.config.theme;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=this.night?t.backgroundNight:t.backgroundDay;c.fillRect(0,0,this.width,this.height);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();c.fillStyle=this.night?t.groundNight:t.groundDay;c.fillRect(f.left,f.top,f.width,f.height);
+  for(const {f:feature,p} of this.features){const g=feature.geometry,color=this.night?p.night:p.day;c.fillStyle=color;c.strokeStyle=color;c.lineJoin=c.lineCap='round';for(const polygon of rings(g)){c.beginPath();for(const ring of polygon)this.trace(c,ring,true);c.fill('evenodd');}
+   if(p.family==='road'){if(feature.tags.tunnel==='yes'||Number(feature.tags.layer)<0)continue;const road=roadStyle(feature.tags,p);c.strokeStyle=this.night?({'road.arterial':'#9aa6ac','road.collector':'#788b99','road.local':'#526875','road.service':'#425967','road.path':'#374b56'}[p.id]||color):color;c.lineWidth=Math.max(p.id==='road.arterial'?1.1:p.id==='road.collector'?.75:.3,road.widthM*f.scale);}else c.lineWidth=Math.max(.6,(p.widthM||2)*f.scale);
+   for(const line of lines(g)){c.beginPath();this.trace(c,line);c.stroke();}
+  }c.restore();this.lastKey=null;this.paint();
+ }
+ update(focus,corners){this.focus=focus;this.corners=corners;this.paint();}
+ paint(){if(!this.fit)return;const key=JSON.stringify([this.focus,...this.corners].map(q=>this.fit.toPixel(q).map(v=>Math.round(v*4))));if(this.lastKey===key)return;this.lastKey=key;const c=this.ctx,f=this.fit;c.setTransform(1,0,0,1,0,0);c.drawImage(this.cache,0,0);c.setTransform(this.dpr,0,0,this.dpr,0,0);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();if(this.corners.length===4){c.beginPath();this.trace(c,this.corners,true);c.fillStyle='rgba(105,223,236,.13)';c.fill();c.lineWidth=1.4;c.strokeStyle='#69dfec';c.stroke();}const [x,y]=f.toPixel(this.focus);c.beginPath();c.arc(x,y,3.2,0,Math.PI*2);c.fillStyle='#e9faff';c.fill();c.strokeStyle='#071725';c.lineWidth=1;c.stroke();c.restore();this.canvas.dataset.focus=this.focus.map(v=>v.toFixed(1)).join(',');
+ }
+ dispose(){this.observer.disconnect();const c=this.canvas;for(const [name,fn] of [['pointerdown',this.down],['pointermove',this.move],['pointerup',this.up],['pointercancel',this.up],['lostpointercapture',this.up],['keydown',this.key]])c.removeEventListener(name,fn);}
+}
