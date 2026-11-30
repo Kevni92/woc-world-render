@@ -1,5 +1,4 @@
 {
-  "terrainScale": 0.5,
   "version": 1,
   "units": "meters",
   "fallback": "skip",
@@ -81,7 +80,8 @@
     "buildingOverviewNight": "#a1aaa8",
     "buildingOverviewDay": "#b8b9b1",
     "buildingDetailSpanM": 300,
-    "roofDetailSpanM": 350
+    "roofDetailSpanM": 350,
+    "terrainScale": 0.5
   },
   "profiles": {
     "road.arterial": {

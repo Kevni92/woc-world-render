@@ -3,6 +3,7 @@ export const SETTINGS_KEY='woc-world-render.visual.v1';
 const color=(key,label,group)=>({key,label,group,type:'color'});
 const num=(key,label,group,min,max,step,fallback)=>({key,label,group,type:'number',min,max,step,fallback});
 export const themeFields=[
+ num('terrainScale','Höhenintensität (1 = 100 %)','terrain',0,3,.05,.5),
  ...[['background','Hintergrund'],['ground','Grundboden'],['sidewalk','Gehweg'],['curb','Bordstein'],['window','Fenster'],['coastOuter','Küstensaum außen'],['coastInner','Küstensaum innen']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','basis'),color(k+'Day',l+' · Tag','basis')]),
  ...[['skyLight','Himmelslicht'],['groundLight','Bodenlicht'],['sunLight','Sonnenlicht']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','licht'),color(k+'Day',l+' · Tag','licht')]),
  color('lampColor','Lampenfarbe','licht'),color('markNight','Fahrbahnmarkierung · Nacht','markierungen'),color('markDay','Fahrbahnmarkierung · Tag','markierungen'),
@@ -26,7 +27,7 @@ const has=(x,k)=>Object.hasOwn(x,k);
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const profileKeys=p=>p.family==='road'?['night','day','overviewNight','overviewDay']:['night','day'];
 export function visualDefaults(config){
- const theme={};for(const f of themeFields){const v=config.theme[f.key]??f.fallback;if(v!==undefined)theme[f.key]=v;}
+ const theme={};for(const f of themeFields){const v=config.theme[f.key]??(f.key==='terrainScale'?config.terrainScale:undefined)??f.fallback;if(v!==undefined)theme[f.key]=v;}
  const profiles={};for(const [id,p] of Object.entries(config.profiles)){profiles[id]={};for(const k of profileKeys(p))profiles[id][k]=p[k]??p[k==='overviewNight'?'night':'day'];}
  return {version:1,theme,profiles};
 }
