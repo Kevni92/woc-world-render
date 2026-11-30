@@ -8,6 +8,15 @@ function lettering(text){const w=text.length*6+5,h=13,data=new Uint8Array(w*h*4)
 
 // Rasterized, DOM-free category pictograms, with an opaque dark circular backplate.
 const glyphs={
+fire_station:[["M",18,5,21,13,26,10,29,20,25,28,12,28,7,21,10,14,14,17,18,5]],
+police:[["M",18,5,29,9,27,22,18,30,9,22,7,9,18,5],["M",18,11,18,23],["M",12,17,24,17]],
+doctor:[["M",10,7,10,18,14,22,18,22,22,18,22,7],["M",16,22,16,27,24,29,28,24],["C",28,20,3]],
+hospital:[["M",18,8,18,28],["M",8,18,28,18],["M",14,8,22,8,22,14,28,14,28,22,22,22,22,28,14,28,14,22,8,22,8,14,14,14,14,8]],
+bank:[["M",6,13,18,6,30,13,6,13],["M",9,15,9,26],["M",18,15,18,26],["M",27,15,27,26],["M",6,28,30,28]],
+warehouse:[["M",6,29,6,13,18,7,30,13,30,29,6,29],["M",12,29,12,17,24,17,24,29],["M",12,21,24,21],["M",12,25,24,25]],
+industrial:[["M",6,28,6,17,13,12,13,18,20,13,20,18,27,13,30,28,6,28],["M",24,14,24,6,28,6,28,14]],
+church:[["M",18,5,18,13],["M",14,9,22,9],["M",8,29,8,21,13,17,13,13,18,10,23,13,23,17,28,21,28,29,8,29],["M",16,29,16,23,20,23,20,29]],
+gym:[["M",9,18,27,18],["M",9,11,9,25],["M",13,10,13,26],["M",23,10,23,26],["M",27,11,27,25]],
  supermarket:[['M',7,9,10,9,13,22,25,22,28,12,11,12],['C',15,27,1.8],['C',24,27,1.8]],
  clothing_store:[['M',12,8,7,11,5,17,11,19,13,15,13,27,23,27,23,15,25,19,31,17,29,11,24,8,21,12,15,12,12,8]],
  car_dealer:[['M',7,24,7,16,11,10,24,10,29,16,29,24,7,24],['M',7,17,29,17],['M',10,24,10,27],['M',26,24,26,27],['C',12,20,1],['C',24,20,1]],
@@ -30,7 +39,9 @@ export function addBusinessVisual(b,groups,assets){const a=assets[b.type];if(!a)
   piece(a.panel,0,s.y,0,s.width+.10,s.height+.10,.06);
   const lower=Math.max(.35,Math.min(1.45,s.y-s.height/2-.2)),height=Math.max(.32,Math.min(1.6,s.y-s.height/2-.30));
   if(s.facade==='garage'){piece(a.panel,0,lower/2,.006,s.width*.84,lower,.05);for(let i=1;i<=3;i++)piece(a.accent,0,lower*i/4,.04,s.width*.83,.035,.02);}
-  else if(['glass','store','awning'].includes(s.facade)){for(const x of [-.26,.26])piece(a.glass,x*s.width,lower*.55,.008,s.width*.43,height*.72,.045);if(s.facade==='awning')piece(a.accent,0,s.y-s.height/2-.14,.13,s.width,.09,.28);}
+  else if(['glass','store','awning','medical','civic'].includes(s.facade)){for(const x of [-.26,.26])piece(a.glass,x*s.width,lower*.55,.008,s.width*.43,height*.72,.045);if(s.facade==='awning')piece(a.accent,0,s.y-s.height/2-.14,.13,s.width,.09,.28);}
+  else if(s.facade==='hospital'){piece(a.accent,0,s.y-s.height/2-.16,.18,s.width,.12,.34);}
+  else if(['fire','warehouse','industrial','church'].includes(s.facade)){/* dedicated building facade remains visible */}
   else if(s.facade==='neon'){piece(a.glass,0,lower*.55,.008,s.width*.65,height*.72,.045);}
   else if(s.facade==='fuel')piece(a.accent,0,s.y-s.height/2-.12,.04,s.width,.10,.08);
   groups.businessSigns.add(signGroup);

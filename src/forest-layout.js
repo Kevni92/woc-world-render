@@ -1,0 +1,56 @@
+import {bounds,inPolygon,hash,polygons} from './geometry.js';
+
+export const isForest=id=>id.startsWith('area.forest.');
+export function forestRandom(seed){
+ let x=hash(seed);x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);
+ return ((x^(x>>>16))>>>0)/4294967296;
+}
+export function forestLod(span,theme){
+ return span<(theme.forestDetailSpanM??400)?0:span<(theme.forestCrownSpanM??1500)?1:span<(theme.forestClusterSpanM??4000)?2:3;
+}
+export function forestCells(owned,size=128){
+ const cells=new Map();
+ for(const {f,p} of owned)if(isForest(p.id)&&p.treeSpacingM>0){
+  for(const rings of polygons(f.geometry)){
+   const b=bounds(rings[0]);
+   for(let ix=Math.floor(b[0]/size);ix<Math.ceil(b[2]/size);ix++)for(let iz=Math.floor(b[1]/size);iz<Math.ceil(b[3]/size);iz++){
+    const key=ix+':'+iz;
+    if(!cells.has(key))cells.set(key,{key,x:ix*size,z:iz*size,size,areas:[]});
+    cells.get(key).areas.push({id:f.id,profile:p,rings,b});
+   }
+  }
+ }
+ for(const cell of cells.values())cell.areas.sort((a,b)=>a.id.localeCompare(b.id));
+ return cells;
+}
+function candidate(ix,iz,step){
+ const seed='forest:'+ix+':'+iz;
+ return {seed,q:[(ix+.05+.9*forestRandom(seed+':x'))*step,(iz+.05+.9*forestRandom(seed+':z'))*step]};
+}
+// World-aligned jittered candidates; independent of render-cell boundaries or zoom.
+export function forestTrees(cell,{spacing=7,profiles,allowed=()=>true,lod=0}){
+ const result=[],{x,z,size,areas}=cell,step=spacing*(lod===2?3:1);
+ for(let ix=Math.floor(x/step);ix<Math.ceil((x+size)/step);ix++)for(let iz=Math.floor(z/step);iz<Math.ceil((z+size)/step);iz++){
+  const {seed,q}=candidate(ix,iz,step);
+  if(q[0]<x||q[0]>=x+size||q[1]<z||q[1]>=z+size)continue;
+  const area=areas.find(a=>q[0]>=a.b[0]&&q[0]<=a.b[2]&&q[1]>=a.b[1]&&q[1]<=a.b[3]&&inPolygon(q,a.rings));
+  if(!area)continue;
+  const patch=forestRandom('patch:'+Math.floor(q[0]/55)+':'+Math.floor(q[1]/55));
+  if(forestRandom(seed+':density')>.76+.23*patch)continue;
+  // Resolve close pairs using a stable priority, including candidates across cell edges.
+  const priority=forestRandom(seed+':priority');let close=false;
+  for(let dx=-1;dx<=1&&!close;dx++)for(let dz=-1;dz<=1;dz++)if(dx||dz){
+   const other=candidate(ix+dx,iz+dz,step);
+   if(Math.hypot(q[0]-other.q[0],q[1]-other.q[1])<step*.42&&forestRandom(other.seed+':priority')<priority){close=true;break;}
+  }
+  if(close)continue;
+  const id=area.profile.treeProfile==='mixed'?(forestRandom(seed+':species')<.57?'tree.broadleaf':'tree.conifer'):area.profile.treeProfile;
+  const p=profiles[id];if(!p)continue;
+  const height=p.heightM*(.63+forestRandom(seed+':height')*.96)*(.87+patch*.26);
+  const radius=height*(p.shape==='conifer'?.22:.35)*(.85+forestRandom(seed+':width')*.32)*(lod===2?2.35:1);
+  // Larger representative crowns must not cover mapped paths or clearings.
+  if(!allowed(q,radius,area.id))continue;
+  result.push({q,id,seed,height,radius,aspect:.82+forestRandom(seed+':aspect')*.36,angle:forestRandom(seed+':yaw')*Math.PI*2,tint:.76+forestRandom(seed+':tint')*.34});
+ }
+ return result;
+}
