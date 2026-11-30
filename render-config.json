@@ -50,7 +50,8 @@
     "bloomThreshold": 0.88,
     "cloudOpacityNight": 0.13,
     "cloudOpacityDay": 0.22,
-    "poolSpanM": 2200
+    "poolSpanM": 2200,
+    "minorRoadSpanM": 1800
   },
   "profiles": {
     "road.arterial": {
@@ -950,23 +951,7 @@
         "point"
       ],
       "match": {
-        "highway": "crossing",
-        "crossing:markings": [
-          "zebra",
-          "yes",
-          "lines",
-          "zebra:double"
-        ]
-      }
-    },
-    {
-      "profile": "prop.crossing",
-      "geometry": [
-        "point"
-      ],
-      "match": {
-        "highway": "crossing",
-        "crossing": "zebra"
+        "highway": "crossing"
       }
     },
     {

@@ -78,3 +78,9 @@ Workflow `.github/workflows/pages.yml` testet JS/Three.js und die Python-Geometr
 ## Tests / Grenzen
 
 Lokal: `npm run check`, `python -m unittest discover -s tests -p 'test_*.py'`. Die Node-Tests nutzen ausschließlich kleine künstliche Geometrie-Fixtures im Testverzeichnis, keine zweite Demo. CI verlangt Three.js, validiert echte OSM-Chunks und prüft den vollständigen Viewer in Chromium. Testergebnisse stehen im jeweiligen Actions-Lauf. Keine Änderungen an `project-woc` oder dessen Simulation. Keine Produktionsfreigabe.
+
+## Straßenraum und Verkehrsdetails
+
+Die Straßenflächen werden auf gemeinsamen vertikalen Bändern für Gehweg, Bordstein und Asphalt gezeichnet. Innerhalb einer Ebene gewinnt die OSM-Straßenhierarchie; Brückenebenen haben Vorrang. Dies verhindert Querbordsteine und Pfade über Fahrbahnen. Zufahrten, Parkgassen und Link-Straßen erhalten schmalere Fallback-Breiten. Explizite Breiten und Fahrspuranzahl haben Vorrang. Fahrspurmarkierungen werden an überlappenden Straßen unterbrochen; `lane_markings=no` wird respektiert. Abbiegepfeile werden ausschließlich aus passenden `turn:lanes[:forward|:backward]`-Tags erzeugt. Ampeln orientieren sich anhand lokaler Wegtangenten, `traffic_signals:direction` und Einbahnrichtung. Markierte Fußgängerquerungen werden als Zebra oder Furt unterschieden; unmarkierte Querungen werden nicht zu Zebrastreifen umgedeutet. Keine Verkehrssimulation, keine vollständige geometrische Straßenpolygon-Union oder exakte amtliche Markierungsgeometrie. Für PostGIS ist später eine topologische Junction-Vorverarbeitung mit gemeinsamen OSM-Knoten-IDs empfehlenswert.
+
+Kleine separat kartierte Wege, private Zufahrten und Parkgassen werden bei größerem Kameraausschnitt ausgeblendet (Standard: 1800 m; im Style Editor unter LOD / Zoom veränderbar). Die Minimap zeigt diese Kleindetails bewusst nicht. Straßen- und OSM-Daten bleiben vollständig erhalten.

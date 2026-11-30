@@ -25,15 +25,17 @@ export function classify(feature,config){
 export function metres(value){if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;if(typeof value!=='string')return null;const m=value.trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|')?$/i);if(!m)return null;const n=Number(m[1].replace(',','.'))*(m[2]&&m[2]!=='m'?.3048:1);return n>0?n:null;}
 export function buildingStyle(tags,p){const height=metres(tags.height),levels=metres(tags['building:levels']);return {heightM:Math.min(300,Math.max(2,height??(levels?levels*3.1:p.heightM))),roof:tags['roof:shape']?(['gabled','gable'].includes(tags['roof:shape'])?'gable':'flat'):p.roof,heightSource:height?'osm-height':levels?'osm-levels':'profile'};}
 export function roadStyle(tags,p,urban=false){
- const highway=tags.highway,fast=['motorway','motorway_link','trunk','trunk_link'].includes(highway),path=p.id==='road.path';
- let sidewalk=tags.sidewalk==='no'||tags.sidewalk==='none'||tags.sidewalk==='separate'||fast||path?0:p.sidewalkM;
- if(['both','yes','left','right'].includes(tags.sidewalk)&&!path&&!fast)sidewalk=Math.max(1.2,sidewalk);
+ const highway=tags.highway??'',fast=['motorway','motorway_link','trunk','trunk_link'].includes(highway),path=p.id==='road.path';
+ const sidewalkTag=tags.sidewalk??tags['sidewalk:both'];
+ let sidewalk=sidewalkTag==='no'||sidewalkTag==='none'||sidewalkTag==='separate'||fast||path?0:p.sidewalkM;
+ if(['both','yes','left','right'].includes(sidewalkTag)&&!path&&!fast)sidewalk=Math.max(1.2,sidewalk);
+ if(highway==='service'&&!sidewalkTag&&!tags['sidewalk:left']&&!tags['sidewalk:right'])sidewalk=0;
  // Explicit one-sided sidewalk is retained; inferred widths are deliberately conservative.
- const left=tags.sidewalk==='right'||tags['sidewalk:left']==='no'||tags['sidewalk:left']==='separate'?0:tags['sidewalk:left']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
- const right=tags.sidewalk==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
- const lanes=metres(tags.lanes),width=metres(tags.width)??(lanes&&!path?lanes*3.1:p.widthM);
+ const left=sidewalkTag==='right'||tags['sidewalk:left']==='no'||tags['sidewalk:left']==='separate'?0:tags['sidewalk:left']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
+ const right=sidewalkTag==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
+ const lanes=metres(tags.lanes),defaultWidth=highway==='service'?({driveway:2.7,parking_aisle:3.2,alley:3.0}[tags.service]??p.widthM):highway==='footway'||highway==='path'?1.4:highway==='steps'?1.2:highway==='cycleway'?2.0:highway.endsWith('_link')?Math.min(p.widthM,4.2):p.widthM,width=metres(tags.width)??(lanes&&!path?lanes*3.1:defaultWidth);
  const lit=tags.lit==='yes'||(tags.lit!=='no'&&!fast&&urban&&p.lightSpacingM>0);
- return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||tags.sidewalk||tags['sidewalk:left']==='yes'?left:0,rightM:urban||tags.sidewalk||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:p.markings&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
+ return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
 }
 export function validateChunk(chunk,frameId){
  if(chunk?.version!==1||typeof chunk.id!=='string'||!chunk.id||chunk.frameId!==frameId||!Array.isArray(chunk.features))throw Error('Invalid chunk or mismatched coordinate frame');

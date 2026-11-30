@@ -13,7 +13,7 @@ export const themeFields=[
  num('bloomStrength','Bloom · Stärke','effekte',0,2,.01,.4),num('bloomRadius','Bloom · Radius','effekte',0,1,.01,.6),num('bloomThreshold','Bloom · Schwelle','effekte',0,2,.01,.88),
  num('cloudOpacityNight','Wolken · Nacht','effekte',0,.65,.01,.13),num('cloudOpacityDay','Wolken · Tag','effekte',0,.65,.01,.22),
  ...[['treeSpanM','Bäume'],['windowSpanM','Fenster'],['lampSpanM','Laternen'],['signalSpanM','Ampeln'],['crossingSpanM','Zebrastreifen'],['markingSpanM','Straßenmarkierungen'],['fullHeightSpanM','Gebäude · volle Höhe'],['flatSpanM','Gebäude · flach'],['roadOverviewStartM','Straßen · Farbwechsel ab'],['roadOverviewFullM','Straßen · Übersicht ab'],['cloudStartM','Wolken · ab'],['cloudFullM','Wolken · voll']].map(([k,l])=>num(k,l+' (m)','lod',50,20000,50)),
- num('poolSpanM','Lichtinseln (m)','lod',50,20000,50,2200)
+ num('poolSpanM','Lichtinseln (m)','lod',50,20000,50,2200),num('minorRoadSpanM','Kleine Wege / Zufahrten (m)','lod',50,20000,50,1800)
 ];
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const has=(x,k)=>Object.hasOwn(x,k);
