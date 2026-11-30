@@ -20,7 +20,7 @@ function facade(b,q,roads){
   if(!best||score<best.score)best={a,d,n,len,mid,index:i,score};
  }return best;
 }
-export function layoutBusinesses(features,environment,roadEntries,ownedIds){
+export function layoutBusinesses(features,environment,roadEntries,ownedIds,buildingPlan=null){
  const buildings=new GridIndex(),roads=new GridIndex();
  for(const {f,p} of environment)if(p.family==='building')for(const [i,rings] of polygons(f.geometry).entries()){if(['roof','shed','garage','garages'].includes(f.tags.building))continue;const b={f,p,rings,part:i,q:center(rings),area:area(rings)};buildings.add(bounds(rings[0]),b);}
  for(const r of roadEntries){const b=bounds(r.line);roads.add(b,r);}
@@ -37,7 +37,7 @@ export function layoutBusinesses(features,environment,roadEntries,ownedIds){
  const slots=new Map();for(const x of unique){if(!x.edge)continue;const k=x.b.f.id+':'+x.b.part+':'+x.edge.index;(slots.get(k)??slots.set(k,[]).get(k)).push(x);}
  const result=[];
  for(const x of unique){if(!ownedIds.has(x.f.id))continue;const {f,type,q,b,edge}=x;let sign=null,position=q,buildingHeight=0;
-  if(b){buildingHeight=buildingStyle(b.f.tags,b.p).heightM;}
+  if(b){buildingHeight=buildingPlan?.(b.f,b.part)?.heightM??buildingStyle(b.f.tags,b.p).heightM;}
   if(edge){const group=slots.get(b.f.id+':'+b.part+':'+edge.index).sort((a,b)=>a.f.id.localeCompare(b.f.id)),n=group.length,i=group.indexOf(x),slot=edge.len/n,w=Math.min(type.sign.length*.34+.65,6,slot-.30),h=Math.min(.76,buildingHeight*.22);
    if(w>=1.15&&h>=.32){const p=move(edge.a,edge.d,slot*(i+.5));position=move(p,edge.n,.12);sign={position,direction:edge.d,normal:edge.n,width:w,height:h,y:Math.min(buildingHeight*.68,2.9),facade:type.facade};}}
   result.push({id:f.id,type:type.id,label:type.label,signText:type.sign,name:f.tags.name??f.tags.brand??type.label,brand:f.tags.brand??null,tags:{...f.tags},position:[...q],displayPosition:[...position],buildingId:b?.f.id??null,roofPosition:b?[...b.q]:[...q],roofRings:b?b.rings.map(r=>r.map(p=>[...p])):null,buildingHeight,sign,overview:type.overview,source:'osm'});

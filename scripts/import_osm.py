@@ -86,7 +86,7 @@ def wanted(tags, kind):
     if kind=='area' and transit in ('station','halt','platform','bus_station','bus_platform'):return True
     if kind=='area': return (any(k in tags for k in ('building','landuse','natural','leisure','water','waterway','man_made','area:highway')) or tags.get('amenity') in ('parking','parking_space') or (tags.get('highway') in ('pedestrian','footway') and tags.get('area')=='yes')) and tags.get('natural')!='coastline'
     if kind=='line': return ('highway' in tags and tags.get('area')!='yes') or 'waterway' in tags or tags.get('natural') in ('coastline','tree_row') or tags.get('man_made')=='pier'
-    if kind=='point': return tags.get('natural')=='tree' or tags.get('highway') in ('street_lamp','traffic_signals','crossing')
+    if kind=='point': return tags.get('man_made') in ('tower','water_tower','lighthouse') or tags.get('building')=='tower' or tags.get('natural')=='tree' or tags.get('highway') in ('street_lamp','traffic_signals','crossing')
     return False
 
 
@@ -110,8 +110,8 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
         cid=f'c_{ix}_{iz}'
         base=[origin[0]+ix*cell,origin[1]-(iz+1)*cell,origin[0]+(ix+1)*cell,origin[1]-iz*cell]
         # Include the bounds of owned roads/forest/park even if they extend across the tile edge.
-        useful=[geometries[i].bounds for i in items if business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
-        extent=box(min([base[0]]+[b[0] for b in useful])-70,min([base[1]]+[b[1] for b in useful])-70,max([base[2]]+[b[2] for b in useful])+70,max([base[3]]+[b[3] for b in useful])+70)
+        useful=[geometries[i].bounds for i in items if 'building' in features[i]['tags'] or features[i]['tags'].get('man_made') in ('tower','water_tower','lighthouse') or business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
+        extent=box(min([base[0]]+[b[0] for b in useful])-220,min([base[1]]+[b[1] for b in useful])-220,max([base[2]]+[b[2] for b in useful])+220,max([base[3]]+[b[3] for b in useful])+220)
         own=set(items); ctx=[]
         for i in sorted(map(int,index.query(extent,predicate='intersects'))):
             if i in own:continue
