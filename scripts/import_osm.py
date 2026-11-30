@@ -190,10 +190,10 @@ def run(args):
     out=Path(args.output);chunks=assign_chunks(features,geometries,region,origin,frame_id,out,bounds)
     sha=args.source_sha or hashlib.file_digest(open(args.pbf,'rb'),'sha256').hexdigest()
     bb=bounds.bounds;local_bounds=[bb[0]-origin[0],origin[1]-bb[3],bb[2]-origin[0],origin[1]-bb[1]]
-    index={'version':1,'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
+    index={'version':1,'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'actualSource':args.actual_source or region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
     (out/'index.json').write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'features':len(features),'chunks':len(chunks),'counts':counts,'geometryWarnings':dict(errors)},ensure_ascii=False))
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('pbf',type=Path);parser.add_argument('--region',default='demo-region.json');parser.add_argument('--output',default='demo-data');parser.add_argument('--source-sha');run(parser.parse_args())
+    parser=argparse.ArgumentParser();parser.add_argument('pbf',type=Path);parser.add_argument('--region',default='demo-region.json');parser.add_argument('--output',default='demo-data');parser.add_argument('--source-sha');parser.add_argument('--actual-source');run(parser.parse_args())

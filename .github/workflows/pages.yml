@@ -36,13 +36,13 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - name: Restore OSM snapshot
         if: ${{ inputs.refresh_osm != true }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         id: osm-cache
         with:
           path: |
             demo-data
             demo-source
-          key: osm-demo-region-v2-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/requirements.txt', 'src/business-config.json') }}
+          key: osm-demo-region-v2-${{ hashFiles('demo-region.json', 'scripts/import_osm.py', 'scripts/fetch-demo.sh', 'scripts/overpass_snapshot.py', 'scripts/requirements.txt', 'src/business-config.json') }}
       - name: Install Osmium CLI
         if: steps.osm-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
@@ -58,6 +58,14 @@ jobs:
             echo '::error::Configured OSM snapshot required. Inspect the import step.'
             exit 1
           fi
+      - name: Cache imported OSM snapshot
+        if: steps.osm-cache.outputs.cache-hit != 'true' && inputs.refresh_osm != true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            demo-data
+            demo-source
+          key: ${{ steps.osm-cache.outputs.cache-primary-key }}
       - name: Validate and compile real demo chunks with Three.js
         if: ${{ hashFiles('demo-data/index.json') != '' }}
         run: node scripts/check-demo.mjs
