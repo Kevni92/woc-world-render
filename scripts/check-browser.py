@@ -88,7 +88,13 @@ try:
         assert startup['initialVectorBytes'] < sum(c['sizeBytes'] for c in manifest['chunks'])
         assert 0 < len(startup['initialRequestedChunks']) < len(manifest['chunks'])
         assert startup['streaming']['active'] <= 4
-        requested={url.rsplit('/',1)[-1] for url in network if re.search(r'/demo-data/c_-?\d+_-?\d+\.json
+        requested={url.rsplit('/',1)[-1] for url in network if re.search(r'/demo-data/c_-?\d+_-?\d+\.json$',url)}
+        assert 0 < len(requested) < len(manifest['chunks']), requested
+        selected={id+'.json' for s in startup['initialSelectionHistory'] for id in s['ids']}
+        assert requested <= selected, requested-selected
+        if manifest.get('terrain'):
+            total_tiles=len(json.loads((root/'demo-data/terrain/index.json').read_text())['tiles'])
+            assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
         startup['networkTrace'] = network[:]
         print('PERF-002 STARTUP '+json.dumps({k:startup[k] for k in ('firstMapMs','readyMs','inputReadyMs','initialSettledMs','initialRequestedChunks','initialTerrainTiles','initialVectorBytes','ownedFeatures','geometryBufferBytesEstimate')},separators=(',',':')),flush=True)
         camera_samples = []
