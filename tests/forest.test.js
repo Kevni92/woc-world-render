@@ -23,7 +23,7 @@ test('legacy saved forest LOD values migrate without losing other visual setting
 });
 test('marker clusters retain visibility and screen size across zoom frames',()=>{
  const w=new WorldRenderer(new THREE.Scene(),cfg,{frameId:'forest'});
- const point=(id,x)=>({id,tags:{highway:'bus_stop',name:id},geometry:{type:'Point',coordinates:[x,0]}});
+ const point=(id,x)=>({id,tags:{railway:'station',name:id},geometry:{type:'Point',coordinates:[x,0]}});
  w.setChunk({version:1,id:'stops',frameId:'forest',features:[point('a',0),point('b',1)]});
  const sprites=w.chunks.get('stops').groups.transitMarkers.children;
  w.update({spanM:200,seconds:1});assert.equal(sprites.filter(s=>s.visible).length,1);
