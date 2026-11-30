@@ -10,15 +10,28 @@ export function forestLod(span,theme,previous=-1){
  if(previous<0)return limits.findIndex(v=>span<v)===-1?3:limits.findIndex(v=>span<v);
  let lod=previous;while(lod<3&&span>=limits[lod]*1.08)lod++;while(lod>0&&span<limits[lod-1]*.92)lod--;return lod;
 }
+// For large OSM rings, bucket crossing edges by z. Ray casting then tests only
+// edges crossing the query's horizontal row, not thousands of unrelated vertices.
+export function prepareForestPolygon(rings,step=64){
+ const prepare=ring=>{
+  if(ring.length<64)return q=>inPolygon(q,[ring]);
+  const rows=new Map();
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[j],b=ring[i];if(a[1]===b[1])continue;
+   for(let z=Math.floor(Math.min(a[1],b[1])/step);z<=Math.floor(Math.max(a[1],b[1])/step);z++){let row=rows.get(z);if(!row)rows.set(z,row=[]);row.push([a,b]);}
+  }
+  return q=>{let hit=false;for(const [a,b] of rows.get(Math.floor(q[1]/step))??[])if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;return hit;};
+ };
+ const outer=prepare(rings[0]),holes=rings.slice(1).map(prepare);return q=>outer(q)&&!holes.some(fn=>fn(q));
+}
 export function forestCells(owned,size=128){
  const cells=new Map();
  for(const {f,p} of owned)if(isForest(p.id)&&p.treeSpacingM>0){
   for(const rings of polygons(f.geometry)){
-   const b=bounds(rings[0]);
+   const b=bounds(rings[0]),contains=prepareForestPolygon(rings);
    for(let ix=Math.floor(b[0]/size);ix<Math.ceil(b[2]/size);ix++)for(let iz=Math.floor(b[1]/size);iz<Math.ceil(b[3]/size);iz++){
     const key=ix+':'+iz;
     if(!cells.has(key))cells.set(key,{key,x:ix*size,z:iz*size,size,areas:[]});
-    cells.get(key).areas.push({id:f.id,profile:p,rings,b});
+    cells.get(key).areas.push({id:f.id,profile:p,rings,b,contains});
    }
   }
  }
@@ -36,7 +49,7 @@ export function forestTrees(cell,{spacing=7,profiles,allowed=()=>true,lod=0}){
  for(let ix=Math.floor(x/step);ix<Math.ceil((x+size)/step);ix++)for(let iz=Math.floor(z/step);iz<Math.ceil((z+size)/step);iz++){
   const {seed,q,priority}=get(ix,iz);
   if(q[0]<x||q[0]>=x+size||q[1]<z||q[1]>=z+size)continue;
-  const area=areas.find(a=>q[0]>=a.b[0]&&q[0]<=a.b[2]&&q[1]>=a.b[1]&&q[1]<=a.b[3]&&inPolygon(q,a.rings));
+  const area=areas.find(a=>q[0]>=a.b[0]&&q[0]<=a.b[2]&&q[1]>=a.b[1]&&q[1]<=a.b[3]&&a.contains(q));
   if(!area)continue;
   const patch=forestRandom('patch:'+Math.floor(q[0]/55)+':'+Math.floor(q[1]/55));
   if(forestRandom(seed+':density')>.76+.23*patch)continue;

@@ -48,3 +48,10 @@ test('expired time budget still guarantees progress for one forest cell', {skip:
  const forest=w.chunks.get('wood-chunk').forest,budget={remaining:3,deadline:-1};
  forest.update(200,[0,0],1,cfg.theme,null,budget);assert.equal(budget.remaining,2);assert.ok(forest.stats.forestInstances>0);w.dispose();
 });
+
+test('prepared forest polygon matches exact point in polygon including holes and negative coordinates', {skip:!THREE},async()=>{
+ const {prepareForestPolygon}=await import('../src/forest-layout.js'),{inPolygon}=await import('../src/geometry.js');
+ const circle=(r,n)=>Array.from({length:n+1},(_,i)=>[Math.cos(i/n*Math.PI*2)*r,Math.sin(i/n*Math.PI*2)*r]);
+ const rings=[circle(250,160),circle(80,80)],contains=prepareForestPolygon(rings);
+ for(let x=-270;x<=270;x+=9)for(let z=-270;z<=270;z+=11)assert.equal(contains([x,z]),inPolygon([x,z],rings));
+});

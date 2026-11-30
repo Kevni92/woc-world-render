@@ -3,7 +3,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Shared geometry primitives in world meters.
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-export function segmentDistance(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;return distance(p,mix(a,b,l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l)):0));}
+function segmentDistanceSquared(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,px=p[0]-a[0],pz=p[1]-a[1],t=l?Math.max(0,Math.min(1,(px*dx+pz*dz)/l)):0;return (px-dx*t)**2+(pz-dz*t)**2;}
+export function segmentDistance(p,a,b){return Math.sqrt(segmentDistanceSquared(p,a,b));}
 export function contains(p,poly){let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;}
 export function pathSample(path,s){let walked=0;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=distance(a,b);if(l<.001)continue;if(s<=walked+l||i===path.length-1){const t=Math.max(0,Math.min(1,(s-walked)/l));return {p:mix(a,b,t),dir:[(b[0]-a[0])/l,(b[1]-a[1])/l]};}walked+=l;}return null;}
 export const pathLength=p=>p.slice(1).reduce((n,b,i)=>n+distance(p[i],b),0);
@@ -31,4 +32,4 @@ export class Batch {
 }
 // A small grid index limits vegetation and lamp placement checks to nearby geometries.
 export class GridIndex {constructor(size=64){this.size=size;this.cells=new Map();}keys(b){const out=[];for(let x=Math.floor(b[0]/this.size);x<=Math.floor(b[2]/this.size);x++)for(let z=Math.floor(b[1]/this.size);z<=Math.floor(b[3]/this.size);z++)out.push(x+':'+z);return out;}add(b,value){for(const k of this.keys(b))(this.cells.get(k)??this.cells.set(k,[]).get(k)).push(value);}query(p,r=0){const found=new Set();for(const k of this.keys([p[0]-r,p[1]-r,p[0]+r,p[1]+r]))for(const v of this.cells.get(k)??[])found.add(v);return [...found];}}
-export function nearestSegment(p,path){let d=Infinity,dir=[1,0];for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.01)continue;const q=segmentDistance(p,a,b);if(q<d){d=q;dir=[(b[0]-a[0])/len,(b[1]-a[1])/len];}}return {d,dir};}
+export function nearestSegment(p,path){let best=Infinity,dx=1,dz=0,l=1;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],x=b[0]-a[0],z=b[1]-a[1],len2=x*x+z*z;if(len2<.0001)continue;const q=segmentDistanceSquared(p,a,b);if(q<best){best=q;dx=x;dz=z;l=Math.sqrt(len2);}}return {d:Math.sqrt(best),dir:[dx/l,dz/l]};}
