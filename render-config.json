@@ -69,7 +69,12 @@
     "transitRailOverviewWidthPx": 2,
     "transitStopMarkerSpanM": 3200,
     "transitStationMarkerSpanM": 15000,
-    "transitCrossingMarkerSpanM": 900
+    "transitCrossingMarkerSpanM": 900,
+    "businessIconMaxSpanM": 20000,
+    "buildingOverviewStartM": 500,
+    "buildingOverviewFullM": 2200,
+    "buildingOverviewNight": "#a1aaa8",
+    "buildingOverviewDay": "#b8b9b1"
   },
   "profiles": {
     "road.arterial": {

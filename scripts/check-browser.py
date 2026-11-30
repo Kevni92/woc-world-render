@@ -109,6 +109,13 @@ try:
         page.locator('[data-business-filter=""]').click()
         page.locator('#business-category').click()
         assert page.locator('#business-categories').is_hidden()
+        page.locator('#transit-category').click()
+        assert page.locator('#transit-categories').is_visible()
+        page.locator('[data-transit-filter="bus"]').click()
+        assert page.locator('[data-transit-filter="bus"]').get_attribute('aria-pressed') == 'true'
+        page.locator('[data-transit-filter=""]').click()
+        page.locator('#transit-category').click()
+        assert page.locator('#transit-categories').is_hidden()
         page.locator('#open-style').click()
         assert page.locator('#style-editor').is_visible()
         farm = page.locator('[data-value="profiles.area.farm.day"]')

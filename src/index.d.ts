@@ -1,4 +1,4 @@
-import type { Scene, Group, Raycaster } from 'three';
+import type { Scene, Group, Raycaster, OrthographicCamera } from 'three';
 export type XZ = [number, number];
 export type Geometry = {type:'Point';coordinates:XZ}|{type:'MultiPoint'|'LineString';coordinates:XZ[]}|{type:'MultiLineString'|'Polygon';coordinates:XZ[][]}|{type:'MultiPolygon';coordinates:XZ[][][]};
 export interface WorldFeature {id:string;tags:Record<string,string>;geometry:Geometry}
@@ -7,6 +7,8 @@ export interface RenderProfile {family:'road'|'building'|'area'|'tree'|'water'|'
 export interface RenderConfig {version:1;units:'meters';fallback:'skip';theme:Record<string,number|string>;profiles:Record<string,RenderProfile>;roadGeometry?:Record<string,number>;rules:{profile:string;geometry:('point'|'line'|'polygon')[];match:Record<string,string|string[]>}[]}
 export interface ChunkStats {features:number;classified:number;skipped:number;profiles:Record<string,number>;trees:number;lamps:number;buildings:number;crossings?:number;signals?:number;gardenPlants?:number;parkingMarkings?:number;parkingConnected?:number;parkingUnconnected?:number;playgrounds?:number;transitTracks?:number;busStops?:number;railStations?:number;railPlatforms?:number;railCrossings?:number;transitMarkers?:number;businesses?:number;businessSigns?:number;businessTypes?:Record<string,number>}
 export interface BusinessInfo {id:string;type:string;label:string;signText:string;name:string;brand:string|null;tags:Record<string,string>;position:XZ;displayPosition:XZ;buildingId:string|null;roofPosition:XZ;roofRings:XZ[][]|null;buildingHeight:number;sign:{position:XZ;direction:XZ;normal:XZ;width:number;height:number;y:number;facade:string}|null;overview:boolean;source:'osm'}
+export type MapMarkerMember=(BusinessInfo & {kind:'business'})|{id:string;kind:'transit';transitKind:'bus'|'station'|'bus_station'|'crossing';name:string;label:string;position:XZ};
+export interface MapMarker {count:number;position:XZ;members:MapMarkerMember[]}
 export class WorldRenderer {
  constructor(scene:Scene,config:RenderConfig,options:{frameId:string;groundBounds?:[number,number,number,number]});
  readonly root:Group;
@@ -14,11 +16,14 @@ export class WorldRenderer {
  removeChunk(id:string):boolean;
  setNight(night:boolean):void;
  setVisualSettings(settings:{version:1;theme?:Record<string,string|number>;profiles?:Record<string,Record<string,string>>}):void;
- update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean;viewportHeight?:number}):void;
+ update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean;viewportHeight?:number;viewportWidth?:number;camera?:OrthographicCamera}):void;
  getTransitLocations():{id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[];
  getBusinesses():BusinessInfo[];
  setBusinessFilter(type?:string|null):void;
  setBusinessHover(id?:string|null):void;
+ setTransitFilter(kind?:'all'|'off'|'bus'|'station'|'bus_station'|'crossing'|null):void;
+ getMapMarkers():MapMarker[];
+ pickMapMarker(raycaster:Raycaster):MapMarker|null;
  pickBusiness(raycaster:Raycaster):BusinessInfo|null;
  getStats():{chunks:number;features:number;details:({id:string}&ChunkStats)[]};
  dispose():void;
