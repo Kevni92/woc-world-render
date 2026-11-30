@@ -60,7 +60,11 @@
     "yardDetailSpanM": 550,
     "transitDetailSpanM": 650,
     "transitStopSpanM": 1600,
-    "transitStationSpanM": 5000
+    "transitStationSpanM": 5000,
+    "businessSignSpanM": 250,
+    "businessMarkerSpanM": 600,
+    "businessOverviewSpanM": 1500,
+    "businessSignEmission": 0.22
   },
   "profiles": {
     "road.arterial": {
@@ -510,6 +514,51 @@
       "family": "transit",
       "night": "#78aca0",
       "day": "#438c80"
+    },
+    "business.supermarket": {
+      "family": "business",
+      "night": "#709b80",
+      "day": "#527c61"
+    },
+    "business.clothing_store": {
+      "family": "business",
+      "night": "#a08ab1",
+      "day": "#88749b"
+    },
+    "business.car_dealer": {
+      "family": "business",
+      "night": "#779db5",
+      "day": "#577e96"
+    },
+    "business.car_repair": {
+      "family": "business",
+      "night": "#b19a70",
+      "day": "#967b52"
+    },
+    "business.gas_station": {
+      "family": "business",
+      "night": "#72979e",
+      "day": "#507d84"
+    },
+    "business.hardware_store": {
+      "family": "business",
+      "night": "#b29772",
+      "day": "#92754f"
+    },
+    "business.hairdresser": {
+      "family": "business",
+      "night": "#a390a4",
+      "day": "#8b758e"
+    },
+    "business.bar": {
+      "family": "business",
+      "night": "#bd718c",
+      "day": "#985b73"
+    },
+    "business.restaurant": {
+      "family": "business",
+      "night": "#bb9c6d",
+      "day": "#9b794b"
     }
   },
   "rules": [

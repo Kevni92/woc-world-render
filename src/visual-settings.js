@@ -14,6 +14,7 @@ export const themeFields=[
  num('bloomStrength','Bloom · Stärke','effekte',0,2,.01,.4),num('bloomRadius','Bloom · Radius','effekte',0,1,.01,.6),num('bloomThreshold','Bloom · Schwelle','effekte',0,2,.01,.88),
  num('cloudOpacityNight','Wolken · Nacht','effekte',0,.65,.01,.13),num('cloudOpacityDay','Wolken · Tag','effekte',0,.65,.01,.22),
  ...[['treeSpanM','Bäume'],['windowSpanM','Fenster'],['lampSpanM','Laternen'],['signalSpanM','Ampeln'],['crossingSpanM','Zebrastreifen'],['markingSpanM','Straßenmarkierungen'],['fullHeightSpanM','Gebäude · volle Höhe'],['flatSpanM','Gebäude · flach'],['roadOverviewStartM','Straßen · Farbwechsel ab'],['roadOverviewFullM','Straßen · Übersicht ab'],['cloudStartM','Wolken · ab'],['cloudFullM','Wolken · voll']].map(([k,l])=>num(k,l+' (m)','lod',50,20000,50)),
+ num('businessSignSpanM','Gewerbe · Fassadenschilder (m)','lod',50,20000,50,250),num('businessMarkerSpanM','Gewerbe · alle Symbole (m)','lod',50,20000,50,600),num('businessOverviewSpanM','Gewerbe · wichtige Symbole (m)','lod',50,20000,50,1500),num('businessSignEmission','Gewerbe · Nachtleuchten','effekte',0,1,.01,.22),
  num('transitDetailSpanM','Nahverkehr · Details (m)','lod',50,20000,50,650),num('transitStopSpanM','Bushaltestellen (m)','lod',50,20000,50,1600),num('transitStationSpanM','Bahnhöfe (m)','lod',50,20000,50,5000),
  num('yardDetailSpanM','Parkplatz- / Spielplatzdetails (m)','lod',50,20000,50,550),num('poolSpanM','Lichtinseln (m)','lod',50,20000,50,2200),num('minorRoadSpanM','Kleine Wege / Zufahrten (m)','lod',50,20000,50,1800)
 ];
@@ -33,7 +34,7 @@ export function normalizeVisualSettings(config,input){
  for(const [k,v] of Object.entries(theme)){const f=themeFields.find(x=>x.key===k);if(f.type==='color'?!hex(v):typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Ungültiger Wert: '+k);result.theme[k]=f.type==='color'?v.toLowerCase():v;}
  const profiles=input.profiles??{};checkKeys(profiles,Object.keys(result.profiles),'Profile');
  for(const [id,p] of Object.entries(profiles)){checkKeys(p,Object.keys(result.profiles[id]),id);for(const [k,v] of Object.entries(p)){if(!hex(v))throw Error('Ungültige Farbe: '+id+'.'+k);result.profiles[id][k]=v.toLowerCase();}}
- for(const [a,b] of [['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
+ for(const [a,b] of [['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
  return result;
 }
 export function applyVisualSettings(config,input){const s=normalizeVisualSettings(config,input);const next={...config,theme:{...config.theme,...s.theme},profiles:{}};for(const [id,p] of Object.entries(config.profiles))next.profiles[id]={...p,...s.profiles[id]};return next;}

@@ -24,6 +24,12 @@ class ImportTests(unittest.TestCase):
             chunks=[json.loads((Path(d)/(m['id']+'.json')).read_text()) for m in manifest]
             owner=next(c for c in chunks if any(x['id']=='r' for x in c['features']))
             self.assertTrue({'s','p'}.issubset({x['id'] for x in owner['context']}))
+    def test_business_import(self):
+        for tags in ({'shop':'supermarket'},{'shop':'clothes'},{'shop':'car'},{'shop':'car_repair'},{'amenity':'fuel'},{'shop':'doityourself'},{'shop':'hairdresser'},{'amenity':'pub'},{'amenity':'restaurant'}):
+            self.assertTrue(wanted(tags,'point'))
+            self.assertTrue(wanted(tags,'area'))
+        self.assertFalse(wanted({'shop':'vacant'},'point'))
+        self.assertFalse(wanted({'shop':'supermarket','disused':'yes'},'point'))
     def test_chunk_ownership(self):
         geo=[LineString([(0,0),(140,0)]),Polygon([(95,-5),(105,-5),(105,5),(95,5)])];f=[{'id':'r','tags':{'highway':'primary'},'geometry':local_geometry(geo[0],(0,0))},{'id':'b','tags':{'building':'house'},'geometry':local_geometry(geo[1],(0,0))}];
         with tempfile.TemporaryDirectory() as d:

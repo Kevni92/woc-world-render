@@ -72,7 +72,14 @@ def transit_kind(tags):
     return None
 
 
+BUSINESS_TYPES=json.loads((Path(__file__).resolve().parents[1]/'src/business-config.json').read_text(encoding='utf-8'))['types']
+
+def business_kind(tags):
+    if any(tags.get(k) in ('yes','true') for k in ('disused','abandoned','vacant')):return None
+    return next((t['id'] for t in BUSINESS_TYPES if all(tags.get(k) in values for k,values in t['match'].items())),None)
+
 def wanted(tags, kind):
+    if kind in ('point','area') and business_kind(tags):return True
     transit=transit_kind(tags)
     if kind=='point' and transit in ('station','halt','level_crossing','crossing','bus_station','bus_platform','bus_position','platform'):return True
     if kind=='line' and transit in ('rail','light_rail','tram','narrow_gauge','platform','bus_platform') and tags.get('area')!='yes':return True
@@ -103,7 +110,7 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
         cid=f'c_{ix}_{iz}'
         base=[origin[0]+ix*cell,origin[1]-(iz+1)*cell,origin[0]+(ix+1)*cell,origin[1]-iz*cell]
         # Include the bounds of owned roads/forest/park even if they extend across the tile edge.
-        useful=[geometries[i].bounds for i in items if wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
+        useful=[geometries[i].bounds for i in items if business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
         extent=box(min([base[0]]+[b[0] for b in useful])-70,min([base[1]]+[b[1] for b in useful])-70,max([base[2]]+[b[2] for b in useful])+70,max([base[3]]+[b[3] for b in useful])+70)
         own=set(items); ctx=[]
         for i in sorted(map(int,index.query(extent,predicate='intersects'))):

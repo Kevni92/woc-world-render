@@ -88,6 +88,14 @@ try:
         page.locator('#day').click()
         assert page.locator('#day').evaluate("(el) => el.classList.contains('active')")
         print('Minimap: lower right, pointer navigation, keyboard navigation and day switch verified', flush=True)
+        selector = page.locator('#business-select')
+        assert selector.locator('option').count() > 9
+        selector.select_option(index=1)
+        assert page.locator('#business-info').is_visible()
+        assert page.locator('#business-name').inner_text()
+        assert page.locator('#business-osm').get_attribute('href').startswith('https://www.openstreetmap.org/')
+        page.locator('#business-close').click()
+        assert page.locator('#business-info').is_hidden()
         page.locator('#open-style').click()
         assert page.locator('#style-editor').is_visible()
         farm = page.locator('[data-value="profiles.area.farm.day"]')
@@ -109,6 +117,8 @@ try:
         page.locator('#style-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{"version":2}'})
         page.wait_for_function("document.getElementById('style-status').textContent.includes('abgelehnt')")
         assert farm.input_value() == '#a1b280'
+        page.locator('[data-group="business"]').click()
+        assert page.locator('[data-value="profiles.business.bar.night"]').is_visible()
         page.locator('[data-group="markierungen"]').click()
         dash = page.locator('[data-value="theme.markDashM"]')
         dash.fill('4')

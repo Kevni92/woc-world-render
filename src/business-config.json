@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "id": "supermarket",
+      "label": "Supermarkt",
+      "sign": "SUPERMARKET",
+      "marker": "SHOP",
+      "match": {
+        "shop": [
+          "supermarket",
+          "convenience",
+          "discount"
+        ]
+      },
+      "overview": true,
+      "facade": "store"
+    },
+    {
+      "id": "clothing_store",
+      "label": "Bekleidungsgeschäft",
+      "sign": "FASHION",
+      "marker": "MODA",
+      "match": {
+        "shop": [
+          "clothes",
+          "shoes"
+        ]
+      },
+      "overview": false,
+      "facade": "store"
+    },
+    {
+      "id": "car_dealer",
+      "label": "Autohaus",
+      "sign": "CAR DEALER",
+      "marker": "CAR",
+      "match": {
+        "shop": [
+          "car"
+        ]
+      },
+      "overview": true,
+      "facade": "glass"
+    },
+    {
+      "id": "car_repair",
+      "label": "Autowerkstatt",
+      "sign": "WORKSHOP",
+      "marker": "FIX",
+      "match": {
+        "shop": [
+          "car_repair",
+          "tyres"
+        ]
+      },
+      "overview": false,
+      "facade": "garage"
+    },
+    {
+      "id": "gas_station",
+      "label": "Tankstelle",
+      "sign": "FUEL",
+      "marker": "FUEL",
+      "match": {
+        "amenity": [
+          "fuel"
+        ]
+      },
+      "overview": true,
+      "facade": "fuel"
+    },
+    {
+      "id": "hardware_store",
+      "label": "Baumarkt",
+      "sign": "HARDWARE",
+      "marker": "DIY",
+      "match": {
+        "shop": [
+          "doityourself",
+          "hardware"
+        ]
+      },
+      "overview": true,
+      "facade": "garage"
+    },
+    {
+      "id": "hairdresser",
+      "label": "Friseur",
+      "sign": "BARBER",
+      "marker": "HAIR",
+      "match": {
+        "shop": [
+          "hairdresser"
+        ]
+      },
+      "overview": false,
+      "facade": "store"
+    },
+    {
+      "id": "bar",
+      "label": "Bar / Kneipe",
+      "sign": "BAR",
+      "marker": "BAR",
+      "match": {
+        "amenity": [
+          "bar",
+          "pub"
+        ]
+      },
+      "overview": false,
+      "facade": "neon"
+    },
+    {
+      "id": "restaurant",
+      "label": "Restaurant",
+      "sign": "RESTAURANT",
+      "marker": "FOOD",
+      "match": {
+        "amenity": [
+          "restaurant",
+          "fast_food"
+        ]
+      },
+      "overview": false,
+      "facade": "awning"
+    }
+  ]
+}
