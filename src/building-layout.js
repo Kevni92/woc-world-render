@@ -82,6 +82,7 @@ export function createBuildingPlanner(environment,config={}){
   let roof=roofName(t['roof:shape']);
   if(!roof){const choices=[...a.roofs];for(const o of [...relevant].sort((a,b)=>a.f.id.localeCompare(b.f.id)||a.part-b.part)){const v=roofName(o.f.tags['roof:shape']);if(v&&a.roofs.includes(v))choices.push(v);}roof=choices[Math.floor(random('roof')*choices.length)];}
   if(t['roof:shape']&&!roofName(t['roof:shape']))roof='flat';
+  if(kind==='industrial'&&!t['roof:shape']&&!explicitRoofHeight&&!roofLevels)roof=random('industrial-flat')<.85?'flat':(random('industrial-pitched')<.5?'gabled':'skillion');
   if(Math.min(axes.length,axes.width)<1.5)roof='flat';
   let rise=roof==='flat'?0:explicitRoofHeight??(roofLevels?roofLevels*2.35:Math.min(kind==='church'?6:4,Math.min(axes.length,axes.width)*(roof==='skillion'?.16:.23+random('pitch')*.13)));
   if(explicitRoofHeight&&roof!=='flat')rise=explicitRoofHeight;
