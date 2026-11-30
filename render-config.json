@@ -3,17 +3,17 @@
   "units": "meters",
   "fallback": "skip",
   "theme": {
-    "backgroundNight": "#20241f",
-    "backgroundDay": "#c6c4b8",
-    "groundNight": "#4c4539",
-    "groundDay": "#b8a88c",
-    "sidewalkNight": "#69665c",
-    "sidewalkDay": "#c8c3b6",
-    "curbNight": "#403f39",
-    "curbDay": "#99948a",
-    "windowNight": "#142330",
-    "windowDay": "#597383",
-    "lampColor": "#ffe1ae",
+    "backgroundNight": "#0d1820",
+    "backgroundDay": "#d9d3bf",
+    "groundNight": "#263427",
+    "groundDay": "#dcd2b0",
+    "sidewalkNight": "#4a504c",
+    "sidewalkDay": "#d8d2c6",
+    "curbNight": "#353934",
+    "curbDay": "#b7b1a5",
+    "windowNight": "#1d2530",
+    "windowDay": "#8da0ab",
+    "lampColor": "#ffd79a",
     "cloudStartM": 1800,
     "cloudFullM": 4200,
     "treeSpanM": 1500,
@@ -24,12 +24,18 @@
     "markingSpanM": 850,
     "fullHeightSpanM": 350,
     "flatSpanM": 2300,
-    "skyLightNight": "#e0e5e1",
-    "groundLightNight": "#514a3d",
-    "sunLightNight": "#d9e1e8",
-    "skyLightDay": "#fff4df",
-    "groundLightDay": "#9c917d",
-    "sunLightDay": "#fff1d8"
+    "skyLightNight": "#c7d7dc",
+    "groundLightNight": "#384236",
+    "sunLightNight": "#d7dee3",
+    "skyLightDay": "#fff2d9",
+    "groundLightDay": "#a29a84",
+    "sunLightDay": "#fff3dc",
+    "roadOverviewStartM": 450,
+    "roadOverviewFullM": 2300,
+    "coastOuterNight": "#174b5a",
+    "coastOuterDay": "#65b1bd",
+    "coastInnerNight": "#327984",
+    "coastInnerDay": "#91cbd0"
   },
   "profiles": {
     "road.arterial": {
@@ -40,7 +46,9 @@
       "markings": true,
       "night": "#4b4c49",
       "day": "#797b78",
-      "surface": "asphalt"
+      "surface": "asphalt",
+      "overviewNight": "#c9a45b",
+      "overviewDay": "#f1ead6"
     },
     "road.collector": {
       "family": "road",
@@ -50,7 +58,9 @@
       "markings": true,
       "night": "#41433f",
       "day": "#878984",
-      "surface": "asphalt"
+      "surface": "asphalt",
+      "overviewNight": "#9b8a68",
+      "overviewDay": "#ddd6c6"
     },
     "road.local": {
       "family": "road",
@@ -60,7 +70,9 @@
       "markings": false,
       "night": "#3b3d39",
       "day": "#95958f",
-      "surface": "asphalt"
+      "surface": "asphalt",
+      "overviewNight": "#6f716b",
+      "overviewDay": "#c8c5bc"
     },
     "road.service": {
       "family": "road",
@@ -70,7 +82,9 @@
       "markings": false,
       "night": "#393a35",
       "day": "#a2a098",
-      "surface": "asphalt"
+      "surface": "asphalt",
+      "overviewNight": "#595b55",
+      "overviewDay": "#b6b2a7"
     },
     "road.path": {
       "family": "road",
@@ -80,262 +94,264 @@
       "markings": false,
       "night": "#595140",
       "day": "#b7a98b",
-      "surface": "path"
+      "surface": "path",
+      "overviewNight": "#8b7753",
+      "overviewDay": "#c8b08a"
     },
     "building.house": {
       "family": "building",
       "heightM": 8,
       "roof": "gable",
-      "night": "#42617b",
-      "day": "#92a8b7",
+      "night": "#6b7278",
+      "day": "#d9d7d1",
       "litWindowRatio": 0.25
     },
     "building.apartments": {
       "family": "building",
       "heightM": 15,
       "roof": "flat",
-      "night": "#456782",
-      "day": "#a1b3c0",
+      "night": "#70777d",
+      "day": "#dfddd7",
       "litWindowRatio": 0.35
     },
     "building.commercial": {
       "family": "building",
       "heightM": 12,
       "roof": "flat",
-      "night": "#53758e",
-      "day": "#a6b8c4",
+      "night": "#747d83",
+      "day": "#d8d5cf",
       "litWindowRatio": 0.48
     },
     "building.industrial": {
       "family": "building",
       "heightM": 8,
       "roof": "flat",
-      "night": "#3b586e",
-      "day": "#879eac",
+      "night": "#5e666c",
+      "day": "#c8c6c0",
       "litWindowRatio": 0.12
     },
     "building.special": {
       "family": "building",
       "heightM": 15,
       "roof": "gable",
-      "night": "#5a7185",
-      "day": "#bab9ad",
+      "night": "#7d817f",
+      "day": "#dfd8c8",
       "litWindowRatio": 0.1
     },
     "building.generic": {
       "family": "building",
       "heightM": 8,
       "roof": "flat",
-      "night": "#405e78",
-      "day": "#93a5b5",
+      "night": "#696f75",
+      "day": "#d6d4ce",
       "litWindowRatio": 0.23
     },
     "tree.broadleaf": {
       "family": "tree",
       "shape": "broadleaf",
-      "night": "#285844",
-      "day": "#62954f",
+      "night": "#345736",
+      "day": "#72984e",
       "heightM": 9
     },
     "tree.conifer": {
       "family": "tree",
       "shape": "conifer",
-      "night": "#244f42",
-      "day": "#4c8155",
+      "night": "#25432b",
+      "day": "#4d773f",
       "heightM": 12
     },
     "tree.palm": {
       "family": "tree",
       "shape": "palm",
-      "night": "#32684b",
-      "day": "#6c9c58",
+      "night": "#42623b",
+      "day": "#79a054",
       "heightM": 8
     },
     "area.forest.conifer": {
       "family": "area",
-      "night": "#263d25",
-      "day": "#55764b",
+      "night": "#183823",
+      "day": "#4f7f48",
       "treeSpacingM": 14,
       "treeProfile": "tree.conifer"
     },
     "area.forest.broadleaf": {
       "family": "area",
-      "night": "#35462a",
-      "day": "#6c8c52",
+      "night": "#27422b",
+      "day": "#6f9957",
       "treeSpacingM": 14,
       "treeProfile": "tree.broadleaf"
     },
     "area.forest.mixed": {
       "family": "area",
-      "night": "#2e4128",
-      "day": "#60804d",
+      "night": "#234027",
+      "day": "#638d52",
       "treeSpacingM": 14,
       "treeProfile": "mixed"
     },
     "area.park": {
       "family": "area",
-      "night": "#465b32",
-      "day": "#91ad72",
+      "night": "#355437",
+      "day": "#97b96d",
       "treeSpacingM": 40,
       "treeProfile": "tree.broadleaf"
     },
     "area.orchard": {
       "family": "area",
-      "night": "#4b5730",
-      "day": "#859759",
+      "night": "#49603a",
+      "day": "#8fa96a",
       "treeSpacingM": 16,
       "treeProfile": "tree.broadleaf"
     },
     "area.grass": {
       "family": "area",
-      "night": "#53613a",
-      "day": "#a2b578",
+      "night": "#4b613c",
+      "day": "#b4c77d",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.farm": {
       "family": "area",
-      "night": "#68523b",
-      "day": "#ad946b",
+      "night": "#5e5039",
+      "day": "#d6c08f",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.scrub": {
       "family": "area",
-      "night": "#555837",
-      "day": "#8b985c",
+      "night": "#4e5e39",
+      "day": "#92a867",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.wetland": {
       "family": "area",
-      "night": "#695740",
-      "day": "#a99373",
+      "night": "#626047",
+      "day": "#a99e80",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.beach": {
       "family": "area",
-      "night": "#9b8969",
-      "day": "#dfca9d",
+      "night": "#8d7a59",
+      "day": "#e2cca0",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.urban": {
       "family": "area",
-      "night": "#47443e",
-      "day": "#b5afa0",
+      "night": "#2f3336",
+      "day": "#e4e1d7",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "water.sea": {
       "family": "water",
-      "night": "#092b42",
-      "day": "#367f9b",
+      "night": "#0b3950",
+      "day": "#4ea7bf",
       "widthM": 5
     },
     "water.lake": {
       "family": "water",
-      "night": "#12435a",
-      "day": "#4599ab",
+      "night": "#11455a",
+      "day": "#65b5c8",
       "widthM": 5
     },
     "water.river": {
       "family": "water",
-      "night": "#12435a",
-      "day": "#4599ab",
+      "night": "#1a5667",
+      "day": "#74bfd0",
       "widthM": 5
     },
     "prop.lamp": {
       "family": "prop",
       "shape": "lamp",
-      "night": "#2c3b48",
-      "day": "#63737c"
+      "night": "#404846",
+      "day": "#7d8785"
     },
     "prop.signal": {
       "family": "prop",
       "shape": "signal",
-      "night": "#202e38",
-      "day": "#4b565b"
+      "night": "#2f3437",
+      "day": "#6d7275"
     },
     "prop.crossing": {
       "family": "prop",
       "shape": "crossing",
-      "night": "#c7cbd0",
-      "day": "#eceee9"
+      "night": "#d8d9d2",
+      "day": "#f1f1ea"
     },
     "prop.pier": {
       "family": "prop",
       "shape": "pier",
-      "night": "#82776a",
-      "day": "#b1a18a"
+      "night": "#7b6a55",
+      "day": "#b69a77"
     },
     "prop.coast": {
       "family": "prop",
       "shape": "coast",
-      "night": "#368aa1",
-      "day": "#6da5b2"
+      "night": "#4da7b4",
+      "day": "#7ecada"
     },
     "area.reedbed": {
       "family": "area",
-      "night": "#856346",
-      "day": "#b69865",
+      "night": "#6e6042",
+      "day": "#b79a69",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.marsh": {
       "family": "area",
-      "night": "#6d6241",
-      "day": "#aa9c70",
+      "night": "#5f6145",
+      "day": "#9da279",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.wet_meadow": {
       "family": "area",
-      "night": "#657346",
-      "day": "#a2b27a",
+      "night": "#54633d",
+      "day": "#9eb777",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.bog": {
       "family": "area",
-      "night": "#5c473b",
-      "day": "#947660",
+      "night": "#56473d",
+      "day": "#90735d",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.mud": {
       "family": "area",
-      "night": "#755e49",
-      "day": "#b59b80",
+      "night": "#6c5845",
+      "day": "#a98a70",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.allotments": {
       "family": "area",
-      "night": "#5e6840",
-      "day": "#a4af79",
+      "night": "#556542",
+      "day": "#a7ba7d",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.bare": {
       "family": "area",
-      "night": "#70685a",
-      "day": "#c1b5a0",
+      "night": "#665d50",
+      "day": "#c9b9a2",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.construction": {
       "family": "area",
-      "night": "#79654d",
-      "day": "#bca58b",
+      "night": "#6b5b49",
+      "day": "#bca088",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.vineyard": {
       "family": "area",
-      "night": "#625d3b",
-      "day": "#a9a06c",
+      "night": "#5d5a3d",
+      "day": "#b2aa76",
       "treeSpacingM": 0,
       "treeProfile": null
     }

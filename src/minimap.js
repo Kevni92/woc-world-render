@@ -28,7 +28,7 @@ export class Minimap {
  trace(ctx,path,closed=false){for(let i=0;i<path.length;i++){const [x,y]=this.fit.toPixel(path[i]);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}if(closed)ctx.closePath();}
  rebuild(){const c=this.base,f=this.fit,t=this.config.theme;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=this.night?t.backgroundNight:t.backgroundDay;c.fillRect(0,0,this.width,this.height);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();c.fillStyle=this.night?t.groundNight:t.groundDay;c.fillRect(f.left,f.top,f.width,f.height);
   for(const {f:feature,p} of this.features){const g=feature.geometry,color=this.night?p.night:p.day;c.fillStyle=color;c.strokeStyle=color;c.lineJoin=c.lineCap='round';for(const polygon of rings(g)){c.beginPath();for(const ring of polygon)this.trace(c,ring,true);c.fill('evenodd');}
-   if(p.family==='road'){if(feature.tags.tunnel==='yes'||Number(feature.tags.layer)<0)continue;const road=roadStyle(feature.tags,p);c.strokeStyle=this.night?({'road.arterial':'#a4a49a','road.collector':'#85877e','road.local':'#676961','road.service':'#53544a','road.path':'#7c7058'}[p.id]||color):color;c.lineWidth=Math.max(p.id==='road.arterial'?1.1:p.id==='road.collector'?.75:.3,road.widthM*f.scale);}else c.lineWidth=Math.max(.6,(p.widthM||2)*f.scale);
+   if(p.family==='road'){if(feature.tags.tunnel==='yes'||Number(feature.tags.layer)<0)continue;const road=roadStyle(feature.tags,p);c.strokeStyle=(this.night?p.overviewNight:p.overviewDay)??color;c.lineWidth=Math.max(p.id==='road.arterial'?1.1:p.id==='road.collector'?.75:.3,road.widthM*f.scale);}else c.lineWidth=Math.max(.6,(p.widthM||2)*f.scale);
    for(const line of lines(g)){c.beginPath();this.trace(c,line);c.stroke();}
   }c.restore();this.lastKey=null;this.paint();
  }
