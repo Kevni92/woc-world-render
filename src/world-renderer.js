@@ -3,7 +3,8 @@ import {roadRank,grade,minorRoad,roadLevels,projectOnRoad,motorRoad,crossingType
 import {prepareRoadNetwork,buildRoadSurfaces,isPath,inside,corridor,intersect} from './road-network.js';
 import {buildCrossings,crossingPaint} from './crossing-builder.js';
 import {trafficControls,lineMarkings,arrowPositions} from './lane-markings.js';
-import {urbanBase,yardSurface,areaHeight,gardenIndex,gardenPlants,parkingPaint,playgroundLayout,nearPolygon} from './yard-layout.js';
+import {urbanBase,yardSurface,areaHeight,gardenIndex,gardenPlants,playgroundLayout,nearPolygon} from './yard-layout.js';
+import {parkingLayout} from './parking-layout.js';
 import {applyVisualSettings} from './visual-settings.js';
 import {classify,validateConfig,validateChunk,roadStyle,buildingStyle} from './classifier.js';
 import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rectangle,Batch,GridIndex,nearestSegment,pathSample,pathLength,segmentDistance,triangles} from './geometry.js';
@@ -23,7 +24,7 @@ export class WorldRenderer {
  constructor(scene,config,{frameId,groundBounds=[-1000,-1000,1000,1000]}={}){
   if(!frameId)throw Error('A shared metric frameId is required');this.scene=scene;this.config=validateConfig(config);this.frameId=frameId;this.chunks=new Map();this.owners=new Map();this.night=true;this.span=700;this.root=new THREE.Group();this.root.name='WOC WorldRenderer';scene.add(this.root);this.materials={};this.colors={};this.textures=[];
   const m=(id,n,d,basic=false)=>{this.materials[id]=material(n,basic);this.colors[id]=[n,d];};const t=config.theme;
-  for(const [id,p] of Object.entries(config.profiles)){m(id,p.night,p.day,['road','water'].includes(p.family)||id==='prop.coast');if(p.family==='building'){const dark=c=>'#'+new THREE.Color(c).multiplyScalar(.62).getHexString();m(id+'.wall',dark(p.night),dark(p.day));}}
+  for(const [id,p] of Object.entries(config.profiles)){m(id,p.night,p.day,['road','water'].includes(p.family)||['area.parking','area.parking_space','prop.coast'].includes(id));if(p.family==='building'){const dark=c=>'#'+new THREE.Color(c).multiplyScalar(.62).getHexString();m(id+'.wall',dark(p.night),dark(p.day));}}
   m('ground',t.groundNight,t.groundDay);m('sidewalk',t.sidewalkNight,t.sidewalkDay,true);m('curb',t.curbNight,t.curbDay,true);m('mark',t.markNight??'#b8b8ab',t.markDay??'#e5e5d8',true);m('window',t.windowNight,t.windowDay);m('litWindow','#e5af69','#597383');this.materials.litWindow.emissive.set('#ffc77e');m('trunk','#463f38','#716047');m('pole','#43505a','#67747b');m('signalRed','#8b151c','#73191c');this.materials.signalRed.emissive.set('#e32b36');m('signalGreen','#235b37','#235b37');m('sandRoad','#524b42','#a99e85',true);
   m('coastOuter',t.coastOuterNight??'#165068',t.coastOuterDay??'#5399ad',true);m('coastInner',t.coastInnerNight??'#23778a',t.coastInnerDay??'#78bcca',true);
   const lightTexture=radialTexture();this.textures.push(lightTexture);this.materials.lightPool=new THREE.MeshBasicMaterial({color:'#e7d3b0',map:lightTexture,transparent:true,opacity:t.lightPoolOpacity??.31,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false});
@@ -31,7 +32,7 @@ export class WorldRenderer {
   const cloudTex=radialTexture(true);this.textures.push(cloudTex);this.cloudGroup=new THREE.Group();this.root.add(this.cloudGroup);this.cloudMat=new THREE.SpriteMaterial({map:cloudTex,color:'#b8cbd8',transparent:true,opacity:0,depthWrite:false});this.clouds=[];
   for(let i=0;i<13;i++){const s=new THREE.Sprite(this.cloudMat);s.renderOrder=90;this.cloudGroup.add(s);this.clouds.push(s);}
   const [x,z,X,Z]=groundBounds;const g=new THREE.Mesh(new THREE.PlaneGeometry(X-x,Z-z).rotateX(-Math.PI/2),this.materials.ground);g.position.set((x+X)/2,-.12,(z+Z)/2);g.receiveShadow=true;this.root.add(g);
-  this.roadColors=Object.entries(config.profiles).filter(([,p])=>p.family==='road').map(([id,p])=>({id,near:[new THREE.Color(p.night),new THREE.Color(p.day)],far:[new THREE.Color(p.overviewNight??p.night),new THREE.Color(p.overviewDay??p.day)]}));
+  this.roadColors=this.makeRoadColors(config);
   this.setNight(true);
  }
  setVisualSettings(settings){
@@ -39,10 +40,11 @@ export class WorldRenderer {
   if(['markWidthM','markDashM','markGapM'].some(k=>prev[k]!==t[k]))for(const c of this.chunks.values())c.rebuildMarkings(t);
   for(const [id,p] of Object.entries(next.profiles)){this.colors[id]=[p.night,p.day];if(p.family==='building'){const dark=c=>'#'+new THREE.Color(c).multiplyScalar(.62).getHexString();this.colors[id+'.wall']=[dark(p.night),dark(p.day)];}}
   for(const key of ['ground','sidewalk','curb','window','coastOuter','coastInner','mark'])if(t[key+'Night']&&t[key+'Day'])this.colors[key]=[t[key+'Night'],t[key+'Day']];
-  this.roadColors=Object.entries(next.profiles).filter(([,p])=>p.family==='road').map(([id,p])=>({id,near:[new THREE.Color(p.night),new THREE.Color(p.day)],far:[new THREE.Color(p.overviewNight??p.night),new THREE.Color(p.overviewDay??p.day)]}));
+  this.roadColors=this.makeRoadColors(next);
   this.materials.lampHead.emissive.set(t.lampColor);this.materials.lightPool.opacity=t.lightPoolOpacity??.31;this.setNight(this.night);
  }
  setNight(night){this.night=Boolean(night);for(const [id,c] of Object.entries(this.colors))this.materials[id].color.set(c[this.night?0:1]);this.materials.litWindow.emissiveIntensity=this.night?(this.config.theme.windowEmission??1.2):0;this.materials.lampHead.emissiveIntensity=this.night?(this.config.theme.lampEmission??1.5):0;this.materials.signalRed.emissiveIntensity=this.night?.65:.15;this.updateRoadPalette();for(const c of this.chunks.values())this.applyLod(c);}
+ makeRoadColors(config){const asphalt=config.profiles['road.local'];return Object.entries(config.profiles).filter(([id,p])=>p.family==='road'||['area.parking','area.parking_space'].includes(id)).map(([id,p])=>{const near=id==='road.path'?p:asphalt??p;return {id,near:[new THREE.Color(near.night),new THREE.Color(near.day)],far:[new THREE.Color(p.overviewNight??p.night),new THREE.Color(p.overviewDay??p.day)]};});}
  updateRoadPalette(){const t=this.config.theme,k=this.night?0:1,blend=smooth(this.span,t.roadOverviewStartM??450,t.roadOverviewFullM??2300);for(const r of this.roadColors)this.materials[r.id].color.copy(r.near[k]).lerp(r.far[k],blend);}
  setChunk(chunk){validateChunk(chunk,this.frameId);for(const f of chunk.features){const owner=this.owners.get(f.id);if(owner!==undefined&&owner!==chunk.id)throw Error(`Feature ${f.id} belongs to ${owner}, not ${chunk.id}`);}
   const group=new THREE.Group();group.name=chunk.id;let built;try{built=this.compile(chunk,group);}catch(e){disposeGroup(group);throw e;}this.removeChunk(chunk.id);this.root.add(group);this.chunks.set(chunk.id,built);for(const f of chunk.features)this.owners.set(f.id,chunk.id);this.applyLod(built);return built.stats;
@@ -50,7 +52,7 @@ export class WorldRenderer {
  removeChunk(id){const c=this.chunks.get(id);if(!c)return false;for(const fid of c.ids)this.owners.delete(fid);disposeGroup(c.group);this.chunks.delete(id);return true;}
  compile(chunk,group){
   const groups=Object.fromEntries(['terrain','street','minorStreet','structures','windows','trees','lamps','pools','markings','crossings','signals','yardDetails'].map(k=>{const g=new THREE.Group();g.name=k;group.add(g);return [k,g];}));const batches=Object.fromEntries(['terrain','street','minorStreet','structures','markings','crossings','yardDetails'].map(k=>[k,new Batch()]));
-  const fts=chunk.features.map(f=>({f,p:classify(f,this.config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,this.config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
+  const fts=chunk.features.map(f=>({f,p:classify(f,this.config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,this.config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0,parkingConnected:0,parkingUnconnected:0};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
   const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=gardenIndex(environment);const windows=[[],[]],poles=[],heads=[],arms=[],pools=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
   for(const {f,p} of environment){if(p.family==='building'||(p.family==='area'&&urbanBase(p.id))||(p.family==='water'&&polygons(f.geometry).length)){for(const r of polygons(f.geometry)){const b=bounds(r[0]);if(p.family==='building'||p.family==='water')obstacle.add(b,{rings:r});if(p.family==='building')urban.add([b[0]-55,b[1]-55,b[2]+55,b[3]+55],{rings:r,b,building:true});else if(urbanBase(p.id))urban.add(b,{rings:r});}}
    if(p.id==='prop.lamp')for(const q of points(f.geometry))mappedLamps.add([q[0]-24,q[1]-24,q[0]+24,q[1]+24],q);if(p.family==='tree'){const pts=[...points(f.geometry)];for(const line of lines(f.geometry))for(let d=4;d<pathLength(line);d+=8){const q=pathSample(line,d);if(q)pts.push(q.p);}for(const q of pts)explicitTrees.add([q[0]-5,q[1]-5,q[0]+5,q[1]+5],q);}}
@@ -88,7 +90,7 @@ export class WorldRenderer {
   for(const item of surface.results){
    const {r,asphalt,curb,sidewalk}=item,levels=r.levels,street=minorRoad(r.f.tags)?batches.minorStreet:batches.street;
    const unpaved=['unpaved','gravel','ground','dirt','sand','fine_gravel','compacted'].includes(r.s.surface);
-   paint(street,unpaved?'sandRoad':r.p.id,asphalt,levels.asphalt);
+   paint(street,unpaved?'sandRoad':isPath(r)&&r.s.surface==='asphalt'?'road.local':r.p.id,asphalt,levels.asphalt);
    paint(street,'curb',curb,levels.curb);
    paint(street,'sidewalk',sidewalk,levels.sidewalk);
   }
@@ -135,14 +137,19 @@ export class WorldRenderer {
     }
    }else if(p.family==='area'||p.family==='water'){
     const y=p.family==='water'?(p.id==='water.sea'?.025:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(this.config.profiles).indexOf(p.id)*.0008);
-    for(const rings of polygons(f.geometry)){batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&p.id!=='water.sea'){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
+    for(const rings of polygons(f.geometry)){if(!['area.parking','area.parking_space'].includes(p.id))batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&p.id!=='water.sea'){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
      if(p.id==='area.residential'&&p.gardenSpacingM>0){
       for(const plant of gardenPlants(f.id,rings,p.gardenSpacingM,land,gardenBlocked))if(tree(plant.p,plant.id,plant.seed,false,plant.scale))stats.gardenPlants++;
      }
      if(p.id==='area.parking'||p.id==='area.parking_space'){
-      const b=bounds(rings[0]),center=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2;
-      const mapped=p.id==='area.parking'&&land.mapped.query(center,radius).some(o=>o.profile==='area.parking_space'&&o.rings[0].some(q=>inPolygon(q,rings)));
-      for(const outline of parkingPaint(rings,p.id==='area.parking_space',blocked,mapped)){batches.yardDetails.add('mark',stroke(outline,.09,.19));stats.parkingMarkings++;}
+      const b=bounds(rings[0]),center=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+12;
+      const spaces=p.id==='area.parking'?land.mapped.query(center,radius).filter(o=>o.profile==='area.parking_space').map(o=>[o.rings]).filter(o=>intersect([rings],o).length):[];
+      const blockedAreas=[...obstacle.query(center,radius).map(o=>[o.rings]),...land.mapped.query(center,radius).filter(o=>o.id!==f.id&&['area.playground','area.paved','area.forest.mixed','area.forest.conifer','area.forest.broadleaf','area.park'].includes(o.profile)).map(o=>[o.rings])];
+      const layout=parkingLayout(rings,f.tags,network,surface.masks,blockedAreas,spaces);
+      paint(batches.terrain,p.id,layout.surface,y);
+      paint(batches.terrain,'road.local',layout.connector,.151);
+      for(const stall of layout.stalls){batches.yardDetails.add('mark',stroke(stall.line,.10,.19));stats.parkingMarkings++;}
+      if(layout.connected)stats.parkingConnected++;else stats.parkingUnconnected++;
      }
      if(p.id==='area.playground'){
       const layout=playgroundLayout(f.id,rings,(q,r)=>gardenBlocked(q,r)||land.mapped.query(q,r).some(o=>o.id!==f.id&&['area.parking','area.parking_space','area.paved'].includes(o.profile)&&nearPolygon(q,o.rings,r)));

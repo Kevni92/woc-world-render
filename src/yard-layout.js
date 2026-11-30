@@ -35,26 +35,6 @@ export function gardenPlants(id,rings,spacing,index,blocked){
  return out;
 }
 function orientation(ring){let best=0,d=[1,0];for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],l=length(a,b);if(l>best){best=l;d=[(b[0]-a[0])/l,(b[1]-a[1])/l];}}return d;}
-function orientedBounds(ring,d){const n=[-d[1],d[0]],project=p=>[p[0]*d[0]+p[1]*d[1],p[0]*n[0]+p[1]*n[1]],b=bounds(ring.map(project));return {b,d,n,world:(u,v)=>[u*d[0]+v*n[0],u*d[1]+v*n[1]]};}
-// An individual mapped space is shown as an inset outline, not a guessed row.
-export function parkingPaint(rings,single,blocked,hasMappedSpaces=false){
- const ring=rings[0],out=[];
- if(single){
-  if(ring.length<4||ring.length>24)return out;
-  const pts=ring.slice(0,-1),c=pts.reduce((a,p)=>[a[0]+p[0]/pts.length,a[1]+p[1]/pts.length],[0,0]),inset=pts.map(p=>[c[0]+(p[0]-c[0])*.90,c[1]+(p[1]-c[1])*.90]);
-  if(inset.every(p=>fitsPolygon(p,rings,.04)&&!blocked(p,.08))&&inset.every((p,i)=>fitsPolygon([(p[0]+inset[(i+1)%inset.length][0])/2,(p[1]+inset[(i+1)%inset.length][1])/2],rings,.03)))out.push([...inset,inset[0]]);
-  return out;
- }
- if(hasMappedSpaces)return out;
- // Only a conservative edge row is inferred, leaving circulation space.
- const {b,world}=orientedBounds(ring,orientation(ring));const [u,v,U,V]=b;if(U-u<7||V-v<10)return out;
- for(let x=u+1;x+2.6<U-1&&out.length<70;x+=2.65){
-  const z=v+1.0,a=world(x,z),bb=world(x+2.6,z),c=world(x+2.6,z+4.8),d=world(x,z+4.8);
-  const checks=[a,bb,c,d,world(x+1.3,z+2.4),world(x+1.3,z+5.4)];
-  if(checks.every(p=>fitsPolygon(p,rings,.2)&&!blocked(p,.25)))out.push([d,a,bb,c]);
- }
- return out;
-}
 export function playgroundLayout(id,rings,blocked){
  const b=bounds(rings[0]),out=[],d=orientation(rings[0]),n=[-d[1],d[0]],candidates=[];
  for(let x=b[0]+2;x<b[2]-1;x+=1.8)for(let z=b[1]+2;z<b[3]-1;z+=1.8){if(candidates.length>=1200)break;candidates.push({p:[x,z],score:random(id+':'+x+':'+z)});}

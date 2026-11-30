@@ -10,6 +10,7 @@ const move=(p,d,n)=>[p[0]+d[0]*n,p[1]+d[1]*n];
 const normal=d=>[-d[1],d[0]];
 const rect=(a,b,l,r)=>{const d=unit(a,b);if(!d)return null;const n=normal(d),q=[move(a,n,-l),move(b,n,-l),move(b,n,r),move(a,n,r)].map(pt);return [[...q,q[0]]];};
 export const isPath=r=>r.p.id==='road.path';
+const parkingAccess=r=>r.f.tags.highway==='service'&&['driveway','parking_aisle'].includes(r.f.tags.service);
 const key=r=>r.f.id+'|'+JSON.stringify(r.line[0])+'|'+JSON.stringify(r.line.at(-1));
 const level=r=>grade(r.f.tags);
 const same=(a,b)=>level(a)===level(b);
@@ -77,9 +78,10 @@ export function buildRoadSurfaces(network,owned){
    results.push({r,asphalt:visible,curb:[],sidewalk:[]});continue;
   }
   const allAsphalt=[m.asphalt,...motors.map(o=>masks(o).asphalt)];
-  const asphalt=subtract(m.asphalt,motors.filter(o=>before(o,r)).map(o=>masks(o).asphalt));
+  const protectedWalk=parkingAccess(r)?motors.filter(o=>!parkingAccess(o)).map(o=>subtract(masks(o).outer,[masks(o).curb])):[];
+  const asphalt=subtract(m.asphalt,[...motors.filter(o=>before(o,r)).map(o=>masks(o).asphalt),...protectedWalk]);
   const curb=m.curb===m.asphalt?[]:subtract(m.curb,[...allAsphalt,...motors.filter(o=>before(o,r)).map(o=>masks(o).curb)]);
-  const sidewalk=m.outer===m.asphalt?[]:subtract(m.outer,[...allAsphalt,m.curb,...motors.map(o=>masks(o).curb),...motors.filter(o=>before(o,r)).map(o=>masks(o).outer)]);
+  const sidewalk=m.outer===m.asphalt?[]:subtract(m.outer,[m.asphalt,...motors.filter(o=>parkingAccess(r)||!parkingAccess(o)).map(o=>masks(o).asphalt),m.curb,...motors.filter(o=>parkingAccess(r)||!parkingAccess(o)).map(o=>masks(o).curb),...motors.filter(o=>before(o,r)&&(parkingAccess(r)||!parkingAccess(o))).map(o=>masks(o).outer)]);
   results.push({r,asphalt,curb,sidewalk});
  }
  return {results,masks};

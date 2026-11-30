@@ -66,8 +66,8 @@
       "sidewalkM": 2.3,
       "lightSpacingM": 29,
       "markings": true,
-      "night": "#4b4c49",
-      "day": "#797b78",
+      "night": "#41433f",
+      "day": "#858783",
       "surface": "asphalt",
       "overviewNight": "#c9a45b",
       "overviewDay": "#f1ead6"
@@ -79,7 +79,7 @@
       "lightSpacingM": 43,
       "markings": true,
       "night": "#41433f",
-      "day": "#878984",
+      "day": "#858783",
       "surface": "asphalt",
       "overviewNight": "#9b8a68",
       "overviewDay": "#ddd6c6"
@@ -90,8 +90,8 @@
       "sidewalkM": 1.4,
       "lightSpacingM": 62,
       "markings": false,
-      "night": "#3b3d39",
-      "day": "#95958f",
+      "night": "#41433f",
+      "day": "#858783",
       "surface": "asphalt",
       "overviewNight": "#6f716b",
       "overviewDay": "#c8c5bc"
@@ -102,8 +102,8 @@
       "sidewalkM": 0.4,
       "lightSpacingM": 0,
       "markings": false,
-      "night": "#393a35",
-      "day": "#a2a098",
+      "night": "#41433f",
+      "day": "#858783",
       "surface": "asphalt",
       "overviewNight": "#595b55",
       "overviewDay": "#b6b2a7"
@@ -408,15 +408,15 @@
     },
     "area.parking": {
       "family": "area",
-      "night": "#4d4e49",
-      "day": "#aaa9a0",
+      "night": "#42443f",
+      "day": "#90918a",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.parking_space": {
       "family": "area",
-      "night": "#52534c",
-      "day": "#b6b6aa",
+      "night": "#42443f",
+      "day": "#90918a",
       "treeSpacingM": 0,
       "treeProfile": null
     },

@@ -54,3 +54,5 @@ test('wider residential streets get markings; driveways, shared streets and expl
  assert.equal(markingPolicy(road('r','service',[[0,0],[60,0]],6,{service:'driveway'}),60),false);
  assert.equal(markingPolicy(road('r','living_street',[[0,0],[60,0]],6),60),false);
 });
+
+test('parking access preserves the main road sidewalk and cuts the curb only at the driveway',()=>{const a=road('main','primary',[[-40,0],[40,0]],8,{},2),b=road('drive','service',[[0,0],[0,20]],3,{service:'driveway'},0);const {results}=buildRoadSurfaces(prepareRoadNetwork([a,b]),()=>true);const [main,drive]=results;assert.ok(inside([0,5],main.sidewalk));assert.ok(!inside([0,5],drive.asphalt));assert.ok(inside([0,8],drive.asphalt));close(area(main.sidewalk,drive.asphalt),0);assert.ok(!inside([0,4.1],main.curb));});
