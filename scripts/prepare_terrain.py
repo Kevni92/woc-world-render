@@ -13,7 +13,7 @@ from pyproj import Transformer
 
 ROOT=Path(__file__).resolve().parents[1]
 BUCKET='https://copernicus-dem-30m.s3.amazonaws.com'
-ATTRIBUTION='Contains modified Copernicus DEM GLO-30 data (Copernicus Programme; DLR e.V., Airbus Defence and Space GmbH).'
+ATTRIBUTION="produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
 
 
 def frame(region):
@@ -113,9 +113,10 @@ def publish(region,index,output):
     folder=output/'terrain';folder.mkdir(parents=True,exist_ok=True)
     manifest={k:v for k,v in data.items() if k!='tiles'}
     manifest['tiles']=[{k:t[k] for k in ('id','ix','iz')} for t in data['tiles']]
+    manifest['attribution']=ATTRIBUTION
     (folder/'index.json').write_text(json.dumps(manifest),encoding='utf-8')
     for t in data['tiles']:(folder/(t['id']+'.json')).write_text(json.dumps(t,separators=(',',':')),encoding='utf-8')
-    index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':data['attribution']}
+    index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':ATTRIBUTION}
     return True
 
 

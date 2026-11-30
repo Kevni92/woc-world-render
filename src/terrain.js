@@ -17,6 +17,8 @@ export class TerrainField {
   for(const y of values){this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}
   this.tiles.set(t.id,{...t,values});return this;
  }
+ removeTile(id){const removed=this.tiles.delete(id);if(removed){this.min=Infinity;this.max=-Infinity;for(const t of this.tiles.values())for(const y of t.values){this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}}return removed;}
+ requiredTiles(chunk){const ids=new Set(),size=this.size;for(const f of [...chunk.features,...(chunk.context??[])]){let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;const visit=c=>{if(typeof c[0]==='number'){x=Math.min(x,c[0]);z=Math.min(z,c[1]);X=Math.max(X,c[0]);Z=Math.max(Z,c[1]);}else for(const v of c)visit(v);};visit(f.geometry.coordinates);if(!finite(x))continue;for(let i=Math.floor(x/size);i<=Math.max(Math.floor(x/size),Math.ceil(X/size)-1);i++)for(let j=Math.floor(z/size);j<=Math.max(Math.floor(z/size),Math.ceil(Z/size)-1);j++)ids.add(`t_${i}_${j}`);}for(const id of ids)if(!this.tiles.has(id))throw Error('Missing terrain dependency '+id+' for '+chunk.id);return ids;}
  getTile(ix,iz){return this.tiles.get(`t_${ix}_${iz}`);}
  height(x,z){
   const ix=Math.floor(x/this.size),iz=Math.floor(z/this.size);

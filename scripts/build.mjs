@@ -29,6 +29,6 @@ const region=JSON.parse(await readFile(resolve(root,'demo-region.json'),'utf8'))
 if(manifest.name!==region.name||manifest.source!==region.source||manifest.projection!==region.projection||JSON.stringify(manifest.bboxWgs84)!==JSON.stringify(region.bboxWgs84)||manifest.coastal!==(region.coastal??true))throw Error('OSM-Snapshot passt nicht zur Demo-Region. Zuerst python scripts/demo_dataset.py build ausführen (oder prepare für neue Daten).');
 const snapshot=JSON.parse(await readFile(resolve(root,region.snapshotPbf.replace(/\.pbf$/,'.manifest.json')),'utf8'));
 if(manifest.snapshotSha256!==snapshot.snapshotSha256||!manifest.snapshotSha256)throw Error('Generierte Chunks passen nicht zum PBF-Snapshot. Python scripts/demo_dataset.py build ausführen.');
-if(region.terrain){let present=true;try{await access(resolve(root,region.terrain.snapshot));}catch{present=false;}if(present!==Boolean(manifest.terrain))throw Error('Terrain-Snapshot und generierte Chunks stimmen nicht überein. Dataset build ausführen.');}
+if(region.terrain){let present=true;try{await access(resolve(root,region.terrain.snapshot));}catch{present=false;}if(!present||!manifest.terrain||createHash('sha256').update(await readFile(resolve(root,region.terrain.snapshot))).digest('hex')!==manifest.terrain.snapshotSha256)throw Error('Terrain-Snapshot und generierte Chunks stimmen nicht überein. Dataset build ausführen.');}
 await cp(resolve(root,'demo-data'),resolve(dist,'demo-data'),{recursive:true});
 await writeFile(resolve(dist,'.nojekyll'),'');console.log('Static demo ready in dist/');

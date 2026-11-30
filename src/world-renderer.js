@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+export {TerrainField,loadTerrain} from './terrain.js';
 import {roadRank,grade,minorRoad,roadLevels,projectOnRoad,motorRoad,crossingType,lanePlan,turnArrows,signalApproaches} from './road-layout.js';
 import {prepareRoadNetwork,buildRoadSurfaces,isPath,inside,corridor,intersect} from './road-network.js';
 import {buildCrossings,crossingPaint} from './crossing-builder.js';
@@ -48,7 +49,8 @@ export class WorldRenderer {
  }
  heightAt(x,z){return this.terrain?.height(x,z)??0;}
  addTerrainMesh(tile){const old=this.terrainMeshes.get(tile.id);if(old){old.geometry.dispose();old.removeFromParent();}const mesh=new THREE.Mesh(this.terrain.mesh(tile),this.materials.ground);mesh.receiveShadow=true;this.root.add(mesh);this.terrainMeshes.set(tile.id,mesh);}
- setTerrainTile(tile){if(!this.terrain)throw Error('Terrain field not configured');this.terrain.setTile(tile);this.addTerrainMesh(this.terrain.tiles.get(tile.id));}
+ setTerrainTile(tile){if(!this.terrain)throw Error('Terrain field not configured');const current=this.terrain.tiles.get(tile.id);if(current){if(current.samplesDm.length!==tile.samplesDm?.length||current.samplesDm.some((v,i)=>v!==tile.samplesDm[i]))throw Error('Terrain tiles are immutable while loaded');return;}this.terrain.setTile(tile);this.addTerrainMesh(this.terrain.tiles.get(tile.id));}
+ removeTerrainTile(id){if(!this.terrain)return false;for(const c of this.chunks.values())if(c.terrainDependencies?.has(id))throw Error('Terrain tile is still in use: '+id);const mesh=this.terrainMeshes.get(id);if(mesh){mesh.geometry.dispose();mesh.removeFromParent();this.terrainMeshes.delete(id);}return this.terrain.removeTile(id);}
  setVisualSettings(settings){
   const prev=this.config.theme,next=applyVisualSettings(this.config,settings),t=next.theme;this.config=next;
   if(['markWidthM','markDashM','markGapM'].some(k=>prev[k]!==t[k]))for(const c of this.chunks.values())c.rebuildMarkings(t);
@@ -62,7 +64,7 @@ export class WorldRenderer {
  updateBuildingPalette(){const t=this.config.theme,k=this.night?0:1,blend=smooth(this.span,t.buildingOverviewStartM??500,t.buildingOverviewFullM??2200),target=new THREE.Color(t[this.night?'buildingOverviewNight':'buildingOverviewDay']??(this.night?'#a1aaa8':'#b8b9b1'));for(const [id,p] of Object.entries(this.config.profiles))if(p.family==='building'){const m=this.materials[id];m.color.set(this.colors[id][k]).lerp(target,blend*.8);m.emissive.set(target);m.emissiveIntensity=blend*(this.night?.18:.08);}}
  updateRoadPalette(){const t=this.config.theme,k=this.night?0:1,blend=smooth(this.span,t.roadOverviewStartM??450,t.roadOverviewFullM??2300);for(const r of this.roadColors)this.materials[r.id].color.copy(r.near[k]).lerp(r.far[k],blend);}
  setChunk(chunk){validateChunk(chunk,this.frameId);for(const f of chunk.features){const owner=this.owners.get(f.id);if(owner!==undefined&&owner!==chunk.id)throw Error(`Feature ${f.id} belongs to ${owner}, not ${chunk.id}`);}
-  const group=new THREE.Group();group.name=chunk.id;let built;try{built=this.compile(chunk,group);}catch(e){disposeGroup(group);throw e;}this.removeChunk(chunk.id);this.root.add(group);this.chunks.set(chunk.id,built);this.businessRoofEffects.attach(chunk.id,built.groups.structures,this.businessRoofMaterials);for(const f of chunk.features)this.owners.set(f.id,chunk.id);this.applyLod(built);this.businessDirty=true;this.refreshBusinesses();return built.stats;
+  const terrainDependencies=this.terrain?.requiredTiles(chunk);const group=new THREE.Group();group.name=chunk.id;let built;try{built=this.compile(chunk,group);built.terrainDependencies=terrainDependencies;}catch(e){disposeGroup(group);throw e;}this.removeChunk(chunk.id);this.root.add(group);this.chunks.set(chunk.id,built);this.businessRoofEffects.attach(chunk.id,built.groups.structures,this.businessRoofMaterials);for(const f of chunk.features)this.owners.set(f.id,chunk.id);this.applyLod(built);this.businessDirty=true;this.refreshBusinesses();return built.stats;
  }
  removeChunk(id){const c=this.chunks.get(id);if(!c)return false;for(const fid of c.ids)this.owners.delete(fid);this.businessRoofEffects.detach(id);disposeGroup(c.group);this.chunks.delete(id);this.businessDirty=true;this.refreshBusinesses();return true;}
  compile(chunk,group){

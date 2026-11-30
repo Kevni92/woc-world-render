@@ -3,7 +3,8 @@ export type XZ = [number, number];
 export type Geometry = {type:'Point';coordinates:XZ}|{type:'MultiPoint'|'LineString';coordinates:XZ[]}|{type:'MultiLineString'|'Polygon';coordinates:XZ[][]}|{type:'MultiPolygon';coordinates:XZ[][][]};
 export interface TerrainTile {version:1;frameId:string;id:string;ix:number;iz:number;samplesDm:number[]}
 export interface TerrainManifest {version:1;frameId:string;stepM:number;cellsPerTile:number;referenceM:number;tiles:{id:string;ix:number;iz:number}[]}
-export class TerrainField {constructor(manifest:TerrainManifest,options:{frameId:string;scale?:number});setTile(tile:TerrainTile):this;height(x:number,z:number):number;}
+export class TerrainField {constructor(manifest:TerrainManifest,options:{frameId:string;scale?:number});setTile(tile:TerrainTile):this;removeTile(id:string):boolean;height(x:number,z:number):number;}
+export function loadTerrain(base:string|URL,frameId:string,scale?:number,fetcher?:typeof fetch):Promise<TerrainField>;
 export interface WorldFeature {id:string;tags:Record<string,string>;geometry:Geometry}
 export interface WorldChunk {version:1;id:string;frameId:string;features:WorldFeature[];context?:WorldFeature[]}
 export interface RenderProfile {family:'road'|'building'|'area'|'tree'|'water'|'prop'|'transit'|'business';night:string;day:string;[key:string]:unknown}
@@ -17,6 +18,7 @@ export class WorldRenderer {
  readonly root:Group;
  heightAt(x:number,z:number):number;
  setTerrainTile(tile:TerrainTile):void;
+ removeTerrainTile(id:string):boolean;
  setChunk(chunk:WorldChunk):ChunkStats;
  removeChunk(id:string):boolean;
  setNight(night:boolean):void;
