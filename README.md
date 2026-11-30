@@ -57,7 +57,7 @@ Alle Koordinaten sind `[x,z]` in **Metern**, x nach Osten, z nach Süden. Ein ge
 
 **Ownership:** ein Feature wird vollständig genau einem Chunk zugeordnet. Große Features können über Chunkgrenzen reichen. Der Index muss reale Feature-Bounds liefern, damit sie bei räumlicher Auswahl nicht verschwinden. `context` enthält optionale nicht gerenderte Nachbarfeatures für Platzierung/Vermeidung von Straßen/Gebäuden/Wasser, nicht doppelte renderbare IDs. Die Bibliothek verweigert doppelte Ownership, Frame-Mismatch und invalide Ringe. `setChunk` ersetzt einen bereits geladenen Chunk; `removeChunk` gibt Chunk-Geometrien und Instanzdaten frei; `dispose` auch gemeinsame Materialien und Texturen. Es werden keine Datenbankzugriffe aus Three.js ausgelöst.
 
-Die Demo lädt alle Chunks ihres begrenzten Kartenausschnitts; viewportbasiertes Streaming, Request-Scheduling, Frustum-/Distanzselektion der Chunks und Speichermessungen sind nächste Integrationsschritte. Es gibt keine Framezeit-Garantie für große Karten.
+Die Demo lädt Detail-Chunks und Terrain abhängig vom Viewport. Der Host steuert Scheduling und Ressourcen; Worker-Kompilierung und vollständige Speicherlimits folgen separat. Es gibt keine Framezeit-Garantie für große Karten.
 
 ## Grafik
 

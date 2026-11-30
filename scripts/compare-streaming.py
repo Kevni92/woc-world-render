@@ -9,13 +9,15 @@ rows=[
  ('Initial settled ms',round(x['readyMs']),round(y['initialSettledMs'])),
  ('Initial vector chunks',len({d['id'] for d in x['downloads']}),len(y['initialRequestedChunks'])),
  ('Initial vector bytes',total(x,'bytes'),y['initialVectorBytes']),
- ('Terrain tiles requested',64,y['initialTerrainTiles']),
+ ('Fine terrain tiles requested',64,y['initialTerrainTiles']),
+ ('Compact overview/catalog/terrain metadata bytes','n/a',sum(d['bytes'] for d in y.get('assets',[]) if not d['path'].startswith('terrain/t_'))),
+ ('Initial terrain downloaded bytes','n/a',sum(d['bytes'] for d in y.get('assets',[]) if d['path'].startswith('terrain/t_'))),
  ('Geometry buffer estimate bytes at first ready',x['geometryBufferBytesEstimate'],y['geometryBufferBytesEstimate']),
 ]
 for label,key in [('p50 compile ms','p50'),('p95 compile ms','p95'),('Max compile ms','max')]:
     rows.append((label,round(x['compileSummary'][key]),round(y['compileSummary'][key])))
 for i,label in enumerate(('initial','minimap-pan','station')):
-    for k in ('intervalMs','calls','triangles'):
+    for k in ('intervalMs','calls','triangles','geometries','textures'):
         def med(d):
             v=[f[k] for f in d['cameraRoute'][i]['frames'] if f.get(k) is not None]
             return round(statistics.median(v),2) if v else 'n/a'

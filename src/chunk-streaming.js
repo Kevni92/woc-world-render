@@ -56,7 +56,7 @@ export class ChunkStreamingController {
    if(this.current(e)){e.error=String(error);this.setState(e,'failed');if(e.tries<this.maxRetries){const delay=this.retryMs*2**(e.tries-1);setTimeout(()=>{if(this.current(e)&&e.state==='failed'){this.setState(e,'queued');this.pump();}},delay);}}
   }finally{release?.();this.active--;this.trim();this.pump();}
  }
- stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,compiling:0,ready:0,failed:0};for(const e of this.entries.values())states[e.state]++;return {...states,desired:this.desired.size,active:this.active,settled:[...this.desired.keys()].every(id=>['ready','failed'].includes(this.entries.get(id)?.state)),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.state==='ready').map(([id])=>id)};}
+ stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,compiling:0,ready:0,failed:0};for(const e of this.entries.values())states[e.state]++;return {...states,desired:this.desired.size,active:this.active,settled:[...this.desired.keys()].every(id=>{const e=this.entries.get(id);return e?.state==='ready'||e?.state==='failed'&&e.tries>=this.maxRetries;}),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.state==='ready').map(([id])=>id)};}
  dispose(){this.closed=true;this.desired.clear();for(const [id,e] of this.entries){if(e.state==='ready')this.evict(id,e);else e.abort?.abort();}this.entries.clear();}
 }
 

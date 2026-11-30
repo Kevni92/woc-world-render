@@ -71,8 +71,8 @@ export class TerrainField {
  raycast(ray){
   if(!this.tiles.size||Math.abs(ray.direction.y)<eps)return null;
   let a=(this.max+1-ray.origin.y)/ray.direction.y,b=(this.min-1-ray.origin.y)/ray.direction.y;if(a>b)[a,b]=[b,a];a=Math.max(0,a);if(b<a)return null;
-  const v=new THREE.Vector3(),f=t=>{ray.at(t,v);return v.y-this.height(v.x,v.z);};
-  const step=Math.max(.5,this.step/2),n=Math.max(1,Math.ceil((b-a)/step));let prev=a,p=f(a);for(let i=1;i<=n;i++){const t=a+(b-a)*i/n,q=f(t);if(p*q<=0){let l=prev,h=t;for(let j=0;j<20;j++){const m=(l+h)/2;if(f(l)*f(m)<=0)h=m;else l=m;}const hit=ray.at((l+h)/2,new THREE.Vector3());if(this.hasCoverage(hit.x,hit.z))return hit;return null;}prev=t;p=q;}return null;
+  const v=new THREE.Vector3(),f=t=>{ray.at(t,v);return this.hasCoverage(v.x,v.z)?v.y-this.height(v.x,v.z):null;};
+  const step=Math.max(.5,this.step/2),n=Math.max(1,Math.ceil((b-a)/step));let prev=a,p=f(a);for(let i=1;i<=n;i++){const t=a+(b-a)*i/n,q=f(t);if(p!==null&&q!==null&&p*q<=0){let l=prev,h=t;for(let j=0;j<20;j++){const m=(l+h)/2,fl=f(l),fm=f(m);if(fl===null||fm===null)break;if(fl*fm<=0)h=m;else l=m;}const hit=ray.at((l+h)/2,new THREE.Vector3());if(this.hasCoverage(hit.x,hit.z))return hit;return null;}prev=t;p=q;}return null;
  }
 }
 export async function loadTerrain(base,frameId,scale=.5,fetcher=(url,options)=>globalThis.fetch(url,options)){
