@@ -65,6 +65,8 @@ try:
         page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' and ('Shader Error' in msg.text or 'VALIDATE_STATUS' in msg.text) else None)
         preview = f'preview-{module_dir[4:]}.html'
         assert (root / preview).is_file(), 'Unique preview entrypoint missing'
+        network = []
+        page.on('request', lambda request: network.append(request.url))
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/{preview}', wait_until='domcontentloaded', timeout=60000)
         def wait_for_map():
             page.wait_for_function("""() => {
@@ -77,17 +79,31 @@ try:
             assert page.locator('#dataset').count() == 0
             assert int(page.locator('#chunks').inner_text()) > 0
             assert page.locator('canvas').count() > 0
-            print('Full browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
+            print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
+        page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
         startup = page.evaluate("window.wocPerformance")
         assert startup['firstMapMs'] <= startup['readyMs']
-        assert startup['ownedFeatures'] == sum(c['featureCount'] for c in manifest['chunks'])
-        assert startup['vectorBytes'] == sum(c['sizeBytes'] for c in manifest['chunks'])
+        assert 0 < startup['ownedFeatures'] < sum(c['featureCount'] for c in manifest['chunks'])
+        assert startup['initialVectorBytes'] < sum(c['sizeBytes'] for c in manifest['chunks'])
+        assert 0 < len(startup['initialRequestedChunks']) < len(manifest['chunks'])
+        assert startup['streaming']['active'] <= 4
+        requested={url.rsplit('/',1)[-1] for url in network if re.search(r'/demo-data/c_-?\d+_-?\d+\.json$',url)}
+        assert 0 < len(requested) < len(manifest['chunks']), requested
+        selected={id+'.json' for s in startup['initialSelectionHistory'] for id in s['ids']}
+        assert requested <= selected, requested-selected
+        if manifest.get('terrain'):
+            total_tiles=len(json.loads((root/'demo-data/terrain/index.json').read_text())['tiles'])
+            assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
+        startup['networkTrace'] = network[:]
+        print('PERF-002 STARTUP '+json.dumps({k:startup[k] for k in ('firstMapMs','readyMs','inputReadyMs','initialSettledMs','initialRequestedChunks','initialTerrainTiles','initialVectorBytes','ownedFeatures','geometryBufferBytesEstimate')},separators=(',',':')),flush=True)
         camera_samples = []
         def sample(label):
             page.wait_for_timeout(500)
-            camera_samples.append({'label':label,'frames':page.evaluate("window.wocPerformance.frames.slice(-15)")})
-        sample('overview')
+            page.wait_for_function("window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active === 0",timeout=180000)
+            page.wait_for_timeout(500)
+            camera_samples.append({'label':label,'frames':page.evaluate("window.wocPerformance.frames.slice(-15)"),'streaming':page.evaluate("window.wocPerformance.streaming")})
+        sample('initial')
         mini = page.locator('#minimap')
         assert mini.is_visible()
         page.wait_for_function("document.getElementById('minimap').dataset.focus")
@@ -110,7 +126,7 @@ try:
         sample('station')
         if args.metrics:
             args.metrics.parent.mkdir(parents=True, exist_ok=True)
-            args.metrics.write_text(json.dumps({'startup':startup,'cameraRoute':camera_samples,'viewport':[900,600],'renderer':'Chromium SwiftShader (not mobile hardware)'},indent=2),encoding='utf-8')
+            args.metrics.write_text(json.dumps({'startup':startup,'cameraRoute':camera_samples,'networkTrace':network[:],'viewport':[900,600],'renderer':'Chromium SwiftShader (not mobile hardware)'},indent=2),encoding='utf-8')
         page.screenshot(path=str(root / 'transit-station-preview.png'), timeout=60000)
         print('Transit: station navigation and actual map screenshot verified', flush=True)
         selector = page.locator('#business-select')
@@ -186,6 +202,21 @@ try:
         print('Style editor: live minimap, JSON export/import, validation and reset verified', flush=True)
         assert not (root / 'legacy').exists()
         assert not (root / 'src/breakwater.js').exists()
+        # Camera controls and the category rail must not intercept each other.
+        for button in ('left','right','tilt','north','plus','minus'):
+            control = page.locator('#'+button)
+            assert control.evaluate("""el => {
+                const r=el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            }"""), 'Camera button obstructed: '+button
+        # Rotate and reverse immediately without waiting for vector loads.
+        page.locator('#left').click()
+        page.locator('#right').click()
+        page.locator('#angle').evaluate("el => {el.value=55;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+        page.wait_for_function("parseInt(document.getElementById('degrees').textContent) >= 50",timeout=30000)
+        page.locator('#overview').click()
+        page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
+        assert page.evaluate('window.wocPerformance.streaming.ready === 0')
         assert not errors, errors
         browser.close()
 finally:

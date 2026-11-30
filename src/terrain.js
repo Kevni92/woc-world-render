@@ -24,7 +24,9 @@ export class TerrainField {
   this.tiles.set(t.id,{...t,values});return this;
  }
  removeTile(id){const removed=this.tiles.delete(id);if(removed){this.min=Infinity;this.max=-Infinity;for(const t of this.tiles.values())for(const y of t.values){this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}}return removed;}
- requiredTiles(chunk){const ids=new Set(),size=this.size;for(const f of [...chunk.features,...(chunk.context??[])]){let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;const visit=c=>{if(typeof c[0]==='number'){x=Math.min(x,c[0]);z=Math.min(z,c[1]);X=Math.max(X,c[0]);Z=Math.max(Z,c[1]);}else for(const v of c)visit(v);};visit(f.geometry.coordinates);if(!finite(x))continue;for(let i=Math.floor(x/size);i<=Math.max(Math.floor(x/size),Math.ceil(X/size)-1);i++)for(let j=Math.floor(z/size);j<=Math.max(Math.floor(z/size),Math.ceil(Z/size)-1);j++)ids.add(`t_${i}_${j}`);}for(const id of ids)if(!this.tiles.has(id))throw Error('Missing terrain dependency '+id+' for '+chunk.id);return ids;}
+ tileIds(chunk,pad=0){const ids=new Set(),size=this.size;for(const f of [...chunk.features,...(chunk.context??[])]){let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;const visit=c=>{if(typeof c[0]==='number'){x=Math.min(x,c[0]);z=Math.min(z,c[1]);X=Math.max(X,c[0]);Z=Math.max(Z,c[1]);}else for(const v of c)visit(v);};visit(f.geometry.coordinates);if(!finite(x))continue;x-=pad;z-=pad;X+=pad;Z+=pad;for(let i=Math.floor(x/size);i<=Math.max(Math.floor(x/size),Math.ceil(X/size)-1);i++)for(let j=Math.floor(z/size);j<=Math.max(Math.floor(z/size),Math.ceil(Z/size)-1);j++)ids.add(`t_${i}_${j}`);}return ids;}
+ requiredTiles(chunk){const ids=this.tileIds(chunk);for(const id of ids)if(!this.tiles.has(id))throw Error('Missing terrain dependency '+id+' for '+chunk.id);return ids;}
+ hasCoverage(x,z){return this.tiles.has('t_'+Math.floor(x/this.size)+'_'+Math.floor(z/this.size));}
  setScale(scale){if(!validScale(scale))throw Error('Invalid terrain scale');if(scale===this.scale)return;this.scale=scale;this.min=Infinity;this.max=-Infinity;for(const t of this.tiles.values())for(let i=0;i<t.values.length;i++){const y=t.values[i]=(t.samplesDm[i]/10-this.reference)*scale;this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}}
  getTile(ix,iz){return this.tiles.get(`t_${ix}_${iz}`);}
  height(x,z,scale=this.scale){
@@ -33,7 +35,7 @@ export class TerrainField {
   if(!t&&Math.abs(x-ix*this.size)<eps)t=this.getTile(ix-1,iz);
   if(!t&&Math.abs(z-iz*this.size)<eps)t=this.getTile(ix,iz-1);
   if(!t&&Math.abs(x-ix*this.size)<eps&&Math.abs(z-iz*this.size)<eps)t=this.getTile(ix-1,iz-1);
-  if(!t)return 0; // outside loaded coverage, flat compatibility fallback
+  if(!t)return this.fallbackHeight?.(x,z,scale)??0; // coarse host fallback, or legacy flat
   const n=this.n,row=n+1,u=Math.max(0,Math.min(n,(x-t.ix*this.size)/this.step)),v=Math.max(0,Math.min(n,(z-t.iz*this.size)/this.step)),i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v)),a=u-i,b=v-j,k=j*row+i;
   const h=t.samplesDm, value=i=>(h[i]/10-this.reference)*scale,nw=value(k),ne=value(k+1),sw=value(k+row),se=value(k+row+1);
   // Same diagonal as ground mesh, not bilinear (no surface intersections).
@@ -69,8 +71,8 @@ export class TerrainField {
  raycast(ray){
   if(!this.tiles.size||Math.abs(ray.direction.y)<eps)return null;
   let a=(this.max+1-ray.origin.y)/ray.direction.y,b=(this.min-1-ray.origin.y)/ray.direction.y;if(a>b)[a,b]=[b,a];a=Math.max(0,a);if(b<a)return null;
-  const v=new THREE.Vector3(),f=t=>{ray.at(t,v);return v.y-this.height(v.x,v.z);};
-  const step=Math.max(.5,this.step/2),n=Math.max(1,Math.ceil((b-a)/step));let prev=a,p=f(a);for(let i=1;i<=n;i++){const t=a+(b-a)*i/n,q=f(t);if(p*q<=0){let l=prev,h=t;for(let j=0;j<20;j++){const m=(l+h)/2;if(f(l)*f(m)<=0)h=m;else l=m;}return ray.at((l+h)/2,new THREE.Vector3());}prev=t;p=q;}return null;
+  const v=new THREE.Vector3(),f=t=>{ray.at(t,v);return this.hasCoverage(v.x,v.z)?v.y-this.height(v.x,v.z):null;};
+  const step=Math.max(.5,this.step/2),n=Math.max(1,Math.ceil((b-a)/step));let prev=a,p=f(a);for(let i=1;i<=n;i++){const t=a+(b-a)*i/n,q=f(t);if(p!==null&&q!==null&&p*q<=0){let l=prev,h=t;for(let j=0;j<20;j++){const m=(l+h)/2,fl=f(l),fm=f(m);if(fl===null||fm===null)break;if(fl*fm<=0)h=m;else l=m;}const hit=ray.at((l+h)/2,new THREE.Vector3());if(this.hasCoverage(hit.x,hit.z))return hit;return null;}prev=t;p=q;}return null;
  }
 }
 export async function loadTerrain(base,frameId,scale=.5,fetcher=(url,options)=>globalThis.fetch(url,options)){

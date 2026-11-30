@@ -32,7 +32,7 @@ def tile_url(lat,lon):
 
 def grid(region):
     ox,oy,bounds,frame_id=frame(region)
-    cfg=region['terrain'];step=cfg['stepM'];size=region['chunkSizeM'];halo=cfg.get('haloM',2000)
+    cfg=region['terrain'];step=cfg['stepM'];size=cfg.get('tileSizeM',region['chunkSizeM']);halo=cfg.get('haloM',2000)
     if type(step) is not int or step<25 or step>200 or size%step or not 0<=halo<=10000:
         raise ValueError('Terrain step must divide chunk size; invalid halo')
     ix0,iz0=math.floor((bounds[0]-halo)/size),math.floor((bounds[1]-halo)/size)
@@ -116,6 +116,15 @@ def publish(region,index,output):
     manifest['attribution']=ATTRIBUTION
     (folder/'index.json').write_text(json.dumps(manifest),encoding='utf-8')
     for t in data['tiles']:(folder/(t['id']+'.json')).write_text(json.dumps(t,separators=(',',':')),encoding='utf-8')
+    # Coarse overview: exact tile borders, 250 m interior samples, no generated meshes.
+    stride=5 if n%5==0 else 1
+    coarse={'version':1,'frameId':frame_id,'stepM':step,'cellsPerTile':n,'stride':stride,'referenceM':data['referenceM'],'tiles':[]}
+    for t in data['tiles']:
+        h=t['samplesDm'];row=n+1
+        coarse['tiles'].append({'id':t['id'],'ix':t['ix'],'iz':t['iz'],
+            'grid':[h[j*row+i] for j in range(0,n+1,stride) for i in range(0,n+1,stride)],
+            'north':h[:row],'south':h[n*row:],'west':[h[j*row] for j in range(row)],'east':[h[j*row+n] for j in range(row)]})
+    (folder/'coarse.json').write_text(json.dumps(coarse,separators=(',',':')),encoding='utf-8')
     index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':ATTRIBUTION}
     return True
 
