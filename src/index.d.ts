@@ -12,6 +12,7 @@ export class WorldRenderer {
  setChunk(chunk:WorldChunk):ChunkStats;
  removeChunk(id:string):boolean;
  setNight(night:boolean):void;
+ setVisualSettings(settings:{version:1;theme?:Record<string,string|number>;profiles?:Record<string,Record<string,string>>}):void;
  update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean}):void;
  getStats():{chunks:number;features:number;details:({id:string}&ChunkStats)[]};
  dispose():void;

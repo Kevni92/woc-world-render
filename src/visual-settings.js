@@ -1,0 +1,37 @@
+// Versioned visual-only settings. Geometry, OSM rules and chunk ownership are not editable here.
+export const SETTINGS_KEY='woc-world-render.visual.v1';
+const color=(key,label,group)=>({key,label,group,type:'color'});
+const num=(key,label,group,min,max,step,fallback)=>({key,label,group,type:'number',min,max,step,fallback});
+export const themeFields=[
+ ...[['background','Hintergrund'],['ground','Grundboden'],['sidewalk','Gehweg'],['curb','Bordstein'],['window','Fenster'],['coastOuter','Küstensaum außen'],['coastInner','Küstensaum innen']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','basis'),color(k+'Day',l+' · Tag','basis')]),
+ ...[['skyLight','Himmelslicht'],['groundLight','Bodenlicht'],['sunLight','Sonnenlicht']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','licht'),color(k+'Day',l+' · Tag','licht')]),
+ color('lampColor','Lampenfarbe','licht'),
+ num('skyIntensityNight','Himmelslicht · Nacht','licht',0,4,.05,1.65),num('skyIntensityDay','Himmelslicht · Tag','licht',0,4,.05,2.3),
+ num('sunIntensityNight','Sonnenlicht · Nacht','licht',0,5,.05,2),num('sunIntensityDay','Sonnenlicht · Tag','licht',0,5,.05,2.55),
+ num('exposureNight','Belichtung · Nacht','licht',.2,2.5,.05,1.12),num('exposureDay','Belichtung · Tag','licht',.2,2.5,.05,1.12),
+ num('lampEmission','Lampen-Leuchtkraft','effekte',0,4,.05,1.5),num('windowEmission','Fenster-Leuchtkraft','effekte',0,4,.05,1.2),num('lightPoolOpacity','Lichtinseln · Deckkraft','effekte',0,.8,.01,.31),
+ num('bloomStrength','Bloom · Stärke','effekte',0,2,.01,.4),num('bloomRadius','Bloom · Radius','effekte',0,1,.01,.6),num('bloomThreshold','Bloom · Schwelle','effekte',0,2,.01,.88),
+ num('cloudOpacityNight','Wolken · Nacht','effekte',0,.65,.01,.13),num('cloudOpacityDay','Wolken · Tag','effekte',0,.65,.01,.22),
+ ...[['treeSpanM','Bäume'],['windowSpanM','Fenster'],['lampSpanM','Laternen'],['signalSpanM','Ampeln'],['crossingSpanM','Zebrastreifen'],['markingSpanM','Straßenmarkierungen'],['fullHeightSpanM','Gebäude · volle Höhe'],['flatSpanM','Gebäude · flach'],['roadOverviewStartM','Straßen · Farbwechsel ab'],['roadOverviewFullM','Straßen · Übersicht ab'],['cloudStartM','Wolken · ab'],['cloudFullM','Wolken · voll']].map(([k,l])=>num(k,l+' (m)','lod',50,20000,50)),
+ num('poolSpanM','Lichtinseln (m)','lod',50,20000,50,2200)
+];
+const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const has=(x,k)=>Object.hasOwn(x,k);
+const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
+const profileKeys=p=>p.family==='road'?['night','day','overviewNight','overviewDay']:['night','day'];
+export function visualDefaults(config){
+ const theme={};for(const f of themeFields){const v=config.theme[f.key]??f.fallback;if(v!==undefined)theme[f.key]=v;}
+ const profiles={};for(const [id,p] of Object.entries(config.profiles)){profiles[id]={};for(const k of profileKeys(p))profiles[id][k]=p[k]??p[k==='overviewNight'?'night':'day'];}
+ return {version:1,theme,profiles};
+}
+function checkKeys(obj,allowed,label){if(!plain(obj))throw Error(label+' muss ein Objekt sein.');for(const k of Object.keys(obj))if(!allowed.includes(k))throw Error(label+': unbekanntes Feld '+k);}
+export function normalizeVisualSettings(config,input){
+ const result=visualDefaults(config);checkKeys(input,['version','theme','profiles'],'Einstellungen');if(input.version!==1)throw Error('Nicht unterstützte Einstellungs-Version.');
+ const theme=input.theme??{};checkKeys(theme,Object.keys(result.theme),'Theme');
+ for(const [k,v] of Object.entries(theme)){const f=themeFields.find(x=>x.key===k);if(f.type==='color'?!hex(v):typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Ungültiger Wert: '+k);result.theme[k]=f.type==='color'?v.toLowerCase():v;}
+ const profiles=input.profiles??{};checkKeys(profiles,Object.keys(result.profiles),'Profile');
+ for(const [id,p] of Object.entries(profiles)){checkKeys(p,Object.keys(result.profiles[id]),id);for(const [k,v] of Object.entries(p)){if(!hex(v))throw Error('Ungültige Farbe: '+id+'.'+k);result.profiles[id][k]=v.toLowerCase();}}
+ for(const [a,b] of [['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
+ return result;
+}
+export function applyVisualSettings(config,input){const s=normalizeVisualSettings(config,input);const next={...config,theme:{...config.theme,...s.theme},profiles:{}};for(const [id,p] of Object.entries(config.profiles))next.profiles[id]={...p,...s.profiles[id]};return next;}

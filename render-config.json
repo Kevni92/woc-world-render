@@ -5,8 +5,8 @@
   "theme": {
     "backgroundNight": "#0d1820",
     "backgroundDay": "#d9d3bf",
-    "groundNight": "#263427",
-    "groundDay": "#dcd2b0",
+    "groundNight": "#30392d",
+    "groundDay": "#c5c9a7",
     "sidewalkNight": "#4a504c",
     "sidewalkDay": "#d8d2c6",
     "curbNight": "#353934",
@@ -35,7 +35,22 @@
     "coastOuterNight": "#174b5a",
     "coastOuterDay": "#65b1bd",
     "coastInnerNight": "#327984",
-    "coastInnerDay": "#91cbd0"
+    "coastInnerDay": "#91cbd0",
+    "skyIntensityNight": 1.65,
+    "skyIntensityDay": 2.3,
+    "sunIntensityNight": 2,
+    "sunIntensityDay": 2.55,
+    "exposureNight": 1.12,
+    "exposureDay": 1.12,
+    "lampEmission": 1.5,
+    "windowEmission": 1.2,
+    "lightPoolOpacity": 0.31,
+    "bloomStrength": 0.4,
+    "bloomRadius": 0.6,
+    "bloomThreshold": 0.88,
+    "cloudOpacityNight": 0.13,
+    "cloudOpacityDay": 0.22,
+    "poolSpanM": 2200
   },
   "profiles": {
     "road.arterial": {
@@ -197,29 +212,29 @@
     },
     "area.orchard": {
       "family": "area",
-      "night": "#49603a",
-      "day": "#8fa96a",
+      "night": "#44563a",
+      "day": "#a0b681",
       "treeSpacingM": 16,
       "treeProfile": "tree.broadleaf"
     },
     "area.grass": {
       "family": "area",
-      "night": "#4b613c",
-      "day": "#b4c77d",
+      "night": "#46563a",
+      "day": "#b0c28b",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.farm": {
       "family": "area",
-      "night": "#5e5039",
-      "day": "#d6c08f",
+      "night": "#3e4737",
+      "day": "#b8c098",
       "treeSpacingM": 0,
       "treeProfile": null
     },
     "area.scrub": {
       "family": "area",
-      "night": "#4e5e39",
-      "day": "#92a867",
+      "night": "#45523a",
+      "day": "#9daa78",
       "treeSpacingM": 0,
       "treeProfile": null
     },
@@ -350,8 +365,8 @@
     },
     "area.vineyard": {
       "family": "area",
-      "night": "#5d5a3d",
-      "day": "#b2aa76",
+      "night": "#46503a",
+      "day": "#b4bf93",
       "treeSpacingM": 0,
       "treeProfile": null
     }

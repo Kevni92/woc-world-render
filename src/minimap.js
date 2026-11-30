@@ -24,10 +24,11 @@ export class Minimap {
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas);this.resize();
  }
  resize(){const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dpr=Math.min(globalThis.devicePixelRatio||1,2);if(w<20||h<20||w===this.width&&h===this.height&&dpr===this.dpr)return;this.width=w;this.height=h;this.dpr=dpr;this.canvas.width=this.cache.width=Math.round(w*dpr);this.canvas.height=this.cache.height=Math.round(h*dpr);this.fit=fitMinimap(this.bounds,w,h);this.rebuild();}
+ setVisualConfig(config){this.config=config;if(this.fit)this.rebuild();}
  setNight(night){if(this.night===night)return;this.night=night;if(this.fit)this.rebuild();}
  trace(ctx,path,closed=false){for(let i=0;i<path.length;i++){const [x,y]=this.fit.toPixel(path[i]);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}if(closed)ctx.closePath();}
  rebuild(){const c=this.base,f=this.fit,t=this.config.theme;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=this.night?t.backgroundNight:t.backgroundDay;c.fillRect(0,0,this.width,this.height);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();c.fillStyle=this.night?t.groundNight:t.groundDay;c.fillRect(f.left,f.top,f.width,f.height);
-  for(const {f:feature,p} of this.features){const g=feature.geometry,color=this.night?p.night:p.day;c.fillStyle=color;c.strokeStyle=color;c.lineJoin=c.lineCap='round';for(const polygon of rings(g)){c.beginPath();for(const ring of polygon)this.trace(c,ring,true);c.fill('evenodd');}
+  for(const {f:feature,p:original} of this.features){const p={...this.config.profiles[original.id],id:original.id};const g=feature.geometry,color=this.night?p.night:p.day;c.fillStyle=color;c.strokeStyle=color;c.lineJoin=c.lineCap='round';for(const polygon of rings(g)){c.beginPath();for(const ring of polygon)this.trace(c,ring,true);c.fill('evenodd');}
    if(p.family==='road'){if(feature.tags.tunnel==='yes'||Number(feature.tags.layer)<0)continue;const road=roadStyle(feature.tags,p);c.strokeStyle=(this.night?p.overviewNight:p.overviewDay)??color;c.lineWidth=Math.max(p.id==='road.arterial'?1.1:p.id==='road.collector'?.75:.3,road.widthM*f.scale);}else c.lineWidth=Math.max(.6,(p.widthM||2)*f.scale);
    for(const line of lines(g)){c.beginPath();this.trace(c,line);c.stroke();}
   }c.restore();this.lastKey=null;this.paint();

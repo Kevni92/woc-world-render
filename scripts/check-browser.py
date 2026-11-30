@@ -88,6 +88,32 @@ try:
         page.locator('#day').click()
         assert page.locator('#day').evaluate("(el) => el.classList.contains('active')")
         print('Minimap: lower right, pointer navigation, keyboard navigation and day switch verified', flush=True)
+        page.locator('#open-style').click()
+        assert page.locator('#style-editor').is_visible()
+        farm = page.locator('[data-value="profiles.area.farm.day"]')
+        original = farm.input_value()
+        before_style = mini.evaluate("(c) => c.toDataURL()")
+        farm.fill('#81966a')
+        farm.press('Enter')
+        assert farm.input_value() == '#81966a'
+        assert mini.evaluate("(c) => c.toDataURL()") != before_style, 'Minimap did not update'
+        with page.expect_download() as info:
+            page.locator('#style-export').click()
+        exported = json.loads(Path(info.value.path()).read_text(encoding='utf-8'))
+        assert exported['version'] == 1 and exported['profiles']['area.farm']['day'] == '#81966a'
+        exported['profiles']['area.farm']['day'] = '#a1b280'
+        page.locator('#style-file').set_input_files({'name':'style.json','mimeType':'application/json','buffer':json.dumps(exported).encode()})
+        page.wait_for_function("document.querySelector('[data-value=\\\"profiles.area.farm.day\\\"]').value === '#a1b280'")
+        saved = page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1'))")
+        assert saved['profiles']['area.farm']['day'] == '#a1b280'
+        page.locator('#style-file').set_input_files({'name':'invalid.json','mimeType':'application/json','buffer':b'{"version":2}'})
+        page.wait_for_function("document.getElementById('style-status').textContent.includes('abgelehnt')")
+        assert farm.input_value() == '#a1b280'
+        page.locator('#style-reset').click()
+        assert farm.input_value() == original
+        page.locator('#close-style').click()
+        assert page.locator('#style-editor').is_hidden()
+        print('Style editor: live minimap, JSON export/import, validation and reset verified', flush=True)
         assert not (root / 'legacy').exists()
         assert not (root / 'src/breakwater.js').exists()
         assert not errors, errors

@@ -9,6 +9,14 @@ Abstrakter, eigenständiger Three.js-Kartenrenderer für Project WOC. Er erhält
 - Maus: Scrollen zum Zoomen, links ziehen zum Verschieben, rechts ziehen zum Drehen/Neigen. Schalter für Tag/Nacht, Bloom und Wolken. Die Minimap rechts unten bleibt nach Norden ausgerichtet, zeigt den aktuellen auf den Boden projizierten Kameraausschnitt und erlaubt Navigation per Klick, Ziehen oder Pfeiltasten. Ihre 2D-Grundkarte wird aus denselben OSM-Chunks und Klassifizierungsregeln aufgebaut und bei Größen- oder Tag/Nacht-Wechsel neu gezeichnet; nur der Kameraindikator wird dynamisch aktualisiert.
 - Die Demo verwendet lokale, versionierte Three.js-Module (kein CDN zur Laufzeit). Kein PostGIS-Zugang und keine Zugangsdaten im Browser.
 
+## Live Style Editor
+
+Über **Stil bearbeiten** öffnet sich links ein nicht-modaler Editor mit Kategorien für Grundfarben, Landflächen, Gewässer, Straßen, Gebäude, Vegetation, Infrastruktur, Beleuchtung, Effekte und LOD. Farbpicker und Hex-Felder sind getrennt nach Tag/Nacht, Straßen zusätzlich nach Nah-/Fernzoom. Belichtung, Lichtintensität, Bloom, Wolken, Leuchtkraft und Sichtbarkeitsgrenzen sind live einstellbar.
+
+Änderungen aktualisieren vorhandene Materialien, LOD und Minimap; keine Chunks werden neu geladen oder kompiliert. Die Einstellungen werden im lokalen Browser gespeichert. **JSON exportieren** erzeugt eine transportierbare `woc-visual-settings.json` (Schema `version: 1`, `theme`, `profiles`); **JSON importieren** validiert und übernimmt die Werte. **Standard** setzt die Werte aus `render-config.json` zurück. Ungültige Versionen, Werte und fremde Felder werden abgelehnt. Die Datei enthält absichtlich keine OSM-Regeln, Gebäudehöhen, Straßenbreiten oder andere Geometrieparameter. GitHub Pages bleibt statisch: lokale Änderungen werden nicht automatisch ins Git-Repository geschrieben. Ein Export kann jedoch ohne Neubau in einem anderen Browser importiert werden.
+
+Die Bibliothek bietet `WorldRenderer.setVisualSettings(settings)` für dieselbe visuelle Konfiguration, ohne DOM-Abhängigkeit. Kamera, Postprocessing und Szenenbeleuchtung werden weiterhin vom aufrufenden Viewer gesteuert.
+
 ## Bibliothek und Konfiguration
 
 `src/world-renderer.js` exportiert `WorldRenderer`. Die Anwendung besitzt die Three.js-Szene, Kamera, Beleuchtung, Renderloop und Postprocessing. Der Renderer besitzt die erzeugten Chunk-Gruppen und Materialien. `src/index.d.ts` beschreibt den JavaScript-Vertrag für TypeScript-Verbraucher (Three.js-Typen im Verbrauchsprojekt installieren). Ein PostGIS-Adapter benötigt nur einen HTTP-Dienst mit dem unten definierten Vertrag; `HttpChunkSource` lädt versionierte JSON-Chunks mit AbortSignal. Die tatsächliche WOC-Backend-API ist noch nicht angebunden.
