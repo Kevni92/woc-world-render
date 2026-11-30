@@ -91,7 +91,7 @@ export function createBuildingPlanner(environment,config={}){
   if(kind==='tower'&&!explicitHeight&&!explicitLevels)height=Math.max(height,t.man_made==='water_tower'?18:12);
   rise=clamp(rise,0,Math.max(0,height-1));if(roof==='flat')rise=0;
   if(kind==='tower'&&roof!=='flat'&&!explicitRoofHeight)rise=Math.min(height*.4,Math.max(1,Math.min(axes.length,axes.width)*1.25));
-  const result={kind,explicitRoof:!!t['roof:shape']||!!explicitRoofHeight,levels,heightM:height,baseM:height-rise,roofHeightM:rise,roof,roofLevels:roofLevels??(rise>=2.2?Math.max(1,Math.floor(rise/2.2)):0),axes,seed,rings,source:explicitHeight?'osm-height':explicitLevels?'osm-levels':'generated',nearby};
+  const result={kind,roofTags:{'roof:direction':t['roof:direction'],'roof:orientation':t['roof:orientation']},explicitRoof:!!t['roof:shape']||!!explicitRoofHeight,levels,heightM:height,baseM:height-rise,roofHeightM:rise,roof,roofLevels:roofLevels??(rise>=2.2?Math.max(1,Math.floor(rise/2.2)):0),axes,seed,rings,source:explicitHeight?'osm-height':explicitLevels?'osm-levels':'generated',nearby};
   plans.set(key,result);return result;
  };
  return {plan};

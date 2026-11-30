@@ -1,6 +1,7 @@
 // Roof surfaces are clipped to the actual triangulated footprint, including holes.
 // Piecewise planar height fields preserve ridge breaks without a straight-skeleton dependency.
 import {flat,triangles,inPolygon,segmentDistance} from './geometry.js';
+import {roofSegmentPlans} from './building-segments.js';
 const eps=1e-7;
 const dot=(q,d)=>q[0]*d[0]+q[1]*d[1];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -14,7 +15,7 @@ function sourceTriangles(rings){
  for(let i=0;i<pos.count;i+=3)result.push([0,1,2].map(j=>[pos.getX(i+j),pos.getZ(i+j)]));
  if(n!==g)n.dispose();g.dispose();return result;
 }
-function surfaces(rings,plan){
+function surfaces(rings,plan,outerRings=rings){
  const {axes,baseM:base,roofHeightM:rise,roof}=plan,{dir,n,loU,hiU,loV,hiV,length,width}=axes;
  const u=q=>dot(q,dir),v=q=>dot(q,n),w=Math.max(width,eps),l=Math.max(length,eps);
  let planes=[()=>0];
@@ -34,7 +35,7 @@ function surfaces(rings,plan){
   const a=ring[i-1],b=ring[i];if(dist(a,b)<eps)continue;
   const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],dx=b[0]-a[0],dz=b[1]-a[1],len=dist(a,b),left=[mid[0]-dz/len*.02,mid[1]+dx/len*.02],flip=inPolygon(left,rings);
   const ts=[0,1];for(let j=0;j<planes.length;j++)for(let k=j+1;k<planes.length;k++){const x=planes[j](a)-planes[k](a),y=planes[j](b)-planes[k](b);if(x*y<0)ts.push(x/(x-y));}
-  ts.sort((a,b)=>a-b);for(let j=1;j<ts.length;j++){if(ts[j]-ts[j-1]<eps)continue;const at=t=>[a[0]+dx*t,a[1]+dz*t],p=at(ts[j-1]),q=at(ts[j]);wall(wallV,p,q,0,height(p),0,height(q),flip);}
+  ts.sort((a,b)=>a-b);for(let j=1;j<ts.length;j++){if(ts[j]-ts[j-1]<eps)continue;const at=t=>[a[0]+dx*t,a[1]+dz*t],p=at(ts[j-1]),q=at(ts[j]);const mid=[(p[0]+q[0])/2,(p[1]+q[1])/2],external=outerRings===rings||outerRings.some(r=>r.slice(1).some((b,i)=>segmentDistance(mid,r[i],b)<.002));wall(wallV,p,q,external?0:base,height(p),external?0:base,height(q),flip);}
  }
  return {roofV,wallV};
 }
@@ -52,7 +53,8 @@ function churchTower(plan){
 export function buildingMesh(plan){
  const tower=plan.kind==='church'&&!plan.explicitRoof?churchTower(plan):null;
  const body=tower?{...plan,baseM:Math.min(plan.baseM,plan.heightM*.56),roofHeightM:Math.min(plan.roofHeightM,plan.heightM*.18)}:plan;
- const {roofV,wallV}=surfaces(plan.rings,body);
+ const segments=roofSegmentPlans(body),roofV=[],wallV=[];
+ for(const segment of segments){const mesh=surfaces(segment.rings,segment,plan.rings);for(const v of mesh.roofV)roofV.push(v);for(const v of mesh.wallV)wallV.push(v);}
  if(tower){const {q,corners,shoulder}=tower;for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4];wall(wallV,a,b,0,shoulder,0,shoulder);const s=area(a,b,q);for(const p of s>0?[a,q,b]:[a,b,q])roofV.push(p[0],p===q?plan.heightM:shoulder,p[1]);}}
- return {roof:triangles(roofV),walls:triangles(wallV),facadePlan:body};
+ return {roof:triangles(roofV),walls:triangles(wallV),facadePlan:segments.length===1?{...body,baseM:segments[0].baseM}:body,segments};
 }

@@ -73,7 +73,7 @@ export class WorldRenderer {
   const planner=createBuildingPlanner(environment,this.config),allFeatures=[...chunk.features,...(chunk.context??[])];
   const allBusinesses=layoutBusinesses(allFeatures,environment,allRoads,new Set(allFeatures.map(f=>f.id)),planner.plan).filter(b=>this.businessAssets[b.type]);
   const businesses=allBusinesses.filter(b=>ownedIds.has(b.id)),shopBuildings=new Set(allBusinesses.filter(b=>b.sign).map(b=>b.buildingId));
-  stats.buildingArchetypes={};stats.buildingRoofs={};stats.buildingDetails=0;
+  stats.buildingArchetypes={};stats.buildingRoofs={};stats.buildingDetails=0;stats.roofSegments=0;
   function blocked(q,radius=0){return rails.query(q,radius+3).some(r=>grade(r.f.tags)===0&&nearestSegment(q,r.line).d<radius+2)|| obstacle.query(q,radius).some(o=>inPolygon(q,o.rings)||o.rings.some(r=>r.slice(1).some((b,i)=>segmentDistance(q,r[i],b)<radius)))||roadIndex.query(q,radius).some(r=>nearestSegment(q,r.line).d<r.s.widthM/2+Math.max(r.s.leftM,r.s.rightM)+radius);}
   function addTree(q,id,seed,explicit=false,scale=1){
    const p=this.config.profiles[id];if(!p)return false;
@@ -152,7 +152,7 @@ export class WorldRenderer {
      const plan=planner.plan(f,part);if(!plan)continue;rendered=true;
      stats.buildingArchetypes[plan.kind]=(stats.buildingArchetypes[plan.kind]??0)+1;
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
-     const mesh=buildingMesh(plan);batches.structures.add(p.id,mesh.roof,f.id);batches.structures.add(p.id+'.wall',mesh.walls,f.id);
+     const mesh=buildingMesh(plan);stats.roofSegments+=mesh.segments.length;batches.structures.add(p.id,mesh.roof,f.id);batches.structures.add(p.id+'.wall',mesh.walls,f.id);
      const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
      if(f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){
       if(detail.material==='window'||detail.material==='litWindow')windows[detail.material==='litWindow'?1:0].push(detail);else details[detail.material].push(detail);
