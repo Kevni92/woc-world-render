@@ -17,8 +17,8 @@ const defaultYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 /** Host-controlled streaming. Pipeline slots include terrain acquisition and compile wait.
  * Ready entries may be retained up to maxReady; undesired jobs cannot mount. */
 export class ChunkStreamingController {
- constructor({index,load,prepare=async()=>()=>{},mount,unmount,onChange=()=>{},concurrency=4,maxReady=48,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
-  Object.assign(this,{index,load,prepare,mount,unmount,onChange,concurrency,maxReady,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
+ constructor({index,load,prepare=async()=>()=>{},mount,unmount,compile=null,mountQueue=null,onChange=()=>{},concurrency=4,maxReady=48,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
+  Object.assign(this,{index,load,prepare,mount,unmount,compile,mountQueue,onChange,concurrency,maxReady,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
  }
  update(visible,focus,{overview=false,forced=[]}={}){
   if(this.closed)return;
@@ -62,8 +62,10 @@ export class ChunkStreamingController {
   try{
    const chunk=await this.load(e.meta,{signal});if(!this.current(e))throw aborted();
    release=await this.prepare(chunk,signal);if(!this.current(e))throw aborted();this.setState(e,'prepared');
-   const job=this.compileTail.then(async()=>{await this.yieldFrame();if(!this.current(e))throw aborted();this.setState(e,'compiling');this.mount(chunk);e.release=release;release=null;this.setState(e,'ready');});
-   this.compileTail=job.catch(()=>{});await job;
+   const priority=()=>this.desired.get(e.meta.id)?.priority??Infinity;
+   const commit=result=>{if(!this.current(e))throw aborted();this.mount(chunk,result);e.release=release;release=null;this.setState(e,'ready');};
+   if(this.compile){this.setState(e,'compiling');const result=await this.compile(chunk,{signal,priority,generation:e.generation});if(!this.current(e))throw aborted();await this.mountQueue.enqueue(()=>commit(result),{signal,priority});}
+   else{const job=this.compileTail.then(async()=>{await this.yieldFrame();if(!this.current(e))throw aborted();this.setState(e,'compiling');commit(null);});this.compileTail=job.catch(()=>{});await job;}
   }catch(error){
    if(this.current(e)){e.error=String(error);this.setState(e,'failed');if(e.tries<this.maxRetries){const delay=this.retryMs*2**(e.tries-1);e.retryTimer=setTimeout(()=>{if(this.current(e)&&e.state==='failed'){this.setState(e,'queued');this.pump();}},delay);}}
   }finally{release?.();this.active--;this.pendingBytes-=bytes;this.trim();this.enforceBudget();this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();}

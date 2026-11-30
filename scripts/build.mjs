@@ -2,6 +2,7 @@ import {cp,mkdir,rm,readFile,writeFile,access,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {build as bundle} from 'esbuild';
 import {buildCatalog} from './build-catalog.mjs';
 import {validateChunkIndex} from '../src/chunk-index.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -13,9 +14,11 @@ await rm(dist,{recursive:true,force:true});await mkdir(dist,{recursive:true});
 for(const f of ['index.html','render-config.json','demo-region.json','src'])await cp(resolve(root,f),resolve(dist,f),{recursive:true});
 // A new module directory prevents cached ES modules from different releases mixing.
 const hash=createHash('sha256');
-for(const f of ['index.html','render-config.json','demo-region.json','package.json','scripts/build.mjs',...(await readdir(resolve(root,'src'))).sort().map(f=>'src/'+f)]){hash.update(f);hash.update(await readFile(resolve(root,f)));}
+async function hashPath(f){const entries=await readdir(resolve(root,f),{withFileTypes:true}).catch(e=>{if(e.code==='ENOTDIR')return null;throw e;});if(entries){for(const e of entries.sort((a,b)=>a.name.localeCompare(b.name)))await hashPath(f+'/'+e.name);}else{hash.update(f);hash.update(await readFile(resolve(root,f)));}}
+for(const f of ['index.html','render-config.json','demo-region.json','package.json','scripts/build.mjs','src'])await hashPath(f);
 const revision=/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA.slice(0,12):hash.digest('hex').slice(0,12);
 await cp(resolve(root,'src'),resolve(dist,'src-'+revision),{recursive:true});
+await bundle({entryPoints:[resolve(root,'src/chunk-worker.js')],outfile:resolve(dist,'src-'+revision,'chunk-worker.bundle.js'),bundle:true,format:'esm',platform:'browser',target:'es2022',legalComments:'inline'});
 const index=resolve(dist,'index.html');
 const html=await readFile(index,'utf8');
 if(!html.includes("./src/demo.js"))throw Error('Demo entrypoint missing');

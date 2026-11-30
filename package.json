@@ -29,7 +29,8 @@
   },
   "dependencies": {
     "three": "0.180.0",
-    "clipper-lib": "6.4.2"
+    "clipper-lib": "6.4.2",
+    "esbuild": "0.25.12"
   },
   "engines": {
     "node": ">=22"

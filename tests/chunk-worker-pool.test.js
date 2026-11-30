@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ChunkWorkerPool,FrameMountQueue,workerCount} from '../src/chunk-worker-pool.js';
+class Fake{
+ postMessage(m){if(m.type==='init')queueMicrotask(()=>this.onmessage?.({data:{type:'ready'}}));else if(m.type==='compile')this.job=m;}
+ result(){const {id,chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=this.job;this.onmessage?.({data:{type:'result',id,chunkId,generation,quality,configRevision,dataRevision,terrainRevision,payload:{chunkId,quality,geometryConfigHash:configRevision,dataRevision,terrainRevision},compileMs:1}});}
+ terminate(){this.terminated=true;}
+}
+const input=(id)=>({chunkId:id,generation:1,quality:'full',configRevision:'a',dataRevision:'b',terrainRevision:'flat'});
+const tick=()=>new Promise(r=>setImmediate(r));
+test('bounded pool, priority, cancellation, reuse and dispose',async()=>{const workers=[];const pool=new ChunkWorkerPool({size:1,maxQueue:3,createWorker:()=>{const w=new Fake();workers.push(w);return w;}});const a=pool.submit(input('a'));const c=new AbortController();const b=pool.submit(input('b'),{signal:c.signal,priority:()=>10});const d=pool.submit(input('d'),{priority:()=>1});await assert.rejects(pool.submit(input('overflow')),/queue full/);await tick();workers[0].result();await a;assert.equal(workers[0].job.chunkId,'d');c.abort();await assert.rejects(b,{name:'AbortError'});workers[0].result();await d;const e=pool.submit(input('e'));pool.dispose();await assert.rejects(e,{name:'AbortError'});assert.equal(workers[0].terminated,true);assert.equal(pool.stats().workers,0);});
+test('active cancellation terminates slot and stale result cannot mount',async()=>{const workers=[];const pool=new ChunkWorkerPool({size:1,createWorker:()=>{const w=new Fake();workers.push(w);return w;}});const c=new AbortController();const a=pool.submit(input('a'),{signal:c.signal});await tick();c.abort();await assert.rejects(a,{name:'AbortError'});assert.ok(workers[0].terminated);const b=pool.submit(input('b'));await tick();workers[1].onmessage({data:{type:'result',id:1}});assert.equal(pool.stats().active,1);workers[1].result();await b;pool.dispose();});
+test('timeout retry bounded',async()=>{const pool=new ChunkWorkerPool({size:1,timeoutMs:10,maxRetries:1,createWorker:()=>new Fake()});await assert.rejects(pool.submit(input('a')),/timeout/);assert.equal(pool.stats().retries,1);pool.dispose();});
+test('frame budget and priority',async()=>{let time=0;const queue=new FrameMountQueue({clock:()=>time});const order=[];const a=queue.enqueue(()=>order.push('a'),{priority:()=>2});const b=queue.enqueue(()=>{time+=5;order.push('b');},{priority:()=>1});queue.drain();await b;assert.deepEqual(order,['b']);assert.equal(queue.overruns,1);queue.drain();await a;assert.deepEqual(order,['b','a']);queue.dispose();assert.equal(workerCount({mobile:true,hardwareConcurrency:8}),2);assert.equal(workerCount({hardwareConcurrency:1}),1);});
