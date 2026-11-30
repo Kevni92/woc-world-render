@@ -83,6 +83,10 @@ try:
         wait_for_map()
         page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
         startup = page.evaluate("window.wocPerformance")
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            assert startup['workerMode'] == 'module' and startup['workers']['completed'] > 0, startup.get('workers')
+            assert all(c['worker'] for c in startup['compiles']), 'Unexpected synchronous compilation'
+            assert startup['workers']['peakActive'] <= 4
         assert startup['firstMapMs'] <= startup['readyMs']
         assert 0 < startup['ownedFeatures'] < sum(c['featureCount'] for c in manifest['chunks'])
         assert startup['initialVectorBytes'] < sum(c['sizeBytes'] for c in manifest['chunks'])
