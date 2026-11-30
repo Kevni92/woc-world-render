@@ -57,7 +57,10 @@
     "markWidthM": 0.12,
     "markDashM": 3,
     "markGapM": 6,
-    "yardDetailSpanM": 550
+    "yardDetailSpanM": 550,
+    "transitDetailSpanM": 650,
+    "transitStopSpanM": 1600,
+    "transitStationSpanM": 5000
   },
   "profiles": {
     "road.arterial": {
@@ -452,9 +455,178 @@
       "night": "#777b73",
       "day": "#a4a39a",
       "shape": "play_frame"
+    },
+    "transit.track": {
+      "family": "transit",
+      "night": "#777b7a",
+      "day": "#626967"
+    },
+    "transit.ballast": {
+      "family": "transit",
+      "night": "#4c504d",
+      "day": "#9b9990"
+    },
+    "transit.sleeper": {
+      "family": "transit",
+      "night": "#57554e",
+      "day": "#786f61"
+    },
+    "transit.platform": {
+      "family": "transit",
+      "night": "#737c78",
+      "day": "#a8afa8"
+    },
+    "transit.bus": {
+      "family": "transit",
+      "night": "#78aca0",
+      "day": "#438c80"
+    },
+    "transit.station": {
+      "family": "transit",
+      "night": "#88b2bb",
+      "day": "#46798a"
+    },
+    "transit.fixture": {
+      "family": "transit",
+      "night": "#6d7773",
+      "day": "#89918e"
+    },
+    "transit.crossing": {
+      "family": "transit",
+      "night": "#a5a39b",
+      "day": "#b5b4aa"
+    },
+    "transit.warning": {
+      "family": "transit",
+      "night": "#a66462",
+      "day": "#a74643"
+    },
+    "transit.bus_station": {
+      "family": "transit",
+      "night": "#54766e",
+      "day": "#7caaa0"
+    },
+    "transit.position": {
+      "family": "transit",
+      "night": "#78aca0",
+      "day": "#438c80"
     }
   },
   "rules": [
+    {
+      "profile": "transit.track",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "railway": [
+          "rail",
+          "light_rail",
+          "tram",
+          "narrow_gauge"
+        ]
+      }
+    },
+    {
+      "profile": "transit.crossing",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "railway": [
+          "level_crossing",
+          "crossing"
+        ]
+      }
+    },
+    {
+      "profile": "transit.platform",
+      "geometry": [
+        "point",
+        "line",
+        "polygon"
+      ],
+      "match": {
+        "railway": "platform"
+      }
+    },
+    {
+      "profile": "transit.platform",
+      "geometry": [
+        "point",
+        "line",
+        "polygon"
+      ],
+      "match": {
+        "public_transport": "platform",
+        "train": "yes"
+      }
+    },
+    {
+      "profile": "transit.station",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "railway": [
+          "station",
+          "halt"
+        ]
+      }
+    },
+    {
+      "profile": "transit.station",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "public_transport": "station",
+        "train": "yes"
+      }
+    },
+    {
+      "profile": "transit.bus_station",
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "match": {
+        "amenity": "bus_station"
+      }
+    },
+    {
+      "profile": "transit.bus",
+      "geometry": [
+        "point",
+        "line",
+        "polygon"
+      ],
+      "match": {
+        "highway": "bus_stop"
+      }
+    },
+    {
+      "profile": "transit.bus",
+      "geometry": [
+        "point",
+        "line",
+        "polygon"
+      ],
+      "match": {
+        "public_transport": "platform",
+        "bus": "yes"
+      }
+    },
+    {
+      "profile": "transit.position",
+      "geometry": [
+        "point"
+      ],
+      "match": {
+        "public_transport": "stop_position",
+        "bus": "yes"
+      }
+    },
     {
       "profile": "road.arterial",
       "geometry": [

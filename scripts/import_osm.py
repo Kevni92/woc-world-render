@@ -62,7 +62,21 @@ def sea_from_coast(bounds, coastlines):
     return unary_union(sea)
 
 
+def transit_kind(tags):
+    rail=tags.get('railway')
+    pt=tags.get('public_transport')
+    if rail in ('rail','light_rail','tram','narrow_gauge','station','halt','platform','level_crossing','crossing'):return rail
+    if tags.get('amenity')=='bus_station':return 'bus_station'
+    if tags.get('highway')=='bus_stop' or pt=='platform' and tags.get('bus')=='yes':return 'bus_platform'
+    if pt=='stop_position' and tags.get('bus')=='yes':return 'bus_position'
+    return None
+
+
 def wanted(tags, kind):
+    transit=transit_kind(tags)
+    if kind=='point' and transit in ('station','halt','level_crossing','crossing','bus_station','bus_platform','bus_position','platform'):return True
+    if kind=='line' and transit in ('rail','light_rail','tram','narrow_gauge','platform','bus_platform') and tags.get('area')!='yes':return True
+    if kind=='area' and transit in ('station','halt','platform','bus_station','bus_platform'):return True
     if kind=='area': return (any(k in tags for k in ('building','landuse','natural','leisure','water','waterway','man_made','area:highway')) or tags.get('amenity') in ('parking','parking_space') or (tags.get('highway') in ('pedestrian','footway') and tags.get('area')=='yes')) and tags.get('natural')!='coastline'
     if kind=='line': return ('highway' in tags and tags.get('area')!='yes') or 'waterway' in tags or tags.get('natural') in ('coastline','tree_row') or tags.get('man_made')=='pier'
     if kind=='point': return tags.get('natural')=='tree' or tags.get('highway') in ('street_lamp','traffic_signals','crossing')

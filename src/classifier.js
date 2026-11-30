@@ -4,7 +4,7 @@ const own = (o,k) => Object.hasOwn(o,k);
 export function validateConfig(config){
  if(config?.version!==1||config.units!=='meters'||config.fallback!=='skip'||!config.profiles||!Array.isArray(config.rules)||!config.theme) throw Error('Invalid render-config v1');
  if(config.roadGeometry){for(const [k,min,max] of [['snapM',0,2],['widthM',.06,.3],['dashM',1,8],['gapM',1,15],['clearanceM',0,5],['residentialMinWidthM',3,12],['residentialMinLengthM',10,100]]){const v=config.roadGeometry[k];if(v!==undefined&&(!Number.isFinite(v)||v<min||v>max))throw Error('Invalid roadGeometry '+k);}}
- const families=new Set(['road','building','area','tree','water','prop']);
+ const families=new Set(['road','building','area','tree','water','prop','transit']);
  for(const [id,p] of Object.entries(config.profiles)){
   if(!families.has(p.family)||!/^#[0-9a-f]{6}$/i.test(p.night)||!/^#[0-9a-f]{6}$/i.test(p.day))throw Error(`Invalid profile ${id}`);
   if(p.family==='road'&&(!(p.widthM>0)||!(p.sidewalkM>=0)||!(p.lightSpacingM>=0)))throw Error(`Invalid road ${id}`);
