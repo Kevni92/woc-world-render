@@ -124,6 +124,232 @@
       },
       "overview": false,
       "facade": "awning"
+    },
+    {
+      "id": "fire_station",
+      "label": "Feuerwache",
+      "sign": "FIRE STATION",
+      "marker": "FIRE",
+      "matchAny": [
+        {
+          "amenity": [
+            "fire_station"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "fire_station"
+        ]
+      },
+      "overview": true,
+      "facade": "fire",
+      "group": "facility"
+    },
+    {
+      "id": "police",
+      "label": "Polizeistation",
+      "sign": "POLICE",
+      "marker": "POLICE",
+      "matchAny": [
+        {
+          "amenity": [
+            "police"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "police",
+          "police_station"
+        ]
+      },
+      "overview": true,
+      "facade": "civic",
+      "group": "facility"
+    },
+    {
+      "id": "doctor",
+      "label": "Arztpraxis",
+      "sign": "DOCTOR",
+      "marker": "DOC",
+      "matchAny": [
+        {
+          "amenity": [
+            "doctors",
+            "clinic",
+            "dentist"
+          ]
+        },
+        {
+          "healthcare": [
+            "doctor",
+            "doctors",
+            "clinic",
+            "dentist"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "doctors",
+          "clinic"
+        ]
+      },
+      "overview": false,
+      "facade": "medical",
+      "group": "facility"
+    },
+    {
+      "id": "hospital",
+      "label": "Krankenhaus",
+      "sign": "HOSPITAL",
+      "marker": "HOSP",
+      "matchAny": [
+        {
+          "amenity": [
+            "hospital"
+          ]
+        },
+        {
+          "healthcare": [
+            "hospital"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "hospital"
+        ]
+      },
+      "overview": true,
+      "facade": "hospital",
+      "group": "facility"
+    },
+    {
+      "id": "bank",
+      "label": "Bank",
+      "sign": "BANK",
+      "marker": "BANK",
+      "matchAny": [
+        {
+          "amenity": [
+            "bank"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "bank"
+        ]
+      },
+      "overview": true,
+      "facade": "civic",
+      "group": "facility"
+    },
+    {
+      "id": "warehouse",
+      "label": "Lagerhalle",
+      "sign": "WAREHOUSE",
+      "marker": "STORE",
+      "matchAny": [
+        {
+          "building:use": [
+            "warehouse"
+          ]
+        }
+      ],
+      "overview": true,
+      "facade": "warehouse",
+      "group": "facility",
+      "architectureMatch": {
+        "building": [
+          "warehouse"
+        ]
+      }
+    },
+    {
+      "id": "industrial",
+      "label": "Industrieanlage",
+      "sign": "INDUSTRY",
+      "marker": "IND",
+      "matchAny": [
+        {
+          "building:use": [
+            "industrial",
+            "factory"
+          ]
+        },
+        {
+          "man_made": [
+            "works"
+          ]
+        }
+      ],
+      "overview": false,
+      "facade": "industrial",
+      "group": "facility",
+      "architectureMatch": {
+        "building": [
+          "industrial",
+          "factory"
+        ]
+      }
+    },
+    {
+      "id": "church",
+      "label": "Kirche",
+      "sign": "CHURCH",
+      "marker": "CHURCH",
+      "matchAny": [
+        {
+          "amenity": [
+            "place_of_worship"
+          ],
+          "religion": [
+            "christian"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "church",
+          "chapel",
+          "cathedral"
+        ]
+      },
+      "overview": true,
+      "facade": "church",
+      "group": "facility"
+    },
+    {
+      "id": "gym",
+      "label": "Fitnessstudio",
+      "sign": "FITNESS",
+      "marker": "GYM",
+      "matchAny": [
+        {
+          "leisure": [
+            "fitness_centre"
+          ]
+        },
+        {
+          "sport": [
+            "fitness"
+          ],
+          "leisure": [
+            "sports_centre"
+          ]
+        }
+      ],
+      "architectureMatch": {
+        "building": [
+          "fitness_centre"
+        ]
+      },
+      "overview": false,
+      "facade": "glass",
+      "group": "facility"
     }
   ]
 }

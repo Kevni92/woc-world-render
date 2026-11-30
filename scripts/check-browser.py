@@ -108,6 +108,10 @@ try:
         assert page.locator('#business-info').is_hidden()
         page.locator('#business-category').click()
         assert page.locator('#business-categories').is_visible()
+        for kind in ('fire_station','police','doctor','hospital','bank','warehouse','industrial','church','gym'):
+            assert page.locator('[data-business-filter="'+kind+'"]').count() == 1
+        page.locator('[data-business-filter="gym"]').click()
+        assert page.locator('[data-business-filter="gym"]').get_attribute('aria-pressed') == 'true'
         page.locator('[data-business-filter="clothing_store"]').click()
         assert page.locator('[data-business-filter="clothing_store"]').get_attribute('aria-pressed') == 'true'
         page.locator('[data-business-filter=""]').click()

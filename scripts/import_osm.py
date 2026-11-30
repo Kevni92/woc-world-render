@@ -87,11 +87,18 @@ def transit_kind(tags):
 BUSINESS_TYPES=json.loads((Path(__file__).resolve().parents[1]/'src/business-config.json').read_text(encoding='utf-8'))['types']
 
 def business_kind(tags):
-    if any(tags.get(k) in ('yes','true') for k in ('disused','abandoned','vacant')):return None
-    return next((t['id'] for t in BUSINESS_TYPES if all(tags.get(k) in values for k,values in t['match'].items())),None)
+    if any(tags.get(k) in ('yes','true') for k in ('disused','abandoned','vacant','demolished','construction')):return None
+    if any(tags.get(k) in ('disused','abandoned','vacant','demolished','construction') for k in ('amenity','healthcare','shop','leisure','building')):return None
+    if any(k in tags for k in (prefix+':'+key for prefix in ('disused','abandoned','demolished') for key in ('amenity','healthcare','shop','leisure','building'))):return None
+    def matches(rule):
+        return all(tags.get(k) in values for k,values in rule.items())
+    functional=next((t['id'] for t in BUSINESS_TYPES if any(matches(r) for r in t.get('matchAny',[t.get('match',{})]))),None)
+    if functional:return functional
+    if tags.get('amenity')=='place_of_worship' and tags.get('religion') not in (None,'christian'):return None
+    return next((t['id'] for t in BUSINESS_TYPES if t.get('architectureMatch') and matches(t['architectureMatch'])),None)
 
 def wanted(tags, kind):
-    if kind in ('point','area') and business_kind(tags):return True
+    if kind in ('point','area') and (business_kind(tags) or tags.get('aeroway')=='helipad'):return True
     transit=transit_kind(tags)
     if kind=='point' and transit in ('station','halt','level_crossing','crossing','bus_station','bus_platform','bus_position','platform'):return True
     if kind=='line' and transit in ('rail','light_rail','tram','narrow_gauge','platform','bus_platform') and tags.get('area')!='yes':return True
