@@ -3,9 +3,15 @@ import * as THREE from 'three';
 import {triangles} from './geometry.js';
 const eps=1e-7;
 const finite=Number.isFinite;
+export const MAX_TERRAIN_SCALE=3;
+function validScale(s){return finite(s)&&s>=0&&s<=MAX_TERRAIN_SCALE;}
+// CPU-side base height and unscaled terrain offset per vertex. Preserve topology,
+// feature ranges and shader attributes when the visual relief changes.
+function elevationAttribute(g,values){g.setAttribute('terrainElevation',new THREE.Float32BufferAttribute(values,2));return g;}
+export function rescaleTerrainGeometry(g,scale){const a=g?.getAttribute('terrainElevation');if(!a)return false;const p=g.getAttribute('position');for(let i=0;i<p.count;i++)p.setY(i,a.getX(i)+a.getY(i)*scale);p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return true;}
 export class TerrainField {
  constructor(manifest,{frameId,scale=.5}={}){
-  if(manifest?.version!==1||manifest.frameId!==frameId||!finite(manifest.stepM)||manifest.stepM<=0||!Number.isInteger(manifest.cellsPerTile)||manifest.cellsPerTile<1||manifest.cellsPerTile>256||!finite(manifest.referenceM)||!finite(scale)||scale<0||scale>2||!Array.isArray(manifest.tiles))throw Error('Invalid terrain manifest/frame');
+  if(manifest?.version!==1||manifest.frameId!==frameId||!finite(manifest.stepM)||manifest.stepM<=0||!Number.isInteger(manifest.cellsPerTile)||manifest.cellsPerTile<1||manifest.cellsPerTile>256||!finite(manifest.referenceM)||!validScale(scale)||!Array.isArray(manifest.tiles))throw Error('Invalid terrain manifest/frame');
   this.step=manifest.stepM;this.n=manifest.cellsPerTile;this.size=this.step*this.n;this.reference=manifest.referenceM;this.scale=scale;this.frameId=frameId;this.tiles=new Map();this.expected=new Set();this.min=Infinity;this.max=-Infinity;
   for(const t of manifest.tiles){const {ix,iz,id}=t;if(!Number.isSafeInteger(ix)||!Number.isSafeInteger(iz)||id!==`t_${ix}_${iz}`||this.expected.has(id))throw Error('Invalid terrain tile index');this.expected.add(id);}
  }
@@ -19,8 +25,9 @@ export class TerrainField {
  }
  removeTile(id){const removed=this.tiles.delete(id);if(removed){this.min=Infinity;this.max=-Infinity;for(const t of this.tiles.values())for(const y of t.values){this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}}return removed;}
  requiredTiles(chunk){const ids=new Set(),size=this.size;for(const f of [...chunk.features,...(chunk.context??[])]){let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity;const visit=c=>{if(typeof c[0]==='number'){x=Math.min(x,c[0]);z=Math.min(z,c[1]);X=Math.max(X,c[0]);Z=Math.max(Z,c[1]);}else for(const v of c)visit(v);};visit(f.geometry.coordinates);if(!finite(x))continue;for(let i=Math.floor(x/size);i<=Math.max(Math.floor(x/size),Math.ceil(X/size)-1);i++)for(let j=Math.floor(z/size);j<=Math.max(Math.floor(z/size),Math.ceil(Z/size)-1);j++)ids.add(`t_${i}_${j}`);}for(const id of ids)if(!this.tiles.has(id))throw Error('Missing terrain dependency '+id+' for '+chunk.id);return ids;}
+ setScale(scale){if(!validScale(scale))throw Error('Invalid terrain scale');if(scale===this.scale)return;this.scale=scale;this.min=Infinity;this.max=-Infinity;for(const t of this.tiles.values())for(let i=0;i<t.values.length;i++){const y=t.values[i]=(t.samplesDm[i]/10-this.reference)*scale;this.min=Math.min(this.min,y);this.max=Math.max(this.max,y);}}
  getTile(ix,iz){return this.tiles.get(`t_${ix}_${iz}`);}
- height(x,z){
+ height(x,z,scale=this.scale){
   const ix=Math.floor(x/this.size),iz=Math.floor(z/this.size);
   let t=this.getTile(ix,iz);
   if(!t&&Math.abs(x-ix*this.size)<eps)t=this.getTile(ix-1,iz);
@@ -28,23 +35,23 @@ export class TerrainField {
   if(!t&&Math.abs(x-ix*this.size)<eps&&Math.abs(z-iz*this.size)<eps)t=this.getTile(ix-1,iz-1);
   if(!t)return 0; // outside loaded coverage, flat compatibility fallback
   const n=this.n,row=n+1,u=Math.max(0,Math.min(n,(x-t.ix*this.size)/this.step)),v=Math.max(0,Math.min(n,(z-t.iz*this.size)/this.step)),i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v)),a=u-i,b=v-j,k=j*row+i;
-  const h=t.values, nw=h[k],ne=h[k+1],sw=h[k+row],se=h[k+row+1];
+  const h=t.samplesDm, value=i=>(h[i]/10-this.reference)*scale,nw=value(k),ne=value(k+1),sw=value(k+row),se=value(k+row+1);
   // Same diagonal as ground mesh, not bilinear (no surface intersections).
   return a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b);
  }
  mesh(t){
-  const n=this.n,row=n+1,positions=[],indices=[];
-  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)positions.push((t.ix*n+i)*this.step,t.values[j*row+i]-.12,(t.iz*n+j)*this.step);
+  const n=this.n,row=n+1,positions=[],indices=[],elevations=[];
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const k=j*row+i;positions.push((t.ix*n+i)*this.step,t.values[k]-.12,(t.iz*n+j)*this.step);elevations.push(-.12,t.samplesDm[k]/10-this.reference);}
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*row+i;indices.push(k,k+row,k+1,k+1,k+row,k+row+1);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();return g;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();return elevationAttribute(g,elevations);
  }
  // Clip triangles to raster cells and their shared diagonal before lifting. This
  // also handles narrow roads and very large forest polygons without bridging hills.
  drape(geometry){
   if(!geometry)return geometry;
-  const g=geometry.index?geometry.toNonIndexed():geometry,p=g.getAttribute('position'),out=[],s=this.step;
+  const g=geometry.index?geometry.toNonIndexed():geometry,p=g.getAttribute('position'),out=[],elevations=[],s=this.step;
   const clip=(poly,fn)=>{const a=[];for(let i=0;i<poly.length;i++){const v=poly[i],w=poly[(i+1)%poly.length],d=fn(v),e=fn(w);if(d>=-eps)a.push(v);if((d>eps&&e< -eps)||(d< -eps&&e>eps)){const k=d/(d-e);a.push(v.map((x,j)=>x+(w[j]-x)*k));}}return a;};
-  const emit=poly=>{if(poly.length<3)return;const lifted=poly.map(v=>[v[0],v[1]+this.height(v[0],v[2]),v[2]]);for(let i=1;i<lifted.length-1;i++){const a=lifted[0],b=lifted[i],c=lifted[i+1];const x=b.map((v,j)=>v-a[j]),y=c.map((v,j)=>v-a[j]);if(Math.hypot(x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0])>eps)out.push(...a,...b,...c);}};
+  const emit=poly=>{if(poly.length<3)return;const raw=poly.map(v=>this.height(v[0],v[2],1)),lifted=poly.map((v,i)=>[v[0],v[1]+raw[i]*this.scale,v[2]]);for(let i=1;i<lifted.length-1;i++){const a=lifted[0],b=lifted[i],c=lifted[i+1];const x=b.map((v,j)=>v-a[j]),y=c.map((v,j)=>v-a[j]);if(Math.hypot(x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0])>eps){out.push(...a,...b,...c);for(const j of [0,i,i+1])elevations.push(poly[j][1],raw[j]);}}};
   for(let k=0;k<p.count;k+=3){const q=[0,1,2].map(i=>[p.getX(k+i),p.getY(k+i),p.getZ(k+i)]),lo=axis=>Math.min(...q.map(v=>v[axis])),hi=axis=>Math.max(...q.map(v=>v[axis]));
    const x0=Math.floor(lo(0)/s),x1=Math.max(x0,Math.ceil(hi(0)/s)-1),z0=Math.floor(lo(2)/s),z1=Math.max(z0,Math.ceil(hi(2)/s)-1);
    for(let j=z0;j<=z1;j++){const row=clip(clip(q,v=>v[2]-j*s),v=>(j+1)*s-v[2]);if(row.length<3)continue;
@@ -52,9 +59,11 @@ export class TerrainField {
     for(let i=a;i<=b;i++){const cell=clip(clip(row,v=>v[0]-i*s),v=>(i+1)*s-v[0]);if(cell.length<3)continue;const diag=v=>(i+j+1)*s-v[0]-v[2];if(cell.every(v=>diag(v)>=-eps))emit(cell);else if(cell.every(v=>diag(v)<=eps))emit(cell);else{emit(clip(cell,diag));emit(clip(cell,v=>-diag(v)));}}
    }
   }
-  if(g!==geometry)g.dispose();geometry.dispose();return out.length?triangles(out):null;
+  if(g!==geometry)g.dispose();geometry.dispose();return out.length?elevationAttribute(triangles(out),elevations):null;
  }
- buildingBase(rings){const h=rings.flat().map(p=>this.height(p[0],p[1]));return {min:Math.min(...h),max:Math.max(...h)};}
+ rigid(geometry,raw){const p=geometry.getAttribute('position'),v=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){v[2*i]=p.getY(i);v[2*i+1]=raw;p.setY(i,p.getY(i)+raw*this.scale);}p.needsUpdate=true;geometry.boundingBox=null;geometry.boundingSphere=null;return elevationAttribute(geometry,v);}
+ foundation(geometry,rawMin){const p=geometry.getAttribute('position'),v=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const raw=rawMin+p.getY(i);v[2*i+1]=raw;p.setY(i,raw*this.scale);}p.needsUpdate=true;geometry.boundingBox=null;geometry.boundingSphere=null;return elevationAttribute(geometry,v);}
+ buildingBase(rings,scale=this.scale){const h=rings.flat().map(p=>this.height(p[0],p[1],scale));return {min:Math.min(...h),max:Math.max(...h)};}
  raycast(ray){
   if(!this.tiles.size||Math.abs(ray.direction.y)<eps)return null;
   let a=(this.max+1-ray.origin.y)/ray.direction.y,b=(this.min-1-ray.origin.y)/ray.direction.y;if(a>b)[a,b]=[b,a];a=Math.max(0,a);if(b<a)return null;

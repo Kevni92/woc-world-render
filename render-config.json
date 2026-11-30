@@ -1,9 +1,9 @@
 {
- "terrainScale":0.5,
   "version": 1,
   "units": "meters",
   "fallback": "skip",
   "theme": {
+    "terrainScale": 0.5,
     "backgroundNight": "#0d1820",
     "backgroundDay": "#d9d3bf",
     "groundNight": "#30392d",

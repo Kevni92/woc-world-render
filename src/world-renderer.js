@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 export {TerrainField,loadTerrain} from './terrain.js';
+import {rescaleTerrainGeometry} from './terrain.js';
 import {roadRank,grade,minorRoad,roadLevels,projectOnRoad,motorRoad,crossingType,lanePlan,turnArrows,signalApproaches} from './road-layout.js';
 import {prepareRoadNetwork,buildRoadSurfaces,isPath,inside,corridor,intersect} from './road-network.js';
 import {buildCrossings,crossingPaint} from './crossing-builder.js';
 import {trafficControls,lineMarkings,arrowPositions} from './lane-markings.js';
 import {urbanBase,yardSurface,areaHeight,gardenIndex,gardenPlants,playgroundLayout,nearPolygon} from './yard-layout.js';
 import {renderTransit,railIndex} from './transit-layout.js';
-import {createTransitAssets,updateTransitAssets,disposeTransitAssets,transitOverview,createTransitMarkers,applyTransitLod} from './transit-visuals.js';
+import {createTransitAssets,updateTransitAssets,disposeTransitAssets,transitOverview,createTransitMarkers,applyTransitLod,rescaleTransitOverview} from './transit-visuals.js';
 import {createMarkerCache,disposeMarkerCache,layoutMapMarkers,markerInfo,pickMapMarker} from './map-markers.js';
 import {layoutBusinesses} from './business-layout.js';
 import {createBusinessAssets,updateBusinessAssets,disposeBusinessAssets,addBusinessVisual,applyBusinessLod,pickBusiness,visibleBusinesses,buildingHit,shadeBuildings} from './business-render.js';
@@ -22,7 +23,7 @@ import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rect
 const smooth=THREE.MathUtils.smoothstep, clamp=THREE.MathUtils.clamp;
 const material=(color,basic=false)=>basic?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.94,side:THREE.DoubleSide});
 const pose=(x,y,z,sx,sy,sz,angle=0)=>({x,y,z,sx,sy,sz,angle});
-function instances(group,geometry,mat,poses,shadow=false){if(!poses.length){geometry.dispose();return;}const mesh=new THREE.InstancedMesh(geometry,mat,poses.length),dummy=new THREE.Object3D();poses.forEach((p,i)=>{dummy.position.set(p.x,p.y+(group.userData.heightAt?.(p.x,p.z)??0),p.z);dummy.scale.set(p.sx,p.sy,p.sz);dummy.rotation.set(0,p.angle,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=shadow;mesh.receiveShadow=shadow;mesh.computeBoundingSphere();group.add(mesh);}
+function instances(group,geometry,mat,poses,shadow=false){if(!poses.length){geometry.dispose();return;}const mesh=new THREE.InstancedMesh(geometry,mat,poses.length),dummy=new THREE.Object3D(),scale=group.userData.terrainScale,elevations=scale===undefined?null:new Float32Array(poses.length*2);poses.forEach((p,i)=>{const raw=p.terrainOffset??group.userData.rawHeightAt?.(p.x,p.z)??0;if(elevations){elevations[i*2]=p.y;elevations[i*2+1]=raw;}dummy.position.set(p.x,p.y+raw*(scale??0),p.z);dummy.scale.set(p.sx,p.sy,p.sz);dummy.rotation.set(0,p.angle,0);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});if(elevations)mesh.userData.terrainElevation=elevations;mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=shadow;mesh.receiveShadow=shadow;mesh.computeBoundingSphere();group.add(mesh);}
 function radialTexture(cloud=false){const n=64,bytes=new Uint8Array(n*n*4);for(let z=0;z<n;z++)for(let x=0;x<n;x++){const a=(x+.5)/n*2-1,b=(z+.5)/n*2-1;let d=Math.hypot(a,b);if(cloud)d=Math.min(d,Math.hypot(a*.9+.32,b*1.3),Math.hypot(a*.9-.36,b*1.2+.09));const alpha=Math.max(0,1-d);const i=(z*n+x)*4;bytes[i]=bytes[i+1]=bytes[i+2]=255;bytes[i+3]=Math.round(255*alpha**(cloud?1.8:2.3));}const tex=new THREE.DataTexture(bytes,n,n);tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;return tex;}
 function closeRing(r){return r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r:[...r,r[0]];}
 
@@ -51,8 +52,20 @@ export class WorldRenderer {
  addTerrainMesh(tile){const old=this.terrainMeshes.get(tile.id);if(old){old.geometry.dispose();old.removeFromParent();}const mesh=new THREE.Mesh(this.terrain.mesh(tile),this.materials.ground);mesh.receiveShadow=true;this.root.add(mesh);this.terrainMeshes.set(tile.id,mesh);}
  setTerrainTile(tile){if(!this.terrain)throw Error('Terrain field not configured');const current=this.terrain.tiles.get(tile.id);if(current){if(current.samplesDm.length!==tile.samplesDm?.length||current.samplesDm.some((v,i)=>v!==tile.samplesDm[i]))throw Error('Terrain tiles are immutable while loaded');return;}this.terrain.setTile(tile);this.addTerrainMesh(this.terrain.tiles.get(tile.id));}
  removeTerrainTile(id){if(!this.terrain)return false;for(const c of this.chunks.values())if(c.terrainDependencies?.has(id))throw Error('Terrain tile is still in use: '+id);const mesh=this.terrainMeshes.get(id);if(mesh){mesh.geometry.dispose();mesh.removeFromParent();this.terrainMeshes.delete(id);}return this.terrain.removeTile(id);}
+ applyTerrainScale(scale){
+  if(!this.terrain||scale===this.terrain.scale)return;this.terrain.setScale(scale);
+  for(const mesh of this.terrainMeshes.values())rescaleTerrainGeometry(mesh.geometry,scale);
+  for(const c of this.chunks.values()){
+   c.group.traverse(o=>{if(o.isInstancedMesh&&o.userData.terrainElevation){const a=o.userData.terrainElevation,m=o.instanceMatrix.array;for(let i=0;i<o.count;i++)m[i*16+13]=a[i*2]+a[i*2+1]*scale;o.instanceMatrix.needsUpdate=true;o.computeBoundingBox();o.computeBoundingSphere();}else if(o.geometry)rescaleTerrainGeometry(o.geometry,scale);});
+   rescaleTransitOverview(c.groups.railOverview,this.terrain);
+   for(const e of c.businessEntries){e.terrainBase=e.terrainRaw*scale;if(e.signGroup)e.signGroup.position.y=e.terrainBase;}
+   for(const e of c.transitEntries)e.sprite.position.y=(e.location.kind==='station'?8:4)+this.heightAt(...e.location.position);
+   this.applyLod(c);
+  }
+  this.root.updateMatrixWorld(true);this.refreshBusinesses();
+ }
  setVisualSettings(settings){
-  const prev=this.config.theme,next=applyVisualSettings(this.config,settings),t=next.theme;this.config=next;
+  const prev=this.config.theme,next=applyVisualSettings(this.config,settings),t=next.theme;this.config=next;this.applyTerrainScale(t.terrainScale);
   if(['markWidthM','markDashM','markGapM'].some(k=>prev[k]!==t[k]))for(const c of this.chunks.values())c.rebuildMarkings(t);
   for(const [id,p] of Object.entries(next.profiles)){this.colors[id]=[p.night,p.day];if(p.family==='building'){const dark=c=>'#'+new THREE.Color(c).multiplyScalar(.62).getHexString();this.colors[id+'.wall']=[dark(p.night),dark(p.day)];}}
   for(const key of ['ground','sidewalk','curb','window','coastOuter','coastInner','mark'])if(t[key+'Night']&&t[key+'Day'])this.colors[key]=[t[key+'Night'],t[key+'Day']];
@@ -69,7 +82,7 @@ export class WorldRenderer {
  removeChunk(id){const c=this.chunks.get(id);if(!c)return false;for(const fid of c.ids)this.owners.delete(fid);this.businessRoofEffects.detach(id);disposeGroup(c.group);this.chunks.delete(id);this.businessDirty=true;this.refreshBusinesses();return true;}
  compile(chunk,group){
   const groups=Object.fromEntries(['terrain','street','minorStreet','structures','buildingOverview','windows','buildingDetails','roofDetails','trees','lamps','pools','markings','crossings','signals','yardDetails','rail','railDetails','transitStops','transitStations','transitProps','railOverview','transitMarkers','businessSigns','businessMarkers'].map(k=>{const g=new THREE.Group();g.name=k;group.add(g);return [k,g];}));const batches=Object.fromEntries(['terrain','street','minorStreet','structures','buildingOverview','roofDetails','markings','crossings','yardDetails','rail','railDetails','transitStops','transitStations'].map(k=>[k,new Batch(this.terrain&&!['structures','roofDetails'].includes(k)?(g)=>this.terrain.drape(g):null)]));
-  const terrain=this.terrain,heightAt=(x,z)=>this.heightAt(x,z);if(terrain)for(const k of ['trees','lamps','pools','signals','yardDetails','transitProps'])groups[k].userData.heightAt=heightAt;
+  const terrain=this.terrain,heightAt=(x,z)=>this.heightAt(x,z);if(terrain){for(const k of ['trees','lamps','pools','signals','yardDetails','transitProps','windows','buildingDetails'])groups[k].userData.terrainScale=terrain.scale;for(const k of ['trees','lamps','pools','signals','yardDetails','transitProps'])groups[k].userData.rawHeightAt=(x,z)=>terrain.height(x,z,1);}
   const fts=chunk.features.map(f=>({f,p:classify(f,this.config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,this.config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0,parkingConnected:0,parkingUnconnected:0,transitTracks:0,busStops:0,railStations:0,railPlatforms:0,railCrossings:0,businesses:0,businessSigns:0,businessTypes:{}};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
   const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=gardenIndex(environment);const windows=[[],[]],details={door:[],trim:[],rail:[]},poles=[],heads=[],arms=[],pools=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
   for(const {f,p} of environment){if(p.family==='building'||(p.family==='area'&&urbanBase(p.id))||(p.family==='water'&&polygons(f.geometry).length)){for(const r of (p.family==='building'?buildingFootprints(f):polygons(f.geometry))){const b=bounds(r[0]);if(p.family==='building'||p.family==='water')obstacle.add(b,{rings:r});if(p.family==='building')urban.add([b[0]-55,b[1]-55,b[2]+55,b[3]+55],{rings:r,b,building:true});else if(urbanBase(p.id))urban.add(b,{rings:r});}}
@@ -159,12 +172,12 @@ export class WorldRenderer {
      const plan=planner.plan(f,part);if(!plan)continue;rendered=true;
      stats.buildingArchetypes[plan.kind]=(stats.buildingArchetypes[plan.kind]??0)+1;
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
-     const mesh=buildingMesh(plan);stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings):{min:0,max:0};if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.04&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',volume(rings,depth).translate(0,base.min,0),f.id);}
-     if(f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,this.config.roofDetails)){batches.roofDetails.add(detail.material,detail.geometry.translate(0,base.max,0));stats.roofDetails++;}
-     batches.structures.add(p.id,mesh.roof.translate(0,base.max,0),f.id);batches.structures.add(p.id+'.wall',mesh.walls.translate(0,base.max,0),f.id);
+     const mesh=buildingMesh(plan);stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
+     if(f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,this.config.roofDetails)){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;}
+     batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+'.wall',rigid(mesh.walls),f.id);
      const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
      if(f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){
-      detail.y+=base.max;if(detail.material==='window'||detail.material==='litWindow')windows[detail.material==='litWindow'?1:0].push(detail);else details[detail.material].push(detail);
+      detail.terrainOffset=base.max;if(detail.material==='window'||detail.material==='litWindow')windows[detail.material==='litWindow'?1:0].push(detail);else details[detail.material].push(detail);
       stats.buildingDetails++;
      }
     }
@@ -219,7 +232,7 @@ export class WorldRenderer {
   instances(groups.lamps,new THREE.CylinderGeometry(1,1,1,5),this.materials['prop.lamp'],poles);instances(groups.lamps,new THREE.BoxGeometry(1,1,1),this.materials['prop.lamp'],arms);instances(groups.lamps,new THREE.BoxGeometry(1,1,1),this.materials.lampHead,heads);instances(groups.pools,new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),this.materials.lightPool,pools);for(const m of groups.pools.children)m.renderOrder=20;
   instances(groups.signals,new THREE.CylinderGeometry(1,1,1,5),this.materials['prop.signal'],signalPoles);instances(groups.signals,new THREE.BoxGeometry(1,1,1),this.materials['prop.signal'],signalHeads);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.signalRed,signalLamps);instances(groups.signals,new THREE.SphereGeometry(1,6,4),this.materials.window,signalInactive);
   groups.businessSigns.position.y=.38;
-  const businessEntries=businesses.map(b=>addBusinessVisual(b,groups,this.businessAssets)).filter(Boolean);if(terrain)for(const e of businessEntries){e.terrainBase=e.business.roofRings?terrain.buildingBase(e.business.roofRings).max:heightAt(...e.business.roofPosition);if(e.signGroup)e.signGroup.position.y=e.terrainBase;}stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
+  const businessEntries=businesses.map(b=>addBusinessVisual(b,groups,this.businessAssets)).filter(Boolean);if(terrain)for(const e of businessEntries){e.terrainRaw=e.business.roofRings?terrain.buildingBase(e.business.roofRings,1).max:terrain.height(...e.business.roofPosition,1);e.terrainBase=e.terrainRaw*terrain.scale;if(e.signGroup)e.signGroup.position.y=e.terrainBase;}stats.businesses=businesses.length;stats.businessSigns=businesses.filter(b=>b.sign).length;for(const b of businesses)stats.businessTypes[b.type]=(stats.businessTypes[b.type]??0)+1;
   return {group,groups,stats,businesses,businessEntries,transitLocations,transitEntries,rebuildMarkings,ids:chunk.features.map(f=>f.id)};
  }
  applyLod(c){const t=this.config.theme,g=c.groups,s=this.span,h=.018+.982*(1-smooth(s,t.fullHeightSpanM,t.flatSpanM));const hs=this.terrain?1:h;g.structures.scale.y=g.windows.scale.y=g.buildingDetails.scale.y=g.roofDetails.scale.y=hs;g.structures.visible=!this.terrain||s<t.flatSpanM;g.buildingOverview.visible=!!this.terrain&&s>=t.flatSpanM;g.roofDetails.visible=s<(t.roofDetailSpanM??350);g.windows.visible=s<t.windowSpanM;g.buildingDetails.visible=s<(t.buildingDetailSpanM??300);g.trees.visible=s<t.treeSpanM;g.yardDetails.visible=s<(t.yardDetailSpanM??550);g.lamps.visible=s<t.lampSpanM;g.pools.visible=this.night&&s<(t.poolSpanM??2200);g.markings.visible=s<t.markingSpanM;g.minorStreet.visible=s<(t.minorRoadSpanM??1800);g.crossings.visible=s<t.crossingSpanM;g.signals.visible=s<t.signalSpanM;g.railDetails.visible=g.transitProps.visible=s<(t.transitDetailSpanM??650);g.transitStops.visible=s<(t.transitStopSpanM??1600);g.transitStations.visible=s<(t.transitStationSpanM??5000);applyBusinessLod(c.businessEntries,g,t,s,this.terrain?(g.structures.visible?1:0):h);applyTransitLod(c.transitEntries,g,t,s);}

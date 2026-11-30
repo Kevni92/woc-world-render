@@ -143,6 +143,15 @@ try:
         assert farm.input_value() == '#a1b280'
         page.locator('[data-group="business"]').click()
         assert page.locator('[data-value="profiles.business.bar.night"]').is_visible()
+        if manifest.get('terrain'):
+            page.locator('[data-group="terrain"]').click()
+            relief = page.locator('[data-value="theme.terrainScale"]')
+            assert float(relief.input_value()) == .5
+            relief.fill('1.5')
+            relief.press('Enter', timeout=60000)
+            assert float(relief.input_value()) == 1.5
+            assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1')).theme.terrainScale") == 1.5
+            print('Terrain: relief setting and persistence verified', flush=True)
         page.locator('[data-group="markierungen"]').click()
         dash = page.locator('[data-value="theme.markDashM"]')
         dash.fill('4')
