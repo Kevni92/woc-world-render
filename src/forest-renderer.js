@@ -10,12 +10,14 @@ export function installForestTexture(material,uniform){
   shader.uniforms.wocForestMix=uniform;
   shader.vertexShader='varying vec2 wocForestXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwocForestXZ=position.xz;');
   shader.fragmentShader='varying vec2 wocForestXZ; uniform float wocForestMix;\nfloat wocForestHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  if(wocForestMix>0.001){
   vec2 fc=wocForestXZ/13.0; vec2 fi=floor(fc); vec2 ff=fract(fc);
   float fd=2.0; float ft=0.0;
   for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){vec2 g=vec2(float(x),float(y));vec2 j=vec2(wocForestHash(fi+g),wocForestHash(fi+g+19.3));float d=length(g+j-ff);if(d<fd){fd=d;ft=wocForestHash(fi+g+37.1);}}}
   float detail=1.0-smoothstep(0.35,1.1,max(length(dFdx(fc)),length(dFdy(fc))));
   float shade=mix(.78,1.14,(1.0-smoothstep(.15,.83,fd))*.68+ft*.32);
   diffuseColor.rgb*=mix(1.0,shade,wocForestMix*detail);
+  }
   `);
  };
  material.customProgramCacheKey=()=> 'woc-forest-texture-v1';
