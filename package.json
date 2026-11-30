@@ -1,0 +1,13 @@
+{
+  "name": "woc-tactical-map-prototype",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check map.js && node --check world.js && node --check server.mjs && node --check details.js && node --test details.test.js"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  }
+}
