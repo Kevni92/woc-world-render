@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {contains,segmentDistance,pathSample,pathLength} from '../details.js';
-export {contains,segmentDistance,pathSample,pathLength};
+// Shared geometry primitives in world meters.
+export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+export function segmentDistance(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;return distance(p,mix(a,b,l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l)):0));}
+export function contains(p,poly){let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;}
+export function pathSample(path,s){let walked=0;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=distance(a,b);if(l<.001)continue;if(s<=walked+l||i===path.length-1){const t=Math.max(0,Math.min(1,(s-walked)/l));return {p:mix(a,b,t),dir:[(b[0]-a[0])/l,(b[1]-a[1])/l]};}walked+=l;}return null;}
+export const pathLength=p=>p.slice(1).reduce((n,b,i)=>n+distance(p[i],b),0);
 export const polygons=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
 export const lines=g=>g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
 export const points=g=>g.type==='Point'?[g.coordinates]:g.type==='MultiPoint'?g.coordinates:[];
