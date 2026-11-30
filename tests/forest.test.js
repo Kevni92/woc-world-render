@@ -41,3 +41,10 @@ test('global forest budget and marker refresh avoid work on stationary frames', 
  w.update({spanM:200,focus:[0,0],seconds:1});const stat=w.getStats().details[0];assert.ok(stat.forestActiveCells<=3);assert.equal(refreshes,1);
  w.update({spanM:200,focus:[0,0],seconds:2});assert.equal(refreshes,1);w.dispose();
 });
+
+test('expired time budget still guarantees progress for one forest cell', {skip:!THREE},async()=>{
+ const {WorldRenderer}=await import('../src/world-renderer.js');const w=new WorldRenderer(new THREE.Scene(),cfg,{frameId:'forest'});
+ w.setChunk({version:1,id:'wood-chunk',frameId:'forest',features:[f]});
+ const forest=w.chunks.get('wood-chunk').forest,budget={remaining:3,deadline:-1};
+ forest.update(200,[0,0],1,cfg.theme,null,budget);assert.equal(budget.remaining,2);assert.ok(forest.stats.forestInstances>0);w.dispose();
+});

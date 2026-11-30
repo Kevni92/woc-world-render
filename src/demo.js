@@ -27,6 +27,7 @@ function setLight(value){night=value;wr?.setNight(night);mini?.setNight(night);s
 function fitSpan(){const [x,z,X,Z]=worldBounds;return Math.min(maxSpan,Math.max((Z-z)*1.12,(X-x)*1.12/(root.clientWidth/Math.max(1,root.clientHeight))));}
 function view(s,x,z,p=42,a=true){targetSpan=clamp(s,minSpan,maxSpan);focus.set(x,0,z);yaw=0;targetPitch=p;auto=a;$('auto').checked=a;}
 async function loadWorld(){
+ const started=performance.now();let firstPreview=null,compileMs=0;
  $('loading').hidden=false;$('loading').textContent='Lade OSM-Chunks und erstelle Render-Geometrie …';let next;
  try{
   const b=worldBounds;maxSpan=Math.max(b[2]-b[0],b[3]-b[1])*1.8;view(fitSpan(),(b[0]+b[2])/2,(b[1]+b[3])/2,0,true);span=targetSpan;pitch=targetPitch;
@@ -37,15 +38,15 @@ async function loadWorld(){
   const prefetch=()=>{while(cursor<sorted.length&&pending.size<4){const i=cursor++;pending.set(i,source.load(sorted[i].id).then(chunk=>({chunk}),error=>({error})));}};prefetch();
   const terrain=await terrainPromise;next=new WorldRenderer(scene,config,{frameId:osmIndex.frameId,groundBounds:worldBounds,terrain});next.setNight(night);next.span=span;wr=next;updateCamera();
   let previewAt=-Infinity;
-  for(let i=0;i<sorted.length;i++){const result=await pending.get(i);pending.delete(i);prefetch();if(result.error)throw result.error;const chunk=result.chunk;chunks.push(chunk);next.setChunk(chunk,{deferRefresh:true});
+  for(let i=0;i<sorted.length;i++){const result=await pending.get(i);pending.delete(i);prefetch();if(result.error)throw result.error;const chunk=result.chunk;chunks.push(chunk);const compileStart=performance.now();next.setChunk(chunk,{deferRefresh:true});compileMs+=performance.now()-compileStart;
    $('loading').textContent='Erstelle Karte … '+(i+1)+' / '+sorted.length;
-   if(performance.now()-previewAt>250){renderer.render(scene,camera);previewAt=performance.now();$('loading').classList.add('progressive');}
+   if(performance.now()-previewAt>750){renderer.render(scene,camera);previewAt=performance.now();firstPreview??=previewAt-started;$('loading').classList.add('progressive');}
    await new Promise(resolve=>setTimeout(resolve,0));
   }
   next.refreshBusinesses();$('loading').classList.remove('progressive');
   mini=new Minimap($('minimap'),config,b,chunks,([x,z])=>{anchor=null;focus.set(x,0,z);clampFocus();updateCamera();});mini.setNight(night);
   $('attribution').replaceChildren();const a=document.createElement('a');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener';a.textContent='© OpenStreetMap contributors · ODbL';$('attribution').append(a);if(terrain){const dem=document.createElement('a');dem.href='https://registry.opendata.aws/copernicus-dem/';dem.target='_blank';dem.rel='noopener';dem.textContent=' · Copernicus DEM GLO-30 (modified)';dem.title=osmIndex.terrain.attribution;dem.setAttribute('aria-label',osmIndex.terrain.attribution);$('attribution').append(dem);}
-  const st=wr.getStats();$('chunks').textContent=st.chunks;$('features').textContent=st.features.toLocaleString('de-DE');$('title').textContent=osmIndex.title??osmIndex.name;$('minimap').setAttribute('aria-label',(osmIndex.title??osmIndex.name)+' Übersicht: klicken oder ziehen zum Verschieben, Pfeiltasten zur Navigation');$('message').textContent=osmIndex.name+' · '+st.details.reduce((n,c)=>n+c.classified,0).toLocaleString('de-DE')+' klassifiziert';$('loading').hidden=true;
+  const st=wr.getStats();$('chunks').textContent=st.chunks;$('features').textContent=st.features.toLocaleString('de-DE');$('title').textContent=osmIndex.title??osmIndex.name;$('minimap').setAttribute('aria-label',(osmIndex.title??osmIndex.name)+' Übersicht: klicken oder ziehen zum Verschieben, Pfeiltasten zur Navigation');$('message').textContent=osmIndex.name+' · '+st.details.reduce((n,c)=>n+c.classified,0).toLocaleString('de-DE')+' klassifiziert';$('loading').hidden=true;console.info('WOC startup metrics',JSON.stringify({firstPreviewMs:Math.round(firstPreview??0),compileMs:Math.round(compileMs),readyMs:Math.round(performance.now()-started),chunks:chunks.length}));
  }catch(e){$('loading').classList.remove('progressive');mini?.dispose();mini=null;next?.dispose();wr=null;console.error(e);$('message').textContent=e.message;$('loading').textContent='Kartendaten konnten nicht geladen werden.\n'+e.message;}
 }
 function updateCamera(){const aspect=root.clientWidth/Math.max(1,root.clientHeight),p=THREE.MathUtils.degToRad(Math.max(.001,pitch)),dist=Math.max(3500,span*1.4);focus.y=wr?.heightAt(focus.x,focus.z)??0;Object.assign(camera,{left:-span*aspect/2,right:span*aspect/2,top:span/2,bottom:-span/2,far:dist+Math.max(15000,span*4)});camera.position.set(focus.x+Math.sin(yaw)*Math.sin(p)*dist,focus.y+Math.cos(p)*dist,focus.z+Math.cos(yaw)*Math.sin(p)*dist);camera.up.set(-Math.sin(yaw),0,-Math.cos(yaw));camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();const range=Math.max(220,Math.min(span,1800));sun.position.set(focus.x-range*.6,focus.y+range*1.4,focus.z-range*.45);sun.target.position.copy(focus);Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:1,far:range*4});sun.shadow.camera.updateProjectionMatrix();sun.castShadow=span<1800;}

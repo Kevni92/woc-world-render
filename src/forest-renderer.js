@@ -79,7 +79,7 @@ export class ForestRenderer{
    let inactive=[...this.active].filter(([k])=>!keys.has(k));while(inactive.length>8){const [k,a]=inactive.shift();release(a.group);this.active.delete(k);}
    this.desired=desired.sort((a,b)=>a.d-b.d||a.cell.key.localeCompare(b.cell.key));
   }
-  for(const {cell} of this.desired){if(this.active.has(cell.key))continue;if(budget.remaining<=0||performance.now()>=budget.deadline)break;budget.remaining--;
+  for(const {cell} of this.desired){if(this.active.has(cell.key))continue;if(budget.remaining<=0||budget.started&&performance.now()>=budget.deadline)break;budget.remaining--;budget.started=true;
    const trees=forestTrees(cell,{spacing:this.spacing,profiles:this.profiles,allowed:this.allowed,lod});
    const group=new THREE.Group();group.name='forest:'+cell.key;this.group.add(group);
    if(lod===0)batch(group,this.assets.trunk,this.materials.trunk,trees,'trunk',lod,this.terrain);
