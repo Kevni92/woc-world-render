@@ -26,8 +26,8 @@ export class BusinessRoofEffects{
   for(const mesh of group.children){
    if(!roofMaterials.has(mesh.material))continue;
    const g=mesh.geometry,count=g.getAttribute('position').count;
-   const tint=new THREE.BufferAttribute(new Float32Array(count*4),4).setUsage(THREE.DynamicDrawUsage);
-   const glow=new THREE.BufferAttribute(new Float32Array(count*3),3).setUsage(THREE.DynamicDrawUsage);
+   const tint=(g.getAttribute('wocRoofTint')??new THREE.BufferAttribute(new Float32Array(count*4),4)).setUsage(THREE.DynamicDrawUsage);
+   const glow=(g.getAttribute('wocRoofGlow')??new THREE.BufferAttribute(new Float32Array(count*3),3)).setUsage(THREE.DynamicDrawUsage);
    g.setAttribute('wocRoofTint',tint);g.setAttribute('wocRoofGlow',glow);
    for(const range of mesh.userData.featureRanges??[]){
     if(!range.id)continue;ids.add(range.id);
