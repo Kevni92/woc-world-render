@@ -14,5 +14,10 @@
   "title": "Neustadt an der Weinstraße",
   "coastal": false,
   "snapshotPbf": "datasets/neustadt.osm.pbf",
-  "extractHaloDegrees": 0.035
+  "extractHaloDegrees": 0.035,
+  "terrain": {
+    "snapshot": "datasets/neustadt.terrain.json.gz",
+    "stepM": 50,
+    "haloM": 2000
+  }
 }
