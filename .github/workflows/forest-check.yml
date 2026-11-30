@@ -1,0 +1,25 @@
+name: Forest renderer checks
+on:
+  push:
+    branches: [feature/forest-renderer]
+  pull_request:
+    paths:
+      - 'src/forest-*.js'
+      - 'src/world-renderer.js'
+      - 'tests/forest.test.js'
+      - 'render-config.json'
+      - '.github/workflows/forest-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run check
+        env:
+          WOC_REQUIRE_THREE: '1'
