@@ -15,7 +15,7 @@ test('auto lowers DPR under sustained active load, ignores idle and CPU work, re
  samples(100,50,{active:false});samples(100,50,{active:true,cpuBusy:true});assert.equal(q.level,0);
  samples(40,55,{active:true});assert.equal(q.level,1);assert.equal(q.settings.dpr,1.4);
  samples(120,12,{active:true});assert.equal(q.level,1);
- now+=11000;samples(120,12,{active:true});assert.equal(q.level,0);
+ now+=11000;samples(120,16.67,{active:true,submitMs:5});assert.equal(q.level,0);
 });
 test('static or hidden scenes do not request frames; work and real animations keep scheduler alive',()=>{
  assert.equal(frameDemand({}),false);for(const k of ['dirty','moving','working','animated']){assert.equal(frameDemand({[k]:true}),true);assert.equal(frameDemand({hidden:true,[k]:true}),false);}
