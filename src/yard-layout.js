@@ -1,8 +1,8 @@
 import {bounds,inPolygon,segmentDistance,hash,polygons,GridIndex} from './geometry.js';
 
 export const urbanBase=id=>['area.urban','area.residential','area.commercial','area.industrial','area.railway'].includes(id);
-export const yardSurface=id=>['area.parking','area.parking_space','area.playground','area.paved'].includes(id);
-export const areaHeight=id=>urbanBase(id)?.075:({'area.parking':.142,'area.parking_space':.145,'area.playground':.148,'area.paved':.15}[id]);
+export const yardSurface=id=>['area.parking','area.parking_space','area.playground','area.paved','area.soccer','area.court','area.pitch','area.track','area.pool','area.cemetery','area.camp','area.sewage','area.market'].includes(id);
+export const areaHeight=id=>urbanBase(id)?.075:({'area.parking':.142,'area.parking_space':.145,'area.playground':.148,'area.paved':.15,'area.sport_site':.105,'area.waterpark':.105,'area.school':.108,'area.castle_site':.108,'area.camp':.12,'area.cemetery':.12,'area.sewage':.12,'area.market':.15,'area.pitch':.154,'area.soccer':.155,'area.court':.155,'area.track':.157,'area.pool':.17}[id]);
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const move=(p,d,n)=>[p[0]+d[0]*n,p[1]+d[1]*n];
 function random(seed){let x=hash(seed);x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967296;}

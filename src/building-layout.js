@@ -19,6 +19,10 @@ export const buildingDefaults={seed:'woc-v2',contextRadiusM:150,archetypes:{
   hospital:{"levels":[2,5],"storeyM":3.8,"roofs":["flat","flat","flat","hipped"]},
   bank:{"levels":[1,3],"storeyM":3.5,"roofs":["flat","hipped","gabled"]},
   warehouse:{"levels":[1,1],"storeyM":6.2,"roofs":["flat","flat","skillion"]},
+  castle:{levels:[2,3],storeyM:4.5,roofs:['hipped','flat','gabled']},
+  castle_ruin:{levels:[1,2],storeyM:3.4,roofs:['flat']},
+  school:{levels:[2,3],storeyM:3.6,roofs:['flat','gabled']},
+  university:{levels:[2,4],storeyM:3.8,roofs:['flat','hipped']},
   gym:{"levels":[1,2],"storeyM":4,"roofs":["flat","flat","skillion"]}
 }};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -30,7 +34,7 @@ const ringArea=r=>Math.abs(r.slice(1).reduce((s,b,i)=>s+r[i][0]*b[1]-b[0]*r[i][1
 export const footprintArea=r=>Math.max(0,ringArea(r[0])-r.slice(1).reduce((s,h)=>s+ringArea(h),0));
 const center=r=>{const b=bounds(r[0]);return [(b[0]+b[2])/2,(b[1]+b[3])/2];};
 const roofName=v=>({gable:'gabled',gabled:'gabled',hipped:'hipped',flat:'flat',skillion:'skillion',pyramidal:'hipped','half-hipped':'hipped'})[v];
-export const specialKind=t=>['church','chapel','cathedral'].includes(t.building)?'church':t.building==='tower'||['tower','water_tower','lighthouse'].includes(t.man_made)?'tower':null;
+export const specialKind=t=>t.building&&(t.building==='castle'||t.historic==='castle'||t.historic==='ruins')?(t.ruins==='yes'||t.ruins==='true'||t.historic==='ruins'?'castle_ruin':'castle'):['school','university','college'].includes(t.building)?(t.building==='school'?'school':'university'):['yes','public','civic','commercial'].includes(t.building)&&['school','university','college'].includes(t.amenity)?(t.amenity==='school'?'school':'university'):['church','chapel','cathedral'].includes(t.building)?'church':t.building==='tower'||['tower','water_tower','lighthouse'].includes(t.man_made)?'tower':null;
 export function buildingFootprints(f){
  const real=polygons(f.geometry);if(real.length)return real;
  if(specialKind(f.tags)!=='tower')return [];
@@ -63,11 +67,12 @@ function basicClass(f,p,area){
 const median=a=>{const s=[...a].sort((a,b)=>a-b),i=Math.floor(s.length/2);return s.length?(s[i]+s[(s.length-1)>>1])/2:null;};
 export function createBuildingPlanner(environment,config={},features=environment.map(e=>e.f)){
  const settings={...buildingDefaults,...config.buildingGeometry},archetypes={...buildingDefaults.archetypes,...settings.archetypes};
- const radius=settings.contextRadiusM,buildingIndex=new GridIndex(),land=new GridIndex(),entries=new Map(),plans=new Map(),facilityPoints=new GridIndex();
+ const radius=settings.contextRadiusM,buildingIndex=new GridIndex(),land=new GridIndex(),entries=new Map(),plans=new Map(),facilityPoints=new GridIndex(),sites=new GridIndex();
+ for(const {f,p} of environment)if(['area.castle_site','area.school'].includes(p.id))for(const rings of polygons(f.geometry))sites.add(bounds(rings[0]),{rings,t:f.tags,id:p.id});
  for(const f of features){const t=functionalFacility(f.tags);if(!t||t.group!=='facility')continue;for(const q of points(f.geometry))facilityPoints.add([q[0],q[1],q[0],q[1]],{q,type:t.id});}
  for(const {f,p} of environment){
   if(p.family==='building')for(const [part,rings] of buildingFootprints(f).entries()){
-   const q=center(rings),area=footprintArea(rings);let kind=basicClass(f,p,area);if(!facilityArchitecture(f.tags)&&['yes','commercial','public','civic','office','retail','service'].includes(f.tags.building)&&['house','commercial','apartments'].includes(kind)){const b=bounds(rings[0]),near=facilityPoints.query(q,Math.hypot(b[2]-b[0],b[3]-b[1])/2),inside=[...new Set(near.filter(o=>inPolygon(o.q,rings)).map(o=>o.type))];if(inside.length===1&&['hospital','police','fire_station'].includes(inside[0])&&area>=(inside[0]==='hospital'?220:90))kind=inside[0];}const entry={f,p,part,rings,q,area,kind};entries.set(f.id+':'+part,entry);buildingIndex.add(bounds(rings[0]),entry);
+   const q=center(rings),area=footprintArea(rings);let kind=basicClass(f,p,area);if(['yes','public','civic','commercial'].includes(f.tags.building)){const matches=sites.query(q).filter(s=>inPolygon(q,s.rings)&&rings[0].slice(0,-1).every(v=>inPolygon(v,s.rings)));if(matches.length===1){const s=matches[0];if(s.id==='area.castle_site')kind=s.t.ruins==='yes'||s.t.historic==='ruins'?'castle_ruin':'castle';else if(area>=80)kind=s.t.amenity==='school'?'school':'university';}}if(!facilityArchitecture(f.tags)&&['yes','commercial','public','civic','office','retail','service'].includes(f.tags.building)&&['house','commercial','apartments'].includes(kind)){const b=bounds(rings[0]),near=facilityPoints.query(q,Math.hypot(b[2]-b[0],b[3]-b[1])/2),inside=[...new Set(near.filter(o=>inPolygon(o.q,rings)).map(o=>o.type))];if(inside.length===1&&['hospital','police','fire_station'].includes(inside[0])&&area>=(inside[0]==='hospital'?220:90))kind=inside[0];}const entry={f,p,part,rings,q,area,kind};entries.set(f.id+':'+part,entry);buildingIndex.add(bounds(rings[0]),entry);
   }else if(p.family==='area'&&['area.residential','area.commercial','area.industrial'].includes(p.id))for(const rings of polygons(f.geometry))land.add(bounds(rings[0]),{rings,id:p.id});
  }
  const plan=(f,part=0)=>{
@@ -94,7 +99,7 @@ export function createBuildingPlanner(environment,config={},features=environment
   if(!roof){const choices=[...a.roofs];for(const o of [...relevant].sort((a,b)=>a.f.id.localeCompare(b.f.id)||a.part-b.part)){const v=roofName(o.f.tags['roof:shape']);if(v&&a.roofs.includes(v))choices.push(v);}roof=choices[Math.floor(random('roof')*choices.length)];}
   if(t['roof:shape']&&!roofName(t['roof:shape']))roof='flat';
   if(['industrial','warehouse'].includes(kind)&&!t['roof:shape']&&!explicitRoofHeight&&!roofLevels)roof=random('industrial-flat')<.85?'flat':(random('industrial-pitched')<.5?'gabled':'skillion');
-  if(Math.min(axes.length,axes.width)<1.5)roof='flat';
+  if(kind==='castle_ruin'||Math.min(axes.length,axes.width)<1.5)roof='flat';
   let rise=roof==='flat'?0:explicitRoofHeight??(roofLevels?roofLevels*2.35:Math.min(kind==='church'?6:4,Math.min(axes.length,axes.width)*(roof==='skillion'?.16:.23+random('pitch')*.13)));
   if(explicitRoofHeight&&roof!=='flat')rise=explicitRoofHeight;
   if(explicitHeight&&!explicitLevels)levels=Math.max(1,Math.min(100,Math.round((explicitHeight-rise)/storey)));
@@ -103,7 +108,7 @@ export function createBuildingPlanner(environment,config={},features=environment
   if(kind==='tower'&&!explicitHeight&&!explicitLevels)height=Math.max(height,t.man_made==='water_tower'?18:12);
   rise=clamp(rise,0,Math.max(0,height-1));if(roof==='flat')rise=0;
   if(kind==='tower'&&roof!=='flat'&&!explicitRoofHeight)rise=Math.min(height*.4,Math.max(1,Math.min(axes.length,axes.width)*1.25));
-  const result={kind,roofTags:{'roof:direction':t['roof:direction'],'roof:orientation':t['roof:orientation']},explicitRoof:!!t['roof:shape']||!!explicitRoofHeight,levels,heightM:height,baseM:height-rise,roofHeightM:rise,roof,roofLevels:roofLevels??(rise>=2.2?Math.max(1,Math.floor(rise/2.2)):0),axes,seed,rings,source:explicitHeight?'osm-height':explicitLevels?'osm-levels':'generated',nearby};
+  const result={kind,chapel:t.building==='chapel',cathedral:t.building==='cathedral',roofTags:{'roof:direction':t['roof:direction'],'roof:orientation':t['roof:orientation']},explicitRoof:!!t['roof:shape']||!!explicitRoofHeight,levels,heightM:height,baseM:height-rise,roofHeightM:rise,roof,roofLevels:roofLevels??(rise>=2.2?Math.max(1,Math.floor(rise/2.2)):0),axes,seed,rings,source:explicitHeight?'osm-height':explicitLevels?'osm-levels':'generated',nearby};
   plans.set(key,result);return result;
  };
  return {plan};
@@ -111,7 +116,7 @@ export function createBuildingPlanner(environment,config={},features=environment
 
 export function facadeLayout(plan,roads=[],skipGround=false){
  const {kind,baseM,levels,rings,seed,nearby}=plan,random=k=>rand(seed+':'+k),r=rings[0],edges=[];
- if(baseM<1.8)return [];
+ if(baseM<1.8||kind==='castle_ruin')return [];
  for(let i=1;i<r.length;i++){
   const a=r[i-1],b=r[i],len=dist(a,b);if(len<2)continue;
   const d=[(b[0]-a[0])/len,(b[1]-a[1])/len],mid=midpoint(a,b);let n=[-d[1],d[0]];if(inPolygon(move(mid,n,.08),rings))n=n.map(v=>-v);
