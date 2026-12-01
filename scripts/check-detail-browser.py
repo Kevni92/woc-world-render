@@ -117,6 +117,13 @@ try:
                 print('PERF-011 ZOOM POLICY '+json.dumps({'mode':mode,'far':far['display'],'medium':middle['display'],'editable':True}),flush=True)
                 assert not errors,errors
                 report['runs'][mode]=rows
+            except Exception:
+                print('PERF-011 BROWSER FAILURE '+json.dumps({'errors':errors}),flush=True)
+                try:
+                    page.screenshot(path='detail-failure.png',timeout=10000)
+                except Exception:
+                    pass
+                raise
             finally:
                 ctx.close()
         browser.close()
