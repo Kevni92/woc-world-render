@@ -68,6 +68,19 @@ try:
                     row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path}
                     rows.append(row)
                     print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells'])}),flush=True)
+                # Verify the exact zoom from the reported screenshot after warming full LOD.
+                q=positions[0]
+                page.evaluate("q=>window.wocDetailBenchmark.view(1215,q[0],q[1],0)",q)
+                page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.span===1215&&s.overview&&s.streaming.desired===0&&s.coverage?.coveredChildren===0}",timeout=60000)
+                far=page.evaluate("window.wocDetailBenchmark.snapshot()")
+                assert far['quality']=='coarse' and far['streaming']['resident']>0 and not any(far['display'].values()),far
+                page.screenshot(path=f'detail-{mode}-1215m.png')
+                page.evaluate("q=>window.wocDetailBenchmark.view(900,q[0],q[1],0)",q)
+                page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.span===900&&!s.overview&&s.quality==='medium'&&s.coverage?.coveredChildren>0&&s.display.bodies>0}",timeout=180000)
+                middle=page.evaluate("window.wocDetailBenchmark.snapshot()")
+                assert not any(v for k,v in middle['display'].items() if k!='bodies'),middle
+                page.screenshot(path=f'detail-{mode}-900m.png')
+                print('PERF-011 ZOOM POLICY '+json.dumps({'mode':mode,'far':far['display'],'medium':middle['display']}),flush=True)
                 assert not errors,errors
                 report['runs'][mode]=rows
             finally:
