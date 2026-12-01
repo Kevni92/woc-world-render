@@ -100,6 +100,17 @@ jobs:
         with:
           name: perf-011-detail-layer-comparison
           path: detail-layer-comparison.json
+      - name: Matched viewport detail latency in Chromium
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-detail-layers'
+        run: python scripts/check-detail-browser.py dist detail-browser-comparison.json
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-detail-layers'
+        with:
+          name: perf-011-viewport-detail-latency
+          path: |
+            detail-browser-comparison.json
+            detail-legacy-*.png
+            detail-progressive-*.png
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:

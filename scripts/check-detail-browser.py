@@ -1,0 +1,81 @@
+"""Matched real camera navigation: legacy full-chunk vs incremental details.
+
+Measure readiness after a fixed camera jump, not just worker compile duration.
+Both modes use a fresh context, no persistent cache and the same camera route.
+"""
+import functools
+import http.server
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(sys.argv[1]).resolve()
+out = Path(sys.argv[2])
+index = json.loads((root / 'demo-data/index.json').read_text())
+# Select two dense, well-separated real chunks, then select an actual building
+# near the cell center. Avoid synthetic or hard-coded map positions.
+ranked = sorted(index['chunks'], key=lambda c: (-c['featureCount'], c['id']))
+positions = []
+for meta in ranked:
+    x, z, X, Z = meta['cellBounds']
+    source = json.loads((root / 'demo-data' / (meta['id'] + '.json')).read_text())
+    points = []
+    for f in source['features']:
+        if not f['tags'].get('building') or f['geometry']['type'] != 'Polygon':
+            continue
+        ring = f['geometry']['coordinates'][0]
+        if len(ring) < 4:
+            continue
+        q = [sum(p[i] for p in ring[:-1]) / (len(ring)-1) for i in (0,1)]
+        if x <= q[0] <= X and z <= q[1] <= Z:
+            points.append(q)
+    if not points:
+        continue
+    q = min(points, key=lambda q: (q[0]-(x+X)/2)**2+(q[1]-(z+Z)/2)**2)
+    if all((q[0]-p[0])**2+(q[1]-p[1])**2 > 1500**2 for p in positions):
+        positions.append(q)
+    if len(positions) == 2:
+        break
+assert len(positions) == 2, positions
+server = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root.parent)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+report = {'route':positions,'viewport':[900,600],'renderer':'Chromium SwiftShader','runs':{}}
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        for mode in ('legacy','progressive'):
+            ctx = browser.new_context(viewport={'width':900,'height':600},device_scale_factor=1)
+            page = ctx.new_page()
+            errors = []
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            try:
+                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={mode}',wait_until='domcontentloaded',timeout=60000)
+                page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
+                rows = []
+                for i,q in enumerate([positions[0],positions[1],positions[0]]):
+                    start = page.evaluate("q=>window.wocDetailBenchmark.view(65,q[0],q[1],45)",q)
+                    page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.span===65&&s.desired>0&&s.bodies>0}",timeout=180000)
+                    first = page.evaluate("window.wocDetailBenchmark.snapshot()")
+                    page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.desired>0&&s.ready===s.desired&&s.bodies===s.desired}",timeout=180000)
+                    done = page.evaluate("window.wocDetailBenchmark.snapshot()")
+                    # Wait for the next rendered frame before screenshot.
+                    page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+                    path = f'detail-{mode}-{i}.png'
+                    page.screenshot(path=path)
+                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path}
+                    rows.append(row)
+                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells'])}),flush=True)
+                assert not errors,errors
+                report['runs'][mode]=rows
+            finally:
+                ctx.close()
+        browser.close()
+        for a,b in zip(report['runs']['legacy'],report['runs']['progressive']):
+            assert a['cells']==b['cells'],(a['leg'],a['cells'],b['cells'])
+        out.write_text(json.dumps(report,indent=2))
+finally:
+    server.shutdown()
+    server.server_close()
