@@ -54,7 +54,7 @@ varying vec4 vWocFacadeCoord;
 varying vec4 vWocFacadeShape;
 varying vec4 vWocFacadeExtra;
 float wocFacadeHash(float slot,float floorNo,float seed){
- return mod((slot*157.0+floorNo*313.0+seed)*173.0,65521.0)/65521.0;
+ float n=mod(slot*157.0+floorNo*313.0+seed,65521.0);n=mod(n*173.0+71.0,65521.0);return mod(n*199.0+113.0,65521.0)/65521.0;
 }
 vec3 wocFacadeMask(){
  vec4 c=vWocFacadeCoord,s=vWocFacadeShape,e=vWocFacadeExtra;

@@ -68,7 +68,7 @@ try:
                     # upgrades and idle draw-call compaction; compare settled frames separately.
                     page.wait_for_function("window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active===0",timeout=180000)
                     if mode=='progressive':
-                        page.wait_for_function("window.wocDetailBenchmark.snapshot().shaderFacades>0 && window.wocDetailBenchmark.snapshot().shaderEnabled===1",timeout=60000)
+                        page.wait_for_function("window.wocDetailBenchmark.snapshot().visibleShaderFacades>0 && window.wocDetailBenchmark.snapshot().shaderEnabled===1",timeout=60000)
                         assert page.evaluate('window.wocDetailBenchmark.snapshot().windowMode')=='shader'
                     elif mode=='mesh':
                         page.wait_for_function("window.wocDetailBenchmark.snapshot().residentBatches.length>0",timeout=60000)
@@ -98,9 +98,11 @@ try:
                     page.evaluate("q=>window.wocDetailBenchmark.view(65,q[0],q[1],45)",q)
                     page.wait_for_function("window.wocDetailBenchmark.snapshot().shaderEnabled===1 && window.wocDetailBenchmark.snapshot().display.windows>0",timeout=60000)
                     page.locator('#day').click()
+                    assert page.evaluate('window.wocDetailBenchmark.snapshot().shaderEmission')==0
                     page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
                     page.screenshot(path='detail-shader-day.png')
                     page.locator('#night').click()
+                    assert page.evaluate('window.wocDetailBenchmark.snapshot().shaderEmission')>0
                     page.evaluate("q=>window.wocDetailBenchmark.view(900,q[0],q[1],0)",q)
                     page.wait_for_function("window.wocDetailBenchmark.snapshot().shaderEnabled===0 && window.wocDetailBenchmark.snapshot().display.bodies>0",timeout=60000)
                 # Change the body limit at a fixed camera position; cached bodies must
