@@ -17,13 +17,9 @@
     "cloudStartM": 1800,
     "cloudFullM": 4200,
     "treeSpanM": 1500,
-    "windowSpanM": 300,
-    "lampSpanM": 300,
     "signalSpanM": 300,
     "crossingSpanM": 600,
     "markingSpanM": 850,
-    "fullHeightSpanM": 350,
-    "flatSpanM": 1000,
     "skyLightNight": "#c7d7dc",
     "groundLightNight": "#384236",
     "sunLightNight": "#d7dee3",
@@ -50,7 +46,6 @@
     "bloomThreshold": 0.88,
     "cloudOpacityNight": 0.13,
     "cloudOpacityDay": 0.22,
-    "poolSpanM": 300,
     "minorRoadSpanM": 1800,
     "markNight": "#c0c0b4",
     "markDay": "#efeee6",
@@ -79,8 +74,6 @@
     "buildingOverviewFullM": 2200,
     "buildingOverviewNight": "#a1aaa8",
     "buildingOverviewDay": "#b8b9b1",
-    "buildingDetailSpanM": 300,
-    "roofDetailSpanM": 300,
     "terrainScale": 0.5
   },
   "profiles": {
@@ -1660,5 +1653,5 @@
     "parapetHeightM": 0.32,
     "parapetWidthM": 0.18
   },
-  "geometryLod": {"spanMode":"world","overviewSpanM":1000,"coarseSpanM":1000,"fullSpanM":300,"hysteresis":0.2}
+  "geometryLod": {"overviewSpanM":1000,"coarseSpanM":1000,"fullSpanM":300}
 }

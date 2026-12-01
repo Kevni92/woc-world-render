@@ -15,12 +15,11 @@ import {classify,validateConfig,validateChunk,roadStyle,buildingStyle} from './c
 import {createBuildingPlanner,buildingFootprints,facadeLayout} from './building-layout.js';
 import {buildingMesh} from './roof-builder.js';
 import {roofDetails} from './roof-details.js';
-import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rectangle,Batch,GridIndex,nearestSegment,pathSample,pathLength,segmentDistance,triangles} from './geometry.js';
+import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rectangle,Batch,GridIndex,nearestSegment,pathSample,pathLength,segmentDistance} from './geometry.js';
 import {SCHEMA_VERSION,COMPILER_VERSION,GROUPS,revision,terrainRevision,compileInstances,unionBounds,validateCompiledChunk,transferList} from './compiled-chunk.js';
 import {QUALITIES} from './geometry-lod.js';
 export {validateCompiledChunk,transferList,SCHEMA_VERSION,COMPILER_VERSION};
 const pose=(x,y,z,sx,sy,sz,angle=0)=>({x,y,z,sx,sy,sz,angle});
-function simpleBuilding(rings,height,roofOnly){const out=[];if(!roofOnly)for(const ring of rings)for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1e-7)continue;const flip=inPolygon([(a[0]+b[0])/2-dz/len*.02,(a[1]+b[1])/2+dx/len*.02],rings),A=[a[0],0,a[1]],B=[b[0],0,b[1]],C=[b[0],height,b[1]],D=[a[0],height,a[1]];for(const p of flip?[A,C,B,A,D,C]:[A,B,C,A,C,D])out.push(...p);}return {roof:flat(rings,height),walls:out.length?triangles(out):null,segments:[]};}
 function closeRing(r){return r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r:[...r,r[0]];}
 // All layout and batching here runs with no Scene, Mesh, Material, texture or DOM.
 export function compileChunk(chunk,config,{terrain=null,quality='full',signal,checkpoint,separateBuildingDetails=false,reuseBuildingBodies=false}={}){
@@ -139,7 +138,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
      const plan=planner.plan(f,part);if(!plan)continue;rendered=true;
      stats.buildingArchetypes[plan.kind]=(stats.buildingArchetypes[plan.kind]??0)+1;
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
-     const mesh=detailed||separateBuildingDetails?buildingMesh(plan):simpleBuilding(rings,plan.heightM,f.tags.building==='roof');stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>g&&terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
+     const mesh=buildingMesh(plan);stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>g&&terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
      if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
      batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+'.wall',rigid(mesh.walls),f.id);
      const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
