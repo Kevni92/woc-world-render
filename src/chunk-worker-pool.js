@@ -62,12 +62,23 @@ export class ChunkWorkerPool{
 // Mount jobs stay bounded by streaming slots. One atomic large payload may
 // exceed the soft budget; never expose partial geometry or partial ownership.
 export class FrameMountQueue{
- constructor({budgetMs=4,clock=()=>performance.now()}={}){this.budgetMs=budgetMs;this.clock=clock;this.queue=[];this.closed=false;this.maxMs=0;this.overruns=0;this.slices=0;}
+ constructor({budgetMs=4,clock=()=>performance.now()}={}){this.budgetMs=budgetMs;this.clock=clock;this.queue=[];this.closed=false;this.maxMs=0;this.overruns=0;this.slices=0;this.maxDrainMs=0;this.drainOverruns=0;}
  enqueue(run,options){return this.enqueueSteps(function*(){return run();},options);}
  enqueueSteps(factory,{signal,priority=()=>0}={}){
   if(this.closed||signal?.aborted)return Promise.reject(abortError());
   return new Promise((resolve,reject)=>{const j={factory,iterator:null,signal,priority,resolve,reject};j.cancel=()=>{this.queue=this.queue.filter(x=>x!==j);signal?.removeEventListener('abort',j.cancel);try{j.iterator?.return();}finally{reject(abortError());}};signal?.addEventListener('abort',j.cancel,{once:true});this.queue.push(j);});
  }
- drain(){const start=this.clock();this.queue.sort((a,b)=>a.priority()-b.priority());while(this.queue.length&&this.clock()-start<this.budgetMs){const j=this.queue[0];if(j.signal?.aborted){j.cancel();continue;}const t=this.clock();try{j.iterator??=j.factory();const next=j.iterator.next();if(next.done){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.resolve(next.value);}}catch(e){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.reject(e);}const ms=this.clock()-t;this.slices++;this.maxMs=Math.max(this.maxMs,ms);if(ms>this.budgetMs)this.overruns++;}}
+ drain(){const start=this.clock();this.queue.sort((a,b)=>a.priority()-b.priority());while(this.queue.length&&this.clock()-start<this.budgetMs){const j=this.queue[0];if(j.signal?.aborted){j.cancel();continue;}const t=this.clock();try{j.iterator??=j.factory();const next=j.iterator.next();if(next.done){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.resolve(next.value);}}catch(e){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.reject(e);}const ms=this.clock()-t;this.slices++;this.maxMs=Math.max(this.maxMs,ms);if(ms>this.budgetMs)this.overruns++;}const elapsed=this.clock()-start;this.maxDrainMs=Math.max(this.maxDrainMs,elapsed);if(elapsed>this.budgetMs)this.drainOverruns++;}
+ stats(){return {queued:this.queue.length,maxMs:this.maxMs,overruns:this.overruns,slices:this.slices,maxDrainMs:this.maxDrainMs,drainOverruns:this.drainOverruns};}
  dispose(){this.closed=true;for(const j of [...this.queue])j.cancel();}
+}
+
+// CPU-only preparation of detached objects uses bounded browser tasks rather
+// than rAF. Slow GPU/software rendering must not throttle this pipeline to
+// one CPU slice per rendered frame. Never mutate the live scene here.
+export class TaskPreparationQueue extends FrameMountQueue{
+ constructor({schedule=fn=>setTimeout(fn,0),cancel=id=>clearTimeout(id),...options}={}){super(options);this.schedule=schedule;this.cancelTask=cancel;this.task=null;}
+ enqueueSteps(factory,options){const promise=super.enqueueSteps(factory,options);this.request();return promise;}
+ request(){if(this.closed||this.task!==null||!this.queue.length)return;this.task=this.schedule(()=>{this.task=null;this.drain();this.request();});}
+ dispose(){if(this.task!==null){this.cancelTask(this.task);this.task=null;}super.dispose();}
 }

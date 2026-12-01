@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ChunkWorkerPool,FrameMountQueue,workerCount} from '../src/chunk-worker-pool.js';
+import {ChunkWorkerPool,FrameMountQueue,TaskPreparationQueue,workerCount} from '../src/chunk-worker-pool.js';
 class Fake{
  postMessage(m){if(m.type==='init')queueMicrotask(()=>this.onmessage?.({data:{type:'ready'}}));else if(m.type==='compile')this.job=m;}
  result(){const {id,chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=this.job;this.onmessage?.({data:{type:'result',id,chunkId,generation,quality,configRevision,dataRevision,terrainRevision,payload:{chunkId,quality,geometryConfigHash:configRevision,dataRevision,terrainRevision},compileMs:1}});}
@@ -16,3 +16,6 @@ test('frame budget and priority',async()=>{let time=0;const queue=new FrameMount
 test('marking-only results cannot masquerade as full chunk results',async()=>{const workers=[];const pool=new ChunkWorkerPool({size:1,maxRetries:0,createWorker:()=>{const w=new Fake();workers.push(w);return w;}});const job=pool.submit({...input('a'),kind:'markings'});await tick();workers[0].result();await assert.rejects(job,/Stale or invalid/);pool.dispose();});
 
 test('multi-frame mount remains detached and cancelled iterator is cleaned up',async()=>{let time=0,finished=false,cleaned=false;const queue=new FrameMountQueue({clock:()=>time}),c=new AbortController();const job=queue.enqueueSteps(function*(){try{time+=3;yield;time+=3;yield;finished=true;}finally{cleaned=true;}},{signal:c.signal});queue.drain();assert.equal(finished,false);assert.equal(queue.slices,2);c.abort();await assert.rejects(job,{name:'AbortError'});assert.equal(cleaned,true);assert.equal(queue.queue.length,0);queue.dispose();});
+
+test('preparation advances without any animation frames and yields between CPU slices',async()=>{let time=0,steps=0,nextId=0;const tasks=new Map(),queue=new TaskPreparationQueue({clock:()=>time,schedule:fn=>{tasks.set(++nextId,fn);return nextId;},cancel:id=>tasks.delete(id)});const pending=queue.enqueueSteps(function*(){for(let i=0;i<5;i++){steps++;time+=2;yield;}return 'prepared';});function run(){const [id,fn]=tasks.entries().next().value;tasks.delete(id);fn();}assert.equal(tasks.size,1);run();assert.equal(steps,2);assert.equal(tasks.size,1);run();assert.equal(steps,4);run();assert.equal(await pending,'prepared');assert.equal(tasks.size,0);queue.dispose();});
+test('disposing preparation cancels scheduled task and detached iterator',async()=>{let time=0,cleaned=false,next;const queue=new TaskPreparationQueue({clock:()=>time,schedule:fn=>{next=fn;return 1;},cancel:()=>{next=null;}});const job=queue.enqueueSteps(function*(){try{time+=4;yield;}finally{cleaned=true;}});next();queue.dispose();await assert.rejects(job,{name:'AbortError'});assert.equal(cleaned,true);assert.equal(next,null);});

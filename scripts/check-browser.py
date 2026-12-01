@@ -81,7 +81,11 @@ try:
             assert page.locator('canvas').count() > 0
             print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
-        page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+        try:
+            page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+        except Exception:
+            print('PERF-005 STARTUP FAILURE '+json.dumps(page.evaluate("({streaming:window.wocPerformance?.streaming,workers:window.wocPerformance?.workers,mount:window.wocPerformance?.mountQueue,preparation:window.wocPerformance?.preparationQueue,firstMapMs:window.wocPerformance?.firstMapMs})")),flush=True)
+            raise
         startup = page.evaluate("window.wocPerformance")
         if (root / module_dir / 'chunk-worker.bundle.js').is_file():
             assert startup['workerMode'] == 'module' and startup['workers']['completed'] > 0, startup.get('workers')
@@ -101,6 +105,7 @@ try:
             assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
         if 'mountQueue' in startup:
             print('PERF-005 MOUNT '+json.dumps(startup['mountQueue']),flush=True)
+            print('PERF-005 PREPARATION '+json.dumps(startup['preparationQueue']),flush=True)
             print('PERF-005 MAIN PARSE '+json.dumps({'vectorMs':sum(d['parseMs'] for d in startup['downloads']),'maxVectorMs':max(d['parseMs'] for d in startup['downloads']),'assetMs':sum(d['parseMs'] for d in startup.get('assets',[]))}),flush=True)
         startup['networkTrace'] = network[:]
         print('PERF-002 STARTUP '+json.dumps({k:startup[k] for k in ('firstMapMs','readyMs','inputReadyMs','initialSettledMs','initialRequestedChunks','initialTerrainTiles','initialVectorBytes','ownedFeatures','geometryBufferBytesEstimate')},separators=(',',':')),flush=True)

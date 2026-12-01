@@ -81,18 +81,22 @@ export class WorldRenderer {
  validateOwners(ids,id){if(this.disposed)throw Error('Renderer disposed');for(const fid of ids){const owner=this.owners.get(fid);if(owner!==undefined&&owner!==id)throw Error(`Feature ${fid} belongs to ${owner}, not ${id}`);}}
  validatePayloadIdentity(payload){validateChunk(payload.source,this.frameId);if(payload.frameId!==this.frameId||payload.geometryConfigHash!==revision(this.config)||payload.dataRevision!==revision(payload.source)||payload.terrainRevision!==terrainRevision(this.terrain,payload.source))throw Error('Stale compiled chunk/frame/config/terrain');const deps=this.terrain?[...this.terrain.requiredTiles(payload.source)].sort():[];if(JSON.stringify(deps)!==JSON.stringify(payload.terrainDependencies))throw Error('Invalid compiled terrain dependencies');this.validateOwners(payload.ids,payload.chunkId);}
  mountCompiledChunk(payload,{deferRefresh=false}={}){validateCompiledChunk(payload,{materialRoles:new Set(Object.keys(this.materials))});this.validatePayloadIdentity(payload);return this.installCompiled(payload,{deferRefresh,trusted:true});}
- *mountCompiledChunkSteps(payload,{deferRefresh=false}={}){
-  const config=this.config,scale=this.terrain?.scale,start=performance.now();let built=null,committed=false;
+ *prepareCompiledChunkSteps(payload,{deferRefresh=false}={}){
+  const config=this.config,scale=this.terrain?.scale,start=performance.now();let built=null,handedOff=false,committed=false,disposed=false;
   try{
    yield* validateCompiledChunkSteps(payload,{materialRoles:new Set(Object.keys(this.materials))});yield;
    this.validatePayloadIdentity(payload);yield;
    built=yield* mountPayloadSteps(payload,this,{trusted:true});built.markingKey=this.markingKey();yield;
    this.refreshChunkBounds(built);yield;
    this.measureChunk(built);yield;
-   if(this.disposed||this.config!==config||this.terrain?.scale!==scale)throw Error('Stale staged chunk');this.validateOwners(payload.ids,payload.chunkId);
-   this.applyLod(built);const stats=this.commitBuilt(built,payload.chunkId,{deferRefresh,start});committed=true;return stats;
-  }finally{if(built&&!committed)disposeGroup(built.group);}
+   const stage={
+    commit:()=>{if(disposed||committed||this.disposed||this.config!==config||this.terrain?.scale!==scale)throw Error('Stale staged chunk');this.validateOwners(payload.ids,payload.chunkId);this.applyLod(built);const stats=this.commitBuilt(built,payload.chunkId,{deferRefresh,start});committed=true;return stats;},
+    dispose:()=>{if(!committed&&!disposed){disposed=true;disposeGroup(built.group);}}
+   };
+   handedOff=true;return stage;
+  }finally{if(built&&!handedOff)disposeGroup(built.group);}
  }
+ *mountCompiledChunkSteps(payload,options){const stage=yield* this.prepareCompiledChunkSteps(payload,options);try{return stage.commit();}finally{stage.dispose();}}
  installCompiled(payload,{deferRefresh=false,compileMs,trusted=false}={}){const start=performance.now(),id=payload.chunkId;const built=mountPayload(payload,this,{trusted});built.markingKey=this.markingKey();try{this.refreshChunkBounds(built);this.measureChunk(built);this.applyLod(built);}catch(e){disposeGroup(built.group);throw e;}return this.commitBuilt(built,id,{deferRefresh,compileMs,start});}
  commitBuilt(built,id,{deferRefresh=false,compileMs,start=performance.now()}={}){const group=built.group;this.removeChunk(id,{deferRefresh:true});this.root.add(group);this.chunks.set(id,built);this.businessRoofEffects.attach(id,built.groups.structures,this.businessRoofMaterials);for(const fid of built.ids)this.owners.set(fid,id);built.geometries=geometries(group);for(const g of built.geometries)this.geometryRefs.set(g,(this.geometryRefs.get(g)??0)+1);if(compileMs!==undefined)built.stats.compileMs=compileMs;built.stats.mountMs=performance.now()-start;this.cullKey=null;this.businessDirty=true;if(!deferRefresh)this.refreshBusinesses();return built.stats;}
 
