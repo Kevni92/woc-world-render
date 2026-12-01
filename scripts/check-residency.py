@@ -39,7 +39,15 @@ try:
             page.locator('#overview').click()
             page.wait_for_function("window.wocPerformance.streaming.desired === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=90000)
             sample(f'overview-{i}')
-            assert samples[-1]['streaming']['ready']==0
+            if args.baseline:
+                assert samples[-1]['streaming']['ready']==0
+            else:
+                coverage=page.evaluate('window.wocPerformance.parentCoverage')
+                if coverage:
+                    assert coverage['coveredChildren']==0 and coverage['parents']>0,coverage
+                    assert samples[-1]['residency']['renderer']['resident']<=40
+                else:
+                    assert samples[-1]['streaming']['ready']==0
             page.locator('#detail').click()
             page.wait_for_function("parseInt(document.getElementById('zoom').textContent)<350",timeout=90000)
             sample(f'reload-{i}')
