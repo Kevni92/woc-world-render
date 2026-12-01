@@ -21,6 +21,7 @@ export function checkDetailOwnership(chunk,meta){
  for(const cell of chunk.detailCells){
   const m=cells.get(cell.id);
   if(!m||JSON.stringify(cell.featureBounds)!==JSON.stringify(m.featureBounds)||cell.featureCount!==m.featureCount||!Array.isArray(cell.featureIds)||cell.featureIds.length!==m.featureCount)throw Error('Invalid detail-cell metadata '+cell.id);
+  if(cell.buildingCandidates!==undefined||m.buildingCandidates!==undefined){if(!Array.isArray(cell.buildingCandidates)||!Array.isArray(m.buildingCandidates)||cell.buildingCandidates.length!==m.buildingCandidates.length)throw Error('Missing building candidate metadata '+cell.id);const candidates=new Set();for(const [i,b] of cell.buildingCandidates.entries()){const mb=m.buildingCandidates[i];if(candidates.has(b.id)||!cell.featureIds.includes(b.id)||b.id!==mb.id||JSON.stringify(b.bounds)!==JSON.stringify(mb.bounds)||b.heightAllowanceM!==mb.heightAllowanceM)throw Error('Invalid building candidate owner '+b.id);candidates.add(b.id);}}
   cells.delete(cell.id);
   for(const id of cell.featureIds){if(!ids.has(id)||seen.has(id))throw Error('Duplicate or foreign detail-cell owner '+id);seen.add(id);}
  }

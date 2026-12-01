@@ -59,15 +59,17 @@ try:
                     start = page.evaluate("q=>window.wocDetailBenchmark.view(65,q[0],q[1],45)",q)
                     page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.span===65&&s.desired>0&&s.bodies>0}",timeout=180000)
                     first = page.evaluate("window.wocDetailBenchmark.snapshot()")
+                    page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.desired>0&&s.ready>0}",timeout=180000)
+                    first_detail = page.evaluate('window.wocDetailBenchmark.snapshot()')
                     page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.desired>0&&s.ready===s.desired&&s.bodies===s.desired}",timeout=180000)
                     done = page.evaluate("window.wocDetailBenchmark.snapshot()")
                     # Wait for the next rendered frame before screenshot.
                     page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
                     path = f'detail-{mode}-{i}.png'
                     page.screenshot(path=path)
-                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path}
+                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'firstDetailMs':first_detail['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path,'workers':done['workers'],'mountQueue':done['mountQueue'],'preparationQueue':done['preparationQueue'],'streamingJobs':done['streamingJobs'],'compiles':done['compiles'],'parentUpdates':done['parentUpdates']}
                     rows.append(row)
-                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells'])}),flush=True)
+                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'firstDetailMs':row['firstDetailMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells']),'workers':row['workers']}),flush=True)
                 # Verify the exact zoom from the reported screenshot after warming full LOD.
                 q=positions[0]
                 page.evaluate("q=>window.wocDetailBenchmark.view(1215,q[0],q[1],0)",q)
@@ -107,7 +109,11 @@ try:
         browser.close()
         for a,b in zip(report['runs']['legacy'],report['runs']['progressive']):
             assert a['cells']==b['cells'],(a['leg'],a['cells'],b['cells'])
+        legacy=sum(r['allDetailMs'] for r in report['runs']['legacy'])/3
+        progressive=sum(r['allDetailMs'] for r in report['runs']['progressive'])/3
+        report['comparison']={'legacyMeanMs':legacy,'progressiveMeanMs':progressive,'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':progressive<=1000,'improvesLegacy':progressive<legacy}
         out.write_text(json.dumps(report,indent=2))
+        print('PERF-011 COMPARISON '+json.dumps(report['comparison']),flush=True)
 finally:
     server.shutdown()
     server.server_close()

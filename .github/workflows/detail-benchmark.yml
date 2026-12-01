@@ -1,0 +1,44 @@
+name: Explicit viewport detail benchmark
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: detail-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'benchmark:detail'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/render-dependencies
+      - name: Validate building detail geometry parity
+        run: node scripts/check-detail-layers.mjs demo-data detail-layer-comparison.json
+      - run: npm run build
+      - uses: ./.github/actions/render-browser
+      - name: Matched viewport route, cache disabled
+        run: python scripts/check-detail-browser.py dist detail-browser-comparison.json
+      - name: Report comparison
+        run: |
+          python - <<'PY'
+          import json,os
+          d=json.load(open('detail-browser-comparison.json'))['comparison']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Matched viewport latency\n\n')
+              for k,v in d.items():f.write(f'- {k}: {v}\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewport-detail-benchmark
+          path: |
+            detail-layer-comparison.json
+            detail-browser-comparison.json
+            detail-*.png
+          retention-days: 7
+          if-no-files-found: ignore
