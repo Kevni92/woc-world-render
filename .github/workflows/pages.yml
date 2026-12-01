@@ -82,6 +82,9 @@ jobs:
       - name: Full residency route
         if: steps.scope.outputs.suite == 'full'
         run: python scripts/check-residency.py dist --output residency-current.json
+      - name: Actual neighbour prefetch pan regression
+        if: steps.scope.outputs.suite == 'full'
+        run: python scripts/check-pan-prefetch.py dist pan-prefetch.json
       - name: Additional detail-layer regressions when present
         if: steps.scope.outputs.suite == 'full'
         run: |
@@ -102,6 +105,8 @@ jobs:
             worker-trace.json
             compiled-cache.json
             residency-current.json
+            pan-prefetch.json
+            pan-*.png
             detail-layer-comparison.json
             detail-browser-comparison.json
             lod-*.png

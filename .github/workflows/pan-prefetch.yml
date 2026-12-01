@@ -1,0 +1,32 @@
+name: Explicit pan prefetch benchmark
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pan-prefetch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'benchmark:pan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/render-dependencies
+      - run: npm run build
+      - uses: ./.github/actions/render-browser
+      - name: Real mouse drag and resident chunk promotion
+        run: python scripts/check-pan-prefetch.py dist pan-prefetch.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pan-prefetch
+          path: |
+            pan-prefetch.json
+            pan-*.png
+          retention-days: 7
+          if-no-files-found: ignore
