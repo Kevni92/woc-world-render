@@ -80,7 +80,26 @@ try:
                 middle=page.evaluate("window.wocDetailBenchmark.snapshot()")
                 assert not any(v for k,v in middle['display'].items() if k!='bodies'),middle
                 page.screenshot(path=f'detail-{mode}-900m.png')
-                print('PERF-011 ZOOM POLICY '+json.dumps({'mode':mode,'far':far['display'],'medium':middle['display']}),flush=True)
+                # Change the body limit at a fixed camera position; cached bodies must
+                # disappear immediately and reappear without requiring a new page.
+                page.locator('#open-style').click()
+                page.locator('[data-group="lod"]').click()
+                body=page.locator('[data-value="theme.lodBodySpanM"]')
+                detail=page.locator('[data-value="theme.lodDetailSpanM"]')
+                assert body.input_value()=='1000' and detail.input_value()=='300'
+                body.fill('800');body.press('Enter')
+                page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.overview&&s.streaming.desired===0&&s.coverage?.coveredChildren===0}",timeout=60000)
+                hidden=page.evaluate('window.wocDetailBenchmark.snapshot()')
+                assert not any(hidden['display'].values()) and hidden['streaming']['resident']>0,hidden
+                body.fill('1000');body.press('Enter')
+                page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return !s.overview&&s.display.bodies>0}",timeout=60000)
+                detail.fill('950');detail.press('Enter')
+                assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1')).theme.lodDetailSpanM")==950
+                page.wait_for_function("window.wocDetailBenchmark.snapshot().quality==='full'",timeout=60000)
+                detail.fill('300');detail.press('Enter')
+                page.wait_for_function("window.wocDetailBenchmark.snapshot().quality==='medium'",timeout=60000)
+                page.locator('#close-style').click()
+                print('PERF-011 ZOOM POLICY '+json.dumps({'mode':mode,'far':far['display'],'medium':middle['display'],'editable':True}),flush=True)
                 assert not errors,errors
                 report['runs'][mode]=rows
             finally:

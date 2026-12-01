@@ -22,7 +22,7 @@ export class StyleEditor {
  apply(candidate){const next=normalizeVisualSettings(this.base,candidate);this.onApply(next);this.settings=next;try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(next));this.note('Live angewendet · lokal gespeichert.');}catch{this.note('Live angewendet · Browserspeicher nicht verfügbar.');}return next;}
  change(section,id,key,value){const next=structuredClone(this.settings);if(section==='theme')next.theme[key]=value;else next.profiles[id][key]=value;try{this.apply(next);return true;}catch(e){this.note(e.message,true);return false;}}
  select(id){this.group=id;for(const b of this.nav.children)b.classList.toggle('active',b.dataset.group===id);this.fields.replaceChildren();
-  if(['basis','terrain','licht','effekte','lod','markierungen'].includes(id)){for(const f of themeFields.filter(f=>f.group===id&&Object.hasOwn(this.settings.theme,f.key)))this.addRow(f.label,'theme',null,f.key,f);return;}
+  if(['basis','terrain','licht','effekte','lod','markierungen'].includes(id)){if(id==='lod'&&this.base.geometryLod?.spanMode==='world')this.fields.append(el('p','Über LOD 1: einheitliche 2D-Übersicht. Zwischen LOD 1 und 2: Gebäudekörper. Ab LOD 2: Fenster, Dach- und Fassadendetails sowie Beleuchtung. Bereits geladene Geometrie bleibt im Speicherbudget erhalten.'));for(const f of themeFields.filter(f=>f.group===id&&Object.hasOwn(this.settings.theme,f.key)&&!(this.base.geometryLod?.spanMode==='world'&&['fullHeightSpanM','flatSpanM','windowSpanM','roofDetailSpanM','buildingDetailSpanM','lampSpanM','poolSpanM'].includes(f.key))))this.addRow(f.label,'theme',null,f.key,f);return;}
   for(const [key,p] of Object.entries(this.base.profiles)){if(p.family!==id||key==='prop.coast')continue;const head=el('h3',names[key]??key);head.title=key;this.fields.append(head);for(const [k,label] of [['night','Nacht'],['day','Tag'],['overviewNight','Fernzoom · Nacht'],['overviewDay','Fernzoom · Tag']])if(Object.hasOwn(this.settings.profiles[key],k)&&!(p.family==='road'&&key!=='road.local'&&key!=='road.path'&&['night','day'].includes(k)))this.addRow(key==='road.local'&&['night','day'].includes(k)?'Asphalt (alle Fahrbahnen) · '+label:['area.parking','area.parking_space'].includes(key)?'Fernzoom · '+label:label,'profiles',key,k,{type:'color'});}
  }
  addRow(label,section,id,key,field){
@@ -33,7 +33,7 @@ export class StyleEditor {
   if(field.type==='color'){primary.type='color';entry.type='text';entry.maxLength=7;entry.spellcheck=false;}else{primary.type='range';entry.type='number';for(const e of [primary,entry]){e.min=field.min;e.max=field.max;e.step=field.step;}}
   primary.value=entry.value=value();controls.append(primary,entry);this.fields.append(row);
   const parse=x=>field.type==='color'?x:Number(x);
-  const geometrySlider=['terrainScale','markWidthM','markDashM','markGapM'].includes(key);
+  const geometrySlider=['terrainScale','markWidthM','markDashM','markGapM','lodBodySpanM','lodDetailSpanM'].includes(key);
   primary.oninput=()=>{if(geometrySlider){entry.value=primary.value;return;}if(this.change(section,id,key,parse(primary.value)))entry.value=value();};
   primary.onchange=()=>{if(geometrySlider)this.change(section,id,key,parse(primary.value));primary.value=entry.value=value();};
   entry.onchange=()=>{if(entry.value.trim()!=='')this.change(section,id,key,parse(entry.value.trim()));primary.value=entry.value=value();};

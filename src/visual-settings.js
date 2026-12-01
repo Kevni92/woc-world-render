@@ -3,6 +3,7 @@ export const SETTINGS_KEY='woc-world-render.visual.v1';
 const color=(key,label,group)=>({key,label,group,type:'color'});
 const num=(key,label,group,min,max,step,fallback)=>({key,label,group,type:'number',min,max,step,fallback});
 export const themeFields=[
+ num('lodBodySpanM','LOD 1 · einfache 3D-Gebäude bis (m)','lod',100,5000,50,1000),num('lodDetailSpanM','LOD 2 · detaillierte Gebäude bis (m)','lod',65,4950,5,300),
  num('terrainScale','Höhenintensität (1 = 100 %)','terrain',0,3,.05,.5),
  ...[['background','Hintergrund'],['ground','Grundboden'],['sidewalk','Gehweg'],['curb','Bordstein'],['window','Fenster'],['coastOuter','Küstensaum außen'],['coastInner','Küstensaum innen']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','basis'),color(k+'Day',l+' · Tag','basis')]),
  ...[['skyLight','Himmelslicht'],['groundLight','Bodenlicht'],['sunLight','Sonnenlicht']].flatMap(([k,l])=>[color(k+'Night',l+' · Nacht','licht'),color(k+'Day',l+' · Tag','licht')]),
@@ -27,7 +28,7 @@ const has=(x,k)=>Object.hasOwn(x,k);
 const hex=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x);
 const profileKeys=p=>p.family==='road'?['night','day','overviewNight','overviewDay']:['night','day'];
 export function visualDefaults(config){
- const theme={};for(const f of themeFields){const v=config.theme[f.key]??(f.key==='terrainScale'?config.terrainScale:undefined)??f.fallback;if(v!==undefined)theme[f.key]=v;}
+ const theme={};for(const f of themeFields){if(['lodBodySpanM','lodDetailSpanM'].includes(f.key)&&config.geometryLod?.spanMode!=='world')continue;const v=(f.key==='lodBodySpanM'?config.geometryLod?.coarseSpanM:f.key==='lodDetailSpanM'?config.geometryLod?.fullSpanM:undefined)??config.theme[f.key]??(f.key==='terrainScale'?config.terrainScale:undefined)??f.fallback;if(v!==undefined)theme[f.key]=v;}
  const profiles={};for(const [id,p] of Object.entries(config.profiles)){profiles[id]={};for(const k of profileKeys(p))profiles[id][k]=p[k]??p[k==='overviewNight'?'night':'day'];}
  return {version:1,theme,profiles};
 }
@@ -39,6 +40,7 @@ export function normalizeVisualSettings(config,input){
  const profiles=input.profiles??{};checkKeys(profiles,Object.keys(result.profiles),'Profile');
  for(const [id,p] of Object.entries(profiles)){checkKeys(p,Object.keys(result.profiles[id]),id);for(const [k,v] of Object.entries(p)){if(!hex(v))throw Error('Ungültige Farbe: '+id+'.'+k);result.profiles[id][k]=v.toLowerCase();}}
  for(const [a,b] of [['fullHeightSpanM','flatSpanM'],['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM'],['buildingOverviewStartM','buildingOverviewFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
+ if(result.theme.lodBodySpanM!==undefined&&result.theme.lodDetailSpanM>=result.theme.lodBodySpanM)throw Error('LOD 2 muss kleiner als LOD 1 sein.');
  return result;
 }
-export function applyVisualSettings(config,input){const s=normalizeVisualSettings(config,input);const next={...config,theme:{...config.theme,...s.theme},profiles:{}};for(const [id,p] of Object.entries(config.profiles))next.profiles[id]={...p,...s.profiles[id]};return next;}
+export function applyVisualSettings(config,input){const s=normalizeVisualSettings(config,input);const next={...config,theme:{...config.theme,...s.theme},profiles:{}};if(config.geometryLod?.spanMode==='world'){next.geometryLod={...config.geometryLod,overviewSpanM:s.theme.lodBodySpanM,coarseSpanM:s.theme.lodBodySpanM,fullSpanM:s.theme.lodDetailSpanM};}for(const [id,p] of Object.entries(config.profiles))next.profiles[id]={...p,...s.profiles[id]};return next;}
