@@ -13,7 +13,7 @@ export function forestPositions(f,p,rings,out,blocked,config){
 const pose=(x,y,z,sx,sy,sz)=>({x,y,z,sx,sy,sz,angle:0});
 export function emitForest(positions,groups,instances,detailed){
  const sprites=[[],[]],cells=new Map();
- for(const {q,height:h,w,conifer,cell} of positions.values()){
+ for(const {q,height:h,w,conifer,cell} of [...positions.values()].sort((a,b)=>hash01(a.q.join(':'))-hash01(b.q.join(':')))){
   const [x,z]=q,i=Number(conifer);sprites[i].push(pose(x,h/2,z,w,h,w));
   if(detailed){const a=cells.get(cell+':'+i)??{trunks:[],crowns:[],conifer};a.trunks.push(pose(x,h*.3,z,.18,h*.6,.18));a.crowns.push(pose(x,h*.65,z,w*.5,h*(conifer?.36:.35),w*.5));cells.set(cell+':'+i,a);}
  }
