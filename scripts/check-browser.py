@@ -131,7 +131,7 @@ try:
             assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
             for parent in manifest['lodHierarchy']['levels'][0]['parents']:
                 children=set(parent['children']); visible=set(coverage['visibleChildren'])
-                assert coverage.get('independent') or not (children & visible) or children <= visible, (parent,coverage)
+                assert (parent['id'] in coverage['parentIds']) == (not children <= visible), (parent,coverage)
             page.screenshot(path='lod-initial.png')
             print('PERF-006 PARENT COVERAGE '+json.dumps(coverage),flush=True)
         mini = page.locator('#minimap')
@@ -271,7 +271,7 @@ try:
                 assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
                 for parent in manifest['lodHierarchy']['levels'][0]['parents']:
                     children=set(parent['children']); visible=set(coverage['visibleChildren'])
-                    assert coverage.get('independent') or not (children & visible) or children <= visible, (parent,coverage)
+                    assert (parent['id'] in coverage['parentIds']) == (not children <= visible), (parent,coverage)
                 sample('parent-detail-return')
                 page.screenshot(path='lod-detail.png')
                 if args.metrics:
