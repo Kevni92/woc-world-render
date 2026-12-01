@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {rescaleTerrainGeometry} from './terrain.js';
 import {coarseCell,coarseHeightSampler} from './coarse-height.js';
+import {atlasUv} from './overview-atlas.js';
 /** Coarse cells use all original samples on the outer border, so their edges
  * coincide with adjacent detailed DEM tiles. Interior is deliberately simplified. */
 export class CoarseTerrain{
@@ -18,6 +19,6 @@ export class CoarseTerrain{
  raycast(ray){const r=new THREE.Raycaster(ray.origin,ray.direction);this.group.updateMatrixWorld(true);const hit=r.intersectObjects([...this.meshes.values()].filter(m=>m.visible),false)[0];return hit?.point??null;}
  setScale(scale){if(scale===this.scale)return;this.scale=scale;for(const mesh of this.meshes.values())rescaleTerrainGeometry(mesh.geometry,scale);}
  setDetailed(ids){for(const [id,m] of this.meshes)m.visible=!ids.has(id);}
- setMap(mini){if(!mini.fit)return;const canvas=mini.terrainOverviewCache??mini.overviewCache,fit=mini.terrainOverviewFit??mini.overviewFit;if(!this.texture){this.texture=new THREE.CanvasTexture(canvas);this.texture.colorSpace=THREE.SRGBColorSpace;this.material.map=this.texture;this.material.needsUpdate=true;}this.texture.image=canvas;const f=fit,w=canvas.width,h=canvas.height;this.texture.repeat.set(f.width/w,f.height/h);this.texture.offset.set(f.left/w,1-(f.top+f.height)/h);this.texture.needsUpdate=true;}
+ setMap(mini,anisotropy=1){const canvas=mini.terrainOverviewCache,fit=mini.terrainOverviewFit;if(!canvas||!fit||!mini.atlasBounds)throw Error('Missing terrain overview atlas');if(!this.texture){this.texture=new THREE.CanvasTexture(canvas);this.texture.colorSpace=THREE.SRGBColorSpace;this.texture.minFilter=THREE.LinearMipmapLinearFilter;this.texture.magFilter=THREE.LinearFilter;this.texture.anisotropy=anisotropy;this.material.map=this.texture;this.material.needsUpdate=true;}const transform=atlasUv(this.bounds,mini.atlasBounds,fit,canvas.width,canvas.height);this.texture.repeat.set(...transform.repeat);this.texture.offset.set(...transform.offset);this.texture.needsUpdate=true;}
  dispose(){this.group.removeFromParent();for(const m of this.meshes.values())m.geometry.dispose();this.texture?.dispose();this.material.dispose();}
 }

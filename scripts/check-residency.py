@@ -37,7 +37,7 @@ try:
             page.wait_for_function("parseInt(document.getElementById('zoom').textContent)<300",timeout=60000)
             sample(f'station-{i}')
             page.locator('#overview').click()
-            page.wait_for_function("window.wocPerformance.streaming.desired === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=90000)
+            page.wait_for_function("(window.wocPerformance.streaming.visibleDesired ?? window.wocPerformance.streaming.desired) === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=90000)
             sample(f'overview-{i}')
             if args.baseline:
                 assert samples[-1]['streaming']['ready']==0

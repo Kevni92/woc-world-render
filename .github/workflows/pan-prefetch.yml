@@ -21,6 +21,8 @@ jobs:
       - uses: ./.github/actions/render-browser
       - name: Real mouse drag and resident chunk promotion
         run: python scripts/check-pan-prefetch.py dist pan-prefetch.json
+      - name: Overview zoom prefetch, atlas and streaming controls
+        run: python scripts/check-overview-prefetch.py dist overview-prefetch.json pan-prefetch.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,5 +30,7 @@ jobs:
           path: |
             pan-prefetch.json
             pan-*.png
+            overview-prefetch.json
+            zoom-*.png
           retention-days: 7
           if-no-files-found: ignore

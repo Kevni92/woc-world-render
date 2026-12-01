@@ -62,7 +62,7 @@ with sync_playwright() as p:
             page.locator('#day').click()
             assert page.locator('#day').evaluate("el=>el.classList.contains('active')")
             page.locator('#overview').click()
-            page.wait_for_function("window.wocPerformance.streaming.desired === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=60000)
+            page.wait_for_function("window.wocPerformance.streaming.visibleDesired === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=60000)
             if page.evaluate('Boolean(window.wocPerformance.parentCoverage)'):
                 page.wait_for_function("window.wocPerformance.parentCoverage.coveredChildren===0",timeout=60000)
             page.locator('#detail').click()

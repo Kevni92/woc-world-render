@@ -250,7 +250,7 @@ def run(args):
         if 'building' in tags and g.area<500:continue
         if tags.get('highway') in ('footway','path','steps','cycleway','bridleway','corridor') or tags.get('service') in ('driveway','parking_aisle'):continue
         if g.geom_type=='Polygon' and g.area<80:continue
-        simplified=g.simplify(12,preserve_topology=True)
+        simplified=g.simplify(3,preserve_topology=True)
         for part in parts(simplified,{g.geom_type}):
             owner=g.representative_point()
             owner_id=f'c_{math.floor((owner.x-origin[0])/cell)}_{math.floor((origin[1]-owner.y)/cell)}'

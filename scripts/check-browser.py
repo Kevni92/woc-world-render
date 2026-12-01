@@ -257,7 +257,7 @@ try:
         page.locator('#angle').evaluate("el => {el.value=55;el.dispatchEvent(new Event('input',{bubbles:true}));}")
         page.wait_for_function("parseInt(document.getElementById('degrees').textContent) >= 50",timeout=30000)
         page.locator('#overview').click()
-        page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
+        page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.visibleDesired === 0",timeout=60000)
         state=page.evaluate('window.wocResidency.snapshot()')
         if 'qualities' in state['renderer']:
             assert 0 < state['renderer']['resident'] <= 128, state
