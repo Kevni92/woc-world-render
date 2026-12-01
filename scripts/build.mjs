@@ -19,10 +19,16 @@ for(const f of ['index.html','render-config.json','demo-region.json','package.js
 const revision=/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA.slice(0,12):hash.digest('hex').slice(0,12);
 await cp(resolve(root,'src'),resolve(dist,'src-'+revision),{recursive:true});
 await bundle({entryPoints:[resolve(root,'src/chunk-worker.js')],outfile:resolve(dist,'src-'+revision,'chunk-worker.bundle.js'),bundle:true,format:'esm',platform:'browser',target:'es2022',legalComments:'inline'});
+// Bundle the application module graph as one local ES module. Keep its
+// original directory/filename so import.meta.url, worker URLs and browser
+// regressions resolve exactly as before. Other source modules remain
+// available for diagnostic imports and the independent compiler benchmark.
+await bundle({entryPoints:[resolve(root,'src/demo.js')],outfile:resolve(dist,'src-'+revision,'demo.js'),bundle:true,format:'esm',platform:'browser',target:'es2022',legalComments:'inline'});
+await bundle({entryPoints:[resolve(root,'src/json-worker.js')],outfile:resolve(dist,'src-'+revision,'json-worker.js'),bundle:true,format:'esm',platform:'browser',target:'es2022',legalComments:'inline'});
 const index=resolve(dist,'index.html');
 const html=await readFile(index,'utf8');
 if(!html.includes("./src/demo.js"))throw Error('Demo entrypoint missing');
-const versionedHtml=html.replace('./src/demo.js','./src-'+revision+'/demo.js').replace('Chunk Renderer · V0.3','Chunk Renderer · V0.3 · Build '+revision);
+const versionedHtml=html.replaceAll('./src/demo.js','./src-'+revision+'/demo.js').replace('Chunk Renderer · V0.3','Chunk Renderer · V0.3 · Build '+revision);
 await writeFile(index,versionedHtml);
 await writeFile(resolve(dist,'preview-'+revision+'.html'),versionedHtml);
 console.log('Browser build: '+revision);
