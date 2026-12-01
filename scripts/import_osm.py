@@ -207,8 +207,10 @@ def run(args):
     counts={'building':sum('building' in f['tags'] for f in features),'road':sum(f['geometry']['type']=='LineString' and 'highway' in f['tags'] for f in features),'forest':sum(f['tags'].get('landuse')=='forest' or f['tags'].get('natural')=='wood' for f in features),'lake':sum(f['geometry']['type']=='Polygon' and f['tags'].get('natural')=='water' for f in features),'sea':sum(f['tags'].get('woc:surface')=='sea' for f in features)}
     if not all(counts[k] for k in required_demo_categories(region)):raise ValueError(f'Missing required demo categories: {counts}')
     out=Path(args.output);chunks=assign_chunks(features,geometries,region,origin,frame_id,out,bounds)
-    # Compact, styleable overview data, independent of vector chunk ownership.
+    # Whole-feature ownership is shared with the compact overview. A long
+    # feature remains under its original owner even outside the parent cell.
     overview=[]
+    cell=region['chunkSizeM']
     for f,g in zip(features,geometries):
         tags=f['tags']
         if g.geom_type=='Point':continue
@@ -217,12 +219,23 @@ def run(args):
         if g.geom_type=='Polygon' and g.area<80:continue
         simplified=g.simplify(12,preserve_topology=True)
         for part in parts(simplified,{g.geom_type}):
-            overview.append({'id':f['id'],'tags':tags,'geometry':local_geometry(part,origin)})
+            owner=g.representative_point()
+            owner_id=f'c_{math.floor((owner.x-origin[0])/cell)}_{math.floor((origin[1]-owner.y)/cell)}'
+            overview.append({'id':f['id'],'ownerChunkId':owner_id,'tags':tags,'geometry':local_geometry(part,origin)})
     overview_path=out/'overview.json'
     overview_path.write_text(json.dumps({'version':1,'frameId':frame_id,'features':overview},ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     sha=args.source_sha or hashlib.file_digest(open(args.pbf,'rb'),'sha256').hexdigest()
     bb=bounds.bounds;local_bounds=[bb[0]-origin[0],origin[1]-bb[3],bb[2]-origin[0],origin[1]-bb[1]]
     index={'version':1,'manifestVersion':2,'chunkSizeM':region['chunkSizeM'],'contextHaloM':220,'overview':{'version':1,'sizeBytes':overview_path.stat().st_size},'name':region['name'],'title':region.get('title',region['name']),'coastal':region.get('coastal',True),'frameId':frame_id,'projection':region['projection'],'originEastingNorthing':list(origin),'bounds':local_bounds,'bboxWgs84':region['bboxWgs84'],'chunks':chunks,'source':region['source'],'actualSource':args.actual_source or region['source'],'sourceSha256':sha,'license':region['license'],'attribution':region['attribution'],'counts':counts,'geometryWarnings':dict(errors)}
+    if cell==500:
+        levels=[]
+        for size in (1000,2000):
+            parents=collections.defaultdict(list)
+            for chunk in chunks:
+                x,z=chunk['cellBounds'][:2]
+                parents[math.floor(x/size),math.floor(z/size)].append(chunk['id'])
+            levels.append({'sizeM':size,'parents':[{'id':f'p_{size}_{x}_{z}','cellBounds':[x*size,z*size,(x+1)*size,(z+1)*size],'children':sorted(ids)} for (x,z),ids in sorted(parents.items())]})
+        index['lodHierarchy']={'version':1,'baseSizeM':cell,'levels':levels}
     (out/'index.json').write_text(json.dumps(index,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'features':len(features),'chunks':len(chunks),'counts':counts,'geometryWarnings':dict(errors)},ensure_ascii=False))
 

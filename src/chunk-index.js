@@ -1,3 +1,4 @@
+import {validateHierarchy} from './parent-coverage.js';
 // Additive demo index v2; the public WorldChunk wire format remains version 1.
 const validBounds=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<=b[2]&&b[1]<=b[3];
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -15,7 +16,7 @@ export function validateChunkIndex(index,expectedSize){
   if(cell.some((v,i)=>v!==c.cellBounds[i])||c.bounds.some((v,i)=>v!==c.featureBounds[i]))throw Error('Invalid chunk bounds: '+c.id);
   seen.add(c.id);
  }
- return index;
+ validateHierarchy(index);return index;
 }
 export function queryChunkIndex(index,bounds){
  if(!validBounds(bounds))throw Error('Invalid query bounds');
