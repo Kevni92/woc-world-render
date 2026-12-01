@@ -6,7 +6,7 @@ export function workerCount({mobile=false,hardwareConcurrency=4,deviceMemory}={}
 }
 export class ChunkWorkerPool{
  constructor({createWorker=()=>new Worker(new URL('./chunk-worker.bundle.js',import.meta.url),{type:'module'}),size=2,init={},timeoutMs=90000,maxQueue=8,maxRetries=1}={}){
-  Object.assign(this,{createWorker,size,init,timeoutMs,maxQueue,maxRetries});this.limit=size;this.queue=[];this.slots=new Set();this.jobs=new Map();this.next=0;this.closed=false;this.metrics={submitted:0,completed:0,cancelled:0,failed:0,retries:0,peakActive:0,peakQueued:0};
+  Object.assign(this,{createWorker,size,init,timeoutMs,maxQueue,maxRetries});this.limit=size;this.queue=[];this.slots=new Set();this.jobs=new Map();this.next=0;this.closed=false;this.metrics={submitted:0,completed:0,cancelled:0,failed:0,retries:0,peakActive:0,peakQueued:0,ramHits:0,indexedDbHits:0,cacheMisses:0};
  }
  setLimit(n){this.limit=Math.max(1,Math.min(this.size,Math.floor(n)||1));this.pump();}
  submit(input,{signal,priority=()=>0}={}){
@@ -43,7 +43,7 @@ export class ChunkWorkerPool{
   if(j.input.kind==='json'){const metrics=m.metrics;if(m.kind!=='json'||m.url!==j.input.url||!Object.hasOwn(m,'value')||!metrics||!['bytes','downloadMs','parseMs'].every(k=>Number.isFinite(metrics[k])&&metrics[k]>=0)){this.fail(s,Error('Stale or invalid JSON result'));return;}clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{value:m.value,metrics:{...metrics,worker:true,mainParseMs:0}});this.pump();return;}
   const {chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=j.input;
   if(m.kind!==j.input.kind||m.chunkId!==chunkId||m.generation!==generation||m.quality!==quality||m.configRevision!==configRevision||m.dataRevision!==dataRevision||m.terrainRevision!==terrainRevision||m.payload?.chunkId!==chunkId||m.payload?.quality!==quality||m.payload?.geometryConfigHash!==configRevision||m.payload?.dataRevision!==dataRevision||m.payload?.terrainRevision!==terrainRevision||(j.input.kind==='markings'&&!Array.isArray(m.payload?.entries))){this.fail(s,Error('Stale or invalid worker result'));return;}
-  clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true});this.pump();
+  clearTimeout(s.timer);s.job=null;this.metrics.completed++;if(m.cacheStatus==='ram')this.metrics.ramHits++;else if(m.cacheStatus==='indexeddb')this.metrics.indexedDbHits++;else if(m.cacheStatus==='miss')this.metrics.cacheMisses++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true,cacheStatus:m.cacheStatus,lookupMs:m.lookupMs,writeMs:m.writeMs,workerTotalMs:m.workerTotalMs});this.pump();
  }
  pump(){
   if(this.closed)return;

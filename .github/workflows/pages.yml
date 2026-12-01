@@ -84,6 +84,14 @@ jobs:
             lod-comparison.json
             browser-baseline.json
             lod-*.png
+      - name: Verify real worker RAM and IndexedDB cache parity
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-viewport-progressive'
+        run: python scripts/check-cache-browser.py dist compiled-cache.json
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-viewport-progressive'
+        with:
+          name: perf-011-cache-comparison
+          path: compiled-cache.json
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:
