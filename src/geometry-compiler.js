@@ -23,11 +23,11 @@ const pose=(x,y,z,sx,sy,sz,angle=0)=>({x,y,z,sx,sy,sz,angle});
 function simpleBuilding(rings,height,roofOnly){const out=[];if(!roofOnly)for(const ring of rings)for(let i=1;i<ring.length;i++){const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<1e-7)continue;const flip=inPolygon([(a[0]+b[0])/2-dz/len*.02,(a[1]+b[1])/2+dx/len*.02],rings),A=[a[0],0,a[1]],B=[b[0],0,b[1]],C=[b[0],height,b[1]],D=[a[0],height,a[1]];for(const p of flip?[A,C,B,A,D,C]:[A,B,C,A,C,D])out.push(...p);}return {roof:flat(rings,height),walls:out.length?triangles(out):null,segments:[]};}
 function closeRing(r){return r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r:[...r,r[0]];}
 // All layout and batching here runs with no Scene, Mesh, Material, texture or DOM.
-export function compileChunk(chunk,config,{terrain=null,quality='full',signal,checkpoint}={}){
- return compile(chunk,config,{terrain,quality,signal,checkpoint});
+export function compileChunk(chunk,config,{terrain=null,quality='full',signal,checkpoint,separateBuildingDetails=false}={}){
+ return compile(chunk,config,{terrain,quality,signal,checkpoint,separateBuildingDetails});
 }
 export function compileMarkings(chunk,config,terrain){return compile(chunk,config,{terrain,markingsOnly:true});}
-function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,markingsOnly=false}={}){
+function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,markingsOnly=false,separateBuildingDetails=false}={}){
  validateConfig(config);validateChunk(chunk,chunk.frameId);if(!chunk.frameId||terrain&&terrain.frameId!==chunk.frameId)throw Error('Compiler frame mismatch');if(!QUALITIES.includes(quality))throw Error('Unsupported compile quality');const detailed=quality==='full',coarse=quality==='coarse',medium=quality==='medium';
  const check=stage=>{if(signal?.aborted)throw signal.reason??Error('Compile cancelled');checkpoint?.(stage);if(signal?.aborted)throw signal.reason??Error('Compile cancelled');};check('start');
  const dependencies=terrain?[...terrain.requiredTiles(chunk)].sort():[];
@@ -138,11 +138,11 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
      const plan=planner.plan(f,part);if(!plan)continue;rendered=true;
      stats.buildingArchetypes[plan.kind]=(stats.buildingArchetypes[plan.kind]??0)+1;
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
-     const mesh=detailed?buildingMesh(plan):simpleBuilding(rings,plan.heightM,f.tags.building==='roof');stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>g&&terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
-     if(detailed&&f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
+     const mesh=detailed||separateBuildingDetails?buildingMesh(plan):simpleBuilding(rings,plan.heightM,f.tags.building==='roof');stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>g&&terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
+     if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
      batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+'.wall',rigid(mesh.walls),f.id);
      const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
-     if(detailed&&f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){
+     if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){
       detail.terrainOffset=base.max;if(detail.material==='window'||detail.material==='litWindow')windows[detail.material==='litWindow'?1:0].push(detail);else details[detail.material].push(detail);
       stats.buildingDetails++;
      }
@@ -205,6 +205,6 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   const markers=[...businesses.map((b,i)=>({kind:'business',id:b.id,material:'business:'+b.type,position:[b.roofPosition[0],businessTerrain[i]*(terrain?.scale??0)+b.buildingHeight+1.6,b.roofPosition[1]]})),...transitLocations.map((l,i)=>({kind:'transit',id:l.id,material:'transit:'+l.kind,position:[l.position[0],transitHeights[i]+(l.kind==='station'?8:4),l.position[1]]}))];
   const compiledBounds=unionBounds([...Object.values(groups).flat().map(e=>e.bounds),...['structures','windows','buildingDetails','roofDetails'].flatMap(k=>groups[k].map(e=>e.bounds.map((x,i)=>i%3===1?x+.38:x))),...markers.map(m=>[...m.position,...m.position])]);
   check('complete');
-  return {schemaVersion:SCHEMA_VERSION,compilerVersion:COMPILER_VERSION,chunkId:chunk.id,frameId:chunk.frameId,geometryConfigHash:revision(config),terrainRevision:terrainRevision(terrain,chunk),dataRevision:revision(chunk),quality,groups,bounds:compiledBounds,stats,ids:chunk.features.map(f=>f.id),source:chunk,terrainDependencies:dependencies,businesses,businessTerrain,transitLocations,transitHeights,markers};
+  return {schemaVersion:SCHEMA_VERSION,compilerVersion:COMPILER_VERSION,chunkId:chunk.id,frameId:chunk.frameId,geometryConfigHash:revision(config),terrainRevision:terrainRevision(terrain,chunk),dataRevision:revision(chunk),quality,...(separateBuildingDetails?{separateBuildingDetails:true}:{}),groups,bounds:compiledBounds,stats,ids:chunk.features.map(f=>f.id),source:chunk,terrainDependencies:dependencies,businesses,businessTerrain,transitLocations,transitHeights,markers};
  }finally{for(const b of Object.values(batches))b.dispose();}
 }

@@ -19,6 +19,6 @@ export function* mountCompiledChunkSteps(payload,assets,{trusted=false,group=new
   const businessEntries=[];for(const [i,b] of payload.businesses.entries()){const e=addBusinessVisual(b,groups,businessAssets);if(!e)throw Error('Missing business assets '+b.type);if(terrain){e.terrainRaw=payload.businessTerrain[i];e.terrainBase=e.terrainRaw*terrain.scale;if(e.signGroup)e.signGroup.position.y=e.terrainBase;}businessEntries.push(e);yield;}
   const transitEntries=[];for(const [i,l] of payload.transitLocations.entries()){const [entry]=createTransitMarkers([l],groups.transitMarkers,transitAssets);entry.sprite.position.y+=payload.transitHeights[i];transitEntries.push(entry);yield;}
   completed=true;
-  return {group,groups,quality:payload.quality,stats:{...payload.stats},businesses:payload.businesses,businessEntries,transitLocations:payload.transitLocations,transitEntries,ids:payload.ids,source:payload.source,terrainDependencies:new Set(payload.terrainDependencies)};
+  return {group,groups,quality:payload.quality,separateBuildingDetails:!!payload.separateBuildingDetails,dataRevision:payload.dataRevision,geometryConfigHash:payload.geometryConfigHash,terrainRevision:payload.terrainRevision,detailLayers:new Map(),stats:{...payload.stats},businesses:payload.businesses,businessEntries,transitLocations:payload.transitLocations,transitEntries,ids:payload.ids,source:payload.source,terrainDependencies:new Set(payload.terrainDependencies)};
  }finally{if(!completed)disposeDetached(group);}
 }

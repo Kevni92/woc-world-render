@@ -1,9 +1,10 @@
 import {compileChunk,compileMarkings,transferList,validateCompiledChunk,COMPILER_VERSION} from './geometry-compiler.js';
 import {revision,terrainRevision as terrainFingerprint} from './compiled-chunk.js';
+import {compileBuildingDetails,prepareBuildingDetailContext} from './building-detail-compiler.js';
 import {workerTerrain} from './chunk-worker-input.js';
 import {PayloadLRU,PersistentPayloadCache,compiledCacheKey} from './compiled-cache.js';
 let manifest=null,coarseData=null,namespace=null,ram=null,persistent=null;
-const clock=()=>performance.now();
+const clock=()=>performance.now();let lastLayout=null;
 self.onmessage=async({data:m})=>{
  if(m.type==='init'){manifest=m.manifest??null;coarseData=m.coarseData??null;namespace=m.cache?.namespace??null;ram=new PayloadLRU(m.cache?.ramBytes??0);persistent=new PersistentPayloadCache({maxBytes:m.cache?.diskBytes??0});self.postMessage({type:'ready'});return;}
  // The pool owns one job per worker and terminates active cancelled workers.
@@ -11,8 +12,8 @@ self.onmessage=async({data:m})=>{
  try{
   const start=clock(),terrain=workerTerrain(manifest,coarseData,m),markings=m.kind==='markings';
   let key=null,payload=null,cacheStatus='disabled',lookupMs=0,writeMs=0,compileMs=0;
-  if(!markings&&namespace){const t=clock();try{key=await compiledCacheKey(namespace,COMPILER_VERSION,m);if(key){payload=ram.get(key);if(payload)cacheStatus='ram';else{const entry=await persistent.get(key);if(entry){payload=entry.payload;cacheStatus='indexeddb';}}if(payload){try{validateCompiledChunk(payload);if(payload.chunkId!==m.chunkId||payload.frameId!==m.chunk.frameId||payload.quality!==m.quality||payload.geometryConfigHash!==m.configRevision||payload.dataRevision!==m.dataRevision||payload.terrainRevision!==m.terrainRevision)throw Error('Cached identity mismatch');}catch{ram.delete(key);await persistent.delete(key);payload=null;}}if(!payload)cacheStatus='miss';}}catch{key=null;payload=null;cacheStatus='unavailable';}lookupMs=clock()-t;}
-  if(!payload){const t=clock();payload=markings?{chunkId:m.chunk.id,quality:m.quality,geometryConfigHash:revision(m.config),dataRevision:revision(m.chunk),terrainRevision:terrainFingerprint(terrain,m.chunk),entries:compileMarkings(m.chunk,m.config,terrain)}:compileChunk(m.chunk,m.config,{terrain,quality:m.quality});compileMs=clock()-t;}
+  if(!markings&&namespace){const t=clock();try{key=await compiledCacheKey(namespace,COMPILER_VERSION,m);if(key){payload=ram.get(key);if(payload)cacheStatus='ram';else{const entry=await persistent.get(key);if(entry){payload=entry.payload;cacheStatus='indexeddb';}}if(payload){try{validateCompiledChunk(payload);if(payload.chunkId!==m.chunkId||payload.frameId!==m.chunk.frameId||payload.quality!==m.quality||payload.geometryConfigHash!==m.configRevision||payload.dataRevision!==m.dataRevision||payload.terrainRevision!==m.terrainRevision||payload.detailCellId!==m.detailCellId||Boolean(payload.separateBuildingDetails)!==(m.kind==='building-base'))throw Error('Cached identity mismatch');}catch{ram.delete(key);await persistent.delete(key);payload=null;}}if(!payload)cacheStatus='miss';}}catch{key=null;payload=null;cacheStatus='unavailable';}lookupMs=clock()-t;}
+  if(!payload){const t=clock();if(m.kind==='building-detail'){const key=m.dataRevision+':'+m.configRevision;if(lastLayout?.key!==key)lastLayout={key,context:prepareBuildingDetailContext(m.chunk,m.config)};payload=compileBuildingDetails(m.chunk,m.config,{terrain,cellId:m.detailCellId,context:lastLayout.context});}else payload=markings?{chunkId:m.chunk.id,quality:m.quality,geometryConfigHash:revision(m.config),dataRevision:revision(m.chunk),terrainRevision:terrainFingerprint(terrain,m.chunk),entries:compileMarkings(m.chunk,m.config,terrain)}:compileChunk(m.chunk,m.config,{terrain,quality:m.quality,separateBuildingDetails:m.kind==='building-base'});compileMs=clock()-t;}
   const buffers=transferList(payload);
   if(key&&cacheStatus!=='ram'){const t=clock();try{const bytes=buffers.reduce((n,b)=>n+b.byteLength,0)+JSON.stringify(payload.source).length*2+65536;ram.put(key,payload,bytes);if(cacheStatus==='miss')await persistent.put(key,payload,bytes);}catch{}writeMs=clock()-t;}
   const {id,chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=m;
