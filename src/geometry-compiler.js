@@ -110,7 +110,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   for(const item of surface.results){
    const {r,asphalt,curb,sidewalk}=item,levels=r.levels,street=minorRoad(r.f.tags)?batches.minorStreet:batches.street;
    const unpaved=['unpaved','gravel','ground','dirt','sand','fine_gravel','compacted'].includes(r.s.surface);
-   const pathMaterial={asphalt:'road.local',paving_stones:'walkPaved',trail:'walkTrail',track:'walkTrack'}[r.s.pathSurface];
+   const pathMaterial={asphalt:'road.local',paving_stones:'road.walk_paved',trail:'road.walk_trail',track:'road.walk_track'}[r.s.pathSurface];
    paint(street,pathMaterial??(unpaved?'sandRoad':r.p.id),asphalt,levels.asphalt,r);
    if(detailed){paint(street,'curb',curb,levels.curb,r);paint(street,'sidewalk',sidewalk,levels.sidewalk,r);}
   }

@@ -37,3 +37,5 @@ test('roof tint follows category and filter; hover fades in/out only on actual r
  assert.match(shader.vertexShader,/vWocRoofTint = wocRoofTint/);assert.match(shader.fragmentShader,/totalEmissiveRadiance \+= vWocRoofGlow/);
  r.removeChunk('b');same(values('wocRoofTint'),[0,0,0,0]);r.dispose();assert.equal(scene.children.length,0);
 });
+
+test('no business footprint outline geometry remains',async()=>{const {WorldRenderer}=await import('../src/world-renderer.js');const scene=new THREE.Scene(),r=new WorldRenderer(scene,cfg,{frameId:'test'});const chunk={version:1,id:'outline-regression',frameId:'test',features:[{id:'shop',tags:{building:'retail',shop:'supermarket'},geometry:{type:'Polygon',coordinates:[[[0,0],[20,0],[20,20],[0,20],[0,0]]]}}]};r.setChunk(chunk);const entries=r.chunks.get(chunk.id).businessEntries;assert.ok(entries.length>0);assert.ok(entries.every(e=>e.outline===null));r.dispose();});

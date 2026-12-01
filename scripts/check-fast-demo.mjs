@@ -48,8 +48,8 @@ try{
   const chunk=read(id),row={id,features:chunk.features.length,qualities:{}};
   for(const quality of ['coarse','medium','full']){
    const t=performance.now(),payload=compileChunk(chunk,cfg,{terrain,quality});validateCompiledChunk(payload);assert.equal(payload.quality,quality);assert.deepEqual(payload.ids,chunk.features.map(f=>f.id));
-   if(quality==='coarse')for(const k of ['structures','roofDetails','windows','buildingDetails','yardDetails','lamps','pools','signals','crossings','markings','bridgeDetails','transitProps','trees'])assert.equal(payload.groups[k].length,0,id+' '+quality+' '+k);
-   if(quality==='medium')for(const k of ['roofDetails','windows','buildingDetails','yardDetails','lamps','pools','signals','crossings','bridgeDetails','transitProps'])assert.equal(payload.groups[k].length,0,id+' '+quality+' '+k);
+   if(quality==='coarse')for(const k of ['structures','roofDetails','windows','buildingDetails','yardDetails','lamps','pools','signals','crossings','markings','bridgeDetails','transitProps','trees','forestBillboards','forestNear'])assert.equal(payload.groups[k].length,0,id+' '+quality+' '+k);
+   if(quality==='medium')for(const k of ['roofDetails','windows','buildingDetails','yardDetails','lamps','pools','signals','crossings','bridgeDetails','transitProps','forestNear'])assert.equal(payload.groups[k].length,0,id+' '+quality+' '+k);
    renderer.mountCompiledChunk(payload);renderer.update({spanM:quality==='coarse'?1500:quality==='medium'?620:100});assert.equal(renderer.owners.size,chunk.features.length);assert.equal(renderer.chunks.size,1);renderer.removeChunk(id);assert.equal(renderer.owners.size,0);row.qualities[quality]=Math.round(performance.now()-t);
   }
   rows.push(row);
