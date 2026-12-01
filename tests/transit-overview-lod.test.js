@@ -1,0 +1,3 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+test('ordinary track bridge-plan records without a sample function use terrain fallback',async()=>{const {compileTransitOverview}=await import('../src/transit-visuals.js');const line=[[0,0],[20,0]],terrain={step:50,scale:.5,height:()=>10};const ordinary={f:{tags:{railway:'rail'}},bridge:false,ramps:[null,null]};const flat=compileTransitOverview([{line,y:.58,plan:null}],terrain);const withRecord=compileTransitOverview([{line,y:.58,plan:ordinary}],terrain);assert.deepEqual(withRecord,flat);const raised=compileTransitOverview([{line,y:4.58,plan:{f:{tags:{bridge:'yes'}},sample:()=>[3,10]}}],terrain);assert.ok(raised.positions[1]>flat.positions[1]);});

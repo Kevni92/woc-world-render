@@ -84,7 +84,8 @@ try:
             print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
         try:
-            page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+            page.wait_for_function("window.wocPerformance?.initialSettledMs || (window.wocPerformance?.streaming?.settled && window.wocPerformance.streaming.active === 0 && window.wocPerformance.streaming.failed > 0)", timeout=180000)
+            assert page.evaluate("Boolean(window.wocPerformance?.initialSettledMs)"), page.evaluate("window.wocPerformance.streaming.errors")
         except Exception:
             print('PERF-005 STARTUP FAILURE '+json.dumps(page.evaluate("({streaming:window.wocPerformance?.streaming,workers:window.wocPerformance?.workers,mount:window.wocPerformance?.mountQueue,preparation:window.wocPerformance?.preparationQueue,firstMapMs:window.wocPerformance?.firstMapMs})")),flush=True)
             raise

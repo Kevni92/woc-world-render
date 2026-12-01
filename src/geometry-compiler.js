@@ -187,7 +187,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   }
   check('transit');
   const transitParts={},overviewLines=[],transitLocations=[];if(detailed)renderTransit({known,environment,ownedIds,roads:allRoads,batches,stats,blocked,rails,bridgePlan,terrain,overview:(line,y,plan)=>overviewLines.push({line,y,plan}),location:l=>transitLocations.push(l),put:(key,q,y,w,h,l,yaw)=>{(transitParts[key]??=[]).push(pose(q[0],y,q[1],w,h,l,yaw));}});
-  if(!detailed)for(const {f,p} of known)if(p.id==='transit.track'&&railVisible(f.tags))for(const line of lines(f.geometry)){overviewLines.push({line,y:grade(f.tags)*4+.58,plan:bridgePlan.get(f,line)});stats.transitTracks++;}
+  if(!detailed)for(const {f,p} of known)if(p.id==='transit.track'&&railVisible(f.tags))for(const line of lines(f.geometry)){const plan=bridgePlan.get(f,line);overviewLines.push({line,y:grade(f.tags)*4+.58,plan:plan?.sample?plan:null});stats.transitTracks++;}
   const rail=compileTransitOverview(overviewLines,terrain);if(rail)groups.railOverview.push(rail);stats.transitMarkers=transitLocations.length;
   for(const [key,poses] of Object.entries(transitParts))instances(groups.transitProps,'box','transit.'+key,poses);
   check('batch');
