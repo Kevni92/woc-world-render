@@ -21,6 +21,7 @@ import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rect
 import {SCHEMA_VERSION,COMPILER_VERSION,GROUPS,revision,terrainRevision,compileInstances,unionBounds,validateCompiledChunk,transferList} from './compiled-chunk.js';
 import {QUALITIES} from './geometry-lod.js';
 import {visibleWater} from './water-layout.js';
+import {forestPositions,emitForest} from './forest-visuals.js';
 export {validateCompiledChunk,transferList,SCHEMA_VERSION,COMPILER_VERSION};
 const pose=(x,y,z,sx,sy,sz,angle=0)=>({x,y,z,sx,sy,sz,angle});
 function closeRing(r){return r[0][0]===r.at(-1)[0]&&r[0][1]===r.at(-1)[1]?r:[...r,r[0]];}
@@ -36,11 +37,11 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
  const groups=Object.fromEntries(GROUPS.map(k=>[k,[]]));
  const batches=Object.fromEntries(['bridges','bridgeDetails','terrain','street','minorStreet','structures','buildingOverview','roofDetails','markings','crossings','yardDetails','pools','rail','railDetails','transitStops','transitStations'].map(k=>[k,markingsOnly&&k!=='markings'?{add(key,g){g?.dispose();},dispose(){}}:new Batch(terrain&&!['structures','roofDetails','bridges','bridgeDetails'].includes(k)?g=>g.getAttribute('terrainElevation')?g:terrain.drape(g):null)]));
  const heightAt=(x,z)=>terrain?.height(x,z)??0;
- const rawGroups=new Set(['trees','lamps','pools','signals','yardDetails','transitProps']);
+ const rawGroups=new Set(['trees','forestBillboards','forestNear','lamps','pools','signals','yardDetails','transitProps']);
  const instances=(group,primitive,material,poses,shadow=false)=>{const entry=compileInstances(primitive,material,poses,terrain,rawGroups.has(GROUPS.find(k=>groups[k]===group))&&terrain?(x,z)=>terrain.height(x,z,1):null,shadow,group===groups.pools?20:0);if(entry)group.push(entry);};
  try{
   const fts=chunk.features.map(f=>({f,p:classify(f,config)}));const known=fts.filter(x=>x.p);const ownedIds=new Set(chunk.features.map(f=>f.id));const context=(chunk.context??[]).filter(f=>!ownedIds.has(f.id)).map(f=>({f,p:classify(f,config)})).filter(x=>x.p);const environment=[...known,...context];const stats={features:fts.length,classified:known.length,skipped:fts.length-known.length,profiles:{},trees:0,lamps:0,buildings:0,gardenPlants:0,parkingMarkings:0,playgrounds:0,parkingConnected:0,parkingUnconnected:0,transitTracks:0,busStops:0,railStations:0,railPlatforms:0,railCrossings:0,businesses:0,businessSigns:0,businessTypes:{}};for(const {p} of known)stats.profiles[p.id]=(stats.profiles[p.id]??0)+1;
-  const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=detailed?gardenIndex(environment):null;const windows=[[],[]],details={door:[],trim:[],rail:[],fireDoor:[]},poles=[],heads=[],arms=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
+  const obstacle=new GridIndex(),urban=new GridIndex(),roadIndex=new GridIndex(),mappedLamps=new GridIndex(),placedTrees=new GridIndex(),explicitTrees=new GridIndex();const allRoads=[];const forestPos=new Map();const treePos={},playParts={frame:[],equipment:[],ramp:[]};const land=detailed?gardenIndex(environment):null;const windows=[[],[]],details={door:[],trim:[],rail:[],fireDoor:[]},poles=[],heads=[],arms=[],signalPoles=[],signalHeads=[],signalLamps=[],signalInactive=[];
   for(const {f,p} of environment){if(p.family==='building'||(p.family==='area'&&urbanBase(p.id))||(p.family==='water'&&polygons(f.geometry).length)){for(const r of (p.family==='building'?buildingFootprints(f):polygons(f.geometry))){const b=bounds(r[0]);if(p.family==='building'||p.family==='water')obstacle.add(b,{rings:r});if(p.family==='building')urban.add([b[0]-55,b[1]-55,b[2]+55,b[3]+55],{rings:r,b,building:true});else if(urbanBase(p.id))urban.add(b,{rings:r});}}
    if(detailed&&p.id==='prop.lamp')for(const q of points(f.geometry))mappedLamps.add([q[0]-24,q[1]-24,q[0]+24,q[1]+24],q);if(!coarse&&p.family==='tree'){const pts=[...points(f.geometry)];for(const line of lines(f.geometry))for(let d=4;d<pathLength(line);d+=8){const q=pathSample(line,d);if(q)pts.push(q.p);}for(const q of pts)explicitTrees.add([q[0]-5,q[1]-5,q[0]+5,q[1]+5],q);}}
   const isUrban=q=>urban.query(q).some(o=>o.building?(q[0]>=o.b[0]-55&&q[0]<=o.b[2]+55&&q[1]>=o.b[1]-55&&q[1]<=o.b[3]+55):inPolygon(q,o.rings));
@@ -175,7 +176,8 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
     const y=p.family==='water'?(p.id==='water.sea'?.025:p.id==='water.pool'?.17:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(config.profiles).indexOf(p.id)*.0008);
     if(p.id==='area.track')landmarkTrack(f,batches,detailed);
     for(const rings of polygons(f.geometry)){if(!detailed||!['area.parking','area.parking_space'].includes(p.id)){
-      if(p.family==='water'&&p.id!=='water.sea'&&p.id!=='water.pool')paint(batches.terrain,p.id,waterMask([rings]),y);else batches.terrain.add(p.id,flat(rings,y));}if(p.family==='water'&&!['water.sea','water.pool'].includes(p.id)){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
+      if(p.family==='water'&&p.id!=='water.sea'&&p.id!=='water.pool')paint(batches.terrain,p.id,waterMask([rings]),y);else batches.terrain.add(p.id,flat(rings,y));}if(!coarse&&!markingsOnly&&p.id.startsWith('area.forest.'))forestPositions(f,p,rings,forestPos,gardenBlocked,config);
+     if(p.family==='water'&&!['water.sea','water.pool'].includes(p.id)){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
      landmarkArea(f,p.id,rings,y,batches,blocked,detailed);
      if(detailed&&p.id==='area.residential'&&p.gardenSpacingM>0){
       for(const plant of gardenPlants(f.id,rings,p.gardenSpacingM,land,gardenBlocked))if(tree(plant.p,plant.id,plant.seed,false,plant.scale))stats.gardenPlants++;
@@ -225,6 +227,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   if(config.profiles['prop.play_frame'])instances(groups.yardDetails,'box','prop.play_frame',playParts.frame,true);
   if(config.profiles['prop.play_equipment']){instances(groups.yardDetails,'box','prop.play_equipment',playParts.equipment,true);const ramp='ramp';instances(groups.yardDetails,ramp,'prop.play_equipment',playParts.ramp,true);}
   instances(groups.lamps,'cylinder','prop.lamp',poles);instances(groups.lamps,'box','prop.lamp',arms);instances(groups.lamps,'box','lampHead',heads);for(const e of groups.pools)e.renderOrder=20;
+   emitForest(forestPos,groups,instances,detailed);stats.forestTrees=forestPos.size;
   instances(groups.signals,'cylinder','prop.signal',signalPoles);instances(groups.signals,'box','prop.signal',signalHeads);instances(groups.signals,'sphere','signalRed',signalLamps);instances(groups.signals,'sphere','window',signalInactive);
   const businessTerrain=businesses.map(b=>terrain?(b.roofRings?terrain.buildingBase(b.roofRings,1).max:terrain.height(...b.roofPosition,1)):0);
   const transitHeights=transitLocations.map(l=>heightAt(...l.position));
