@@ -1,7 +1,5 @@
-"""Matched real camera navigation: legacy full-chunk vs incremental details.
-
-Measure readiness after a fixed camera jump, not just worker compile duration.
-Both modes use a fresh context, no persistent cache and the same camera route.
+"""Measure the production pipeline on a fixed real camera route.
+Use a fresh context without persistent cache. Compare historical revisions externally.
 """
 import functools
 import http.server
@@ -46,14 +44,14 @@ report = {'route':positions,'viewport':[900,600],'renderer':'Chromium SwiftShade
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        for mode in ('legacy','mesh','progressive'):
+        for mode in ('current',):
             ctx = browser.new_context(viewport={'width':900,'height':600},device_scale_factor=1)
             page = ctx.new_page()
             errors = []
             page.on('pageerror',lambda e: errors.append(str(e)))
             page.on('console',lambda m: errors.append(m.text) if m.type=='error' and ('Shader Error' in m.text or 'VALIDATE_STATUS' in m.text or 'THREE.WebGLProgram' in m.text) else None)
             try:
-                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={'legacy' if mode=='legacy' else 'progressive'}&windows={'shader' if mode=='progressive' else 'mesh'}',wait_until='domcontentloaded',timeout=60000)
+                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0',wait_until='domcontentloaded',timeout=60000)
                 page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
                 rows = []
                 for i,q in enumerate([positions[0],positions[1],positions[0]]):
@@ -67,20 +65,15 @@ try:
                     # Preserve foreground latency before waiting for background full
                     # upgrades and idle draw-call compaction; compare settled frames separately.
                     page.wait_for_function("window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active===0",timeout=180000)
-                    if mode=='progressive':
-                        page.wait_for_function("window.wocDetailBenchmark.snapshot().visibleShaderFacades>0 && window.wocDetailBenchmark.snapshot().shaderEnabled===1",timeout=60000)
-                        assert page.evaluate('window.wocDetailBenchmark.snapshot().windowMode')=='shader'
-                    elif mode=='mesh':
-                        page.wait_for_function("window.wocDetailBenchmark.snapshot().residentBatches.length>0",timeout=60000)
                     page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))))")
                     settled=page.evaluate('window.wocDetailBenchmark.snapshot()')
                     # Wait for the next rendered frame before screenshot.
                     page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
                     path = f'detail-{mode}-{i}.png'
                     page.screenshot(path=path)
-                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'firstDetailMs':first_detail['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path,'workers':done['workers'],'mountQueue':done['mountQueue'],'preparationQueue':done['preparationQueue'],'streamingJobs':done['streamingJobs'],'compiles':done['compiles'],'parentUpdates':done['parentUpdates'],'residentBatches':settled['residentBatches'],'detailBatches':settled['detailBatches'],'settledFrames':settled['frames'][-3:],'shaderFacades':settled['shaderFacades'],'windowMode':settled['windowMode'],'settledCpuBytes':settled['streaming']['estimatedCpuBytes'],'settledGpuBytes':settled['streaming']['estimatedGpuBytes']}
+                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'firstDetailMs':first_detail['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path,'workers':done['workers'],'mountQueue':done['mountQueue'],'preparationQueue':done['preparationQueue'],'streamingJobs':done['streamingJobs'],'compiles':done['compiles'],'parentUpdates':done['parentUpdates'],'settledFrames':settled['frames'][-3:],'settledCpuBytes':settled['streaming']['estimatedCpuBytes'],'settledGpuBytes':settled['streaming']['estimatedGpuBytes']}
                     rows.append(row)
-                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'firstDetailMs':row['firstDetailMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells']),'workers':row['workers'],'residentBatches':row['residentBatches'],'settledCalls':[f['mainCalls'] for f in row['settledFrames']],'shaderFacades':row['shaderFacades'],'settledGpuBytes':row['settledGpuBytes']}),flush=True)
+                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'firstDetailMs':row['firstDetailMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells']),'workers':row['workers'],'settledCalls':[f['mainCalls'] for f in row['settledFrames']],'settledGpuBytes':row['settledGpuBytes']}),flush=True)
                 # Verify the exact zoom from the reported screenshot after warming full LOD.
                 q=positions[0]
                 page.evaluate("q=>window.wocDetailBenchmark.view(1215,q[0],q[1],0)",q)
@@ -93,18 +86,15 @@ try:
                 middle=page.evaluate("window.wocDetailBenchmark.snapshot()")
                 assert not any(v for k,v in middle['display'].items() if k!='bodies'),middle
                 page.screenshot(path=f'detail-{mode}-900m.png')
-                if mode=='progressive':
-                    assert middle['shaderEnabled']==0 and far['shaderEnabled']==0
-                    page.evaluate("q=>window.wocDetailBenchmark.view(65,q[0],q[1],45)",q)
-                    page.wait_for_function("window.wocDetailBenchmark.snapshot().shaderEnabled===1 && window.wocDetailBenchmark.snapshot().display.windows>0",timeout=60000)
-                    page.locator('#day').click()
-                    assert page.evaluate('window.wocDetailBenchmark.snapshot().shaderEmission')==0
-                    page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-                    page.screenshot(path='detail-shader-day.png')
-                    page.locator('#night').click()
-                    assert page.evaluate('window.wocDetailBenchmark.snapshot().shaderEmission')>0
-                    page.evaluate("q=>window.wocDetailBenchmark.view(900,q[0],q[1],0)",q)
-                    page.wait_for_function("window.wocDetailBenchmark.snapshot().shaderEnabled===0 && window.wocDetailBenchmark.snapshot().display.bodies>0",timeout=60000)
+                # Confirm real geometry windows work on returning to close LOD, day and night.
+                page.evaluate("q=>window.wocDetailBenchmark.view(65,q[0],q[1],45)",q)
+                page.wait_for_function("window.wocDetailBenchmark.snapshot().display.windows>0",timeout=60000)
+                page.locator('#day').click()
+                page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+                page.screenshot(path='detail-current-day.png')
+                page.locator('#night').click()
+                page.evaluate("q=>window.wocDetailBenchmark.view(900,q[0],q[1],0)",q)
+                page.wait_for_function("window.wocDetailBenchmark.snapshot().quality==='medium' && window.wocDetailBenchmark.snapshot().display.bodies>0",timeout=60000)
                 # Change the body limit at a fixed camera position; cached bodies must
                 # disappear immediately and reappear without requiring a new page.
                 page.locator('#open-style').click()
@@ -130,13 +120,8 @@ try:
             finally:
                 ctx.close()
         browser.close()
-        for mode in ('mesh','progressive'):
-            for a,b in zip(report['runs']['legacy'],report['runs'][mode]):
-                assert a['cells']==b['cells'],(mode,a['leg'],a['cells'],b['cells'])
-        legacy=sum(r['allDetailMs'] for r in report['runs']['legacy'])/3
-        progressive=sum(r['allDetailMs'] for r in report['runs']['progressive'])/3
-        prior=sum(r['allDetailMs'] for r in report['runs']['mesh'])/3
-        report['comparison']={'legacyMeanMs':legacy,'meshMeanMs':prior,'progressiveMeanMs':progressive,'relativeToMeshPct':(progressive/prior-1)*100,'coldMeanMs':sum(r['allDetailMs'] for r in report['runs']['progressive'][:2])/2,'returnMs':report['runs']['progressive'][2]['allDetailMs'],'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':all(r['allDetailMs']<=1000 for r in report['runs']['progressive'][:2]),'settledCalls':{mode:[sum(f['mainCalls'] for f in r['settledFrames'])/len(r['settledFrames']) for r in rows] for mode,rows in report['runs'].items()},'improvesLegacy':progressive<legacy}
+        rows=report['runs']['current']
+        report['comparison']={'meanMs':sum(r['allDetailMs'] for r in rows)/len(rows),'coldMeanMs':sum(r['allDetailMs'] for r in rows[:2])/2,'returnMs':rows[2]['allDetailMs'],'meetsLatencyTarget':all(r['allDetailMs']<=1000 for r in rows[:2]),'settledCalls':[sum(f['mainCalls'] for f in r['settledFrames'])/len(r['settledFrames']) for r in rows]}
         out.write_text(json.dumps(report,indent=2))
         print('PERF-011 COMPARISON '+json.dumps(report['comparison']),flush=True)
 finally:

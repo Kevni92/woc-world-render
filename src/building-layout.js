@@ -109,8 +109,8 @@ export function createBuildingPlanner(environment,config={},features=environment
  return {plan};
 }
 
-export function facadeEdges(plan,roads=[]){
- const {baseM,rings,nearby}=plan,r=rings[0],edges=[];
+export function facadeLayout(plan,roads=[],skipGround=false){
+ const {kind,baseM,levels,rings,seed,nearby}=plan,random=k=>rand(seed+':'+k),r=rings[0],edges=[];
  if(baseM<1.8)return [];
  for(let i=1;i<r.length;i++){
   const a=r[i-1],b=r[i],len=dist(a,b);if(len<2)continue;
@@ -120,10 +120,6 @@ export function facadeEdges(plan,roads=[]){
   let score=80-len*.05;for(const road of roads){if(!motorRoad(road)||grade(road.f.tags)!==0)continue;const nearest=projectOnRoad(mid,road.line);if(nearest&&(nearest.p[0]-mid[0])*n[0]+(nearest.p[1]-mid[1])*n[1]>0)score=Math.min(score,nearest.d+5);}
   edges.push({i,a,d,n,len,score});
  }
- return edges;
-}
-export function facadeLayout(plan,roads=[],skipGround=false,{shaderWindows=false}={}){
- const {kind,baseM,levels,rings,seed,nearby}=plan,random=k=>rand(seed+':'+k),edges=facadeEdges(plan,roads);
  const front=[...edges].sort((a,b)=>a.score-b.score||b.len-a.len||a.i-b.i)[0],out=[];
  const put=(edge,material,s,y,w,h,depth,offset=depth/2)=>{if(w<=0||h<=0)return;const q=move(move(edge.a,edge.d,s),edge.n,offset);out.push({material,x:q[0],y,z:q[1],sx:w,sy:h,sz:depth,angle:Math.atan2(-edge.d[1],edge.d[0])});};
  const floors=Math.max(1,Math.min(30,levels,Math.floor(baseM/1.8))),floorH=baseM/floors;
@@ -142,7 +138,7 @@ export function facadeLayout(plan,roads=[],skipGround=false,{shaderWindows=false
    const balcony=!ground&&isFront&&(villa||kind==='apartments'||kind==='house')&&random('balcony:'+j)<(villa?.55:kind==='apartments'?.32:.13)&&spacing>1.8;
    const h=balcony?Math.min(floorH*.75,2):wh,y=f*floorH+(balcony?h/2+.12:floorH*.6),lit=random('lit:'+i+':'+f+':'+j)<(villa?.35:.25);
    if(villa||church||kind==='bank')put(edge,'trim',s,y,ww+.16,h+.18,.07,.035);
-   if(!shaderWindows)put(edge,lit?'litWindow':'window',s,y,ww,h,.10,.085);
+   put(edge,lit?'litWindow':'window',s,y,ww,h,.10,.085);
    if(villa||church)put(edge,'trim',s,y-h/2-.055,ww+.25,.10,.24);
    if(balcony){const w=Math.min(spacing*.88,ww+.55),depth=1.0,base=f*floorH+.08;const clear=nearby.every(o=>[-w/2,0,w/2].every(u=>[.15,depth/2,depth+.15].every(v=>!inPolygon(move(move(edge.a,edge.d,s+u),edge.n,v),o.rings))));if(clear){put(edge,'trim',s,base,w,.16,depth);put(edge,'rail',s,base+.82,w,.07,.07,depth);put(edge,'rail',s,base+.40,w,.07,.07,depth);for(let k=0;k<4;k++)put(edge,'rail',s-w/2+.03+(w-.06)*k/3,base+.46,.055,.74,.055,depth);for(const side of [-1,1]){put(edge,'rail',s+side*(w/2-.03),base+.82,.07,.07,depth);put(edge,'rail',s+side*(w/2-.03),base+.40,.07,.07,depth);}}}
   }
