@@ -43,6 +43,9 @@ jobs:
       - name: Matched real 500 m LOD geometry benchmark
         if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-006-parent-coverage'
         run: node scripts/check-lod.mjs demo-data lod-comparison.json
+      - name: Matched building detail-cell geometry and timing regression
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-detail-layers'
+        run: node scripts/check-detail-layers.mjs demo-data detail-layer-comparison.json
       - name: Build static demo
         id: static_build
         run: npm run build
@@ -92,6 +95,11 @@ jobs:
         with:
           name: perf-011-cache-comparison
           path: compiled-cache.json
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-detail-layers'
+        with:
+          name: perf-011-detail-layer-comparison
+          path: detail-layer-comparison.json
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:

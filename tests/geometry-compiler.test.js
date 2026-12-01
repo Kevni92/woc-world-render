@@ -5,6 +5,9 @@ import {readFileSync} from 'node:fs';
 import {WorldRenderer} from '../src/world-renderer.js';
 import {TerrainField} from '../src/terrain.js';
 import {compileChunk,transferList,validateCompiledChunk} from '../src/geometry-compiler.js';
+import {compileBuildingDetails,prepareBuildingDetailContext,BUILDING_DETAIL_GROUPS} from '../src/building-detail-compiler.js';
+import {assertDetailParity} from '../scripts/detail-parity.mjs';
+import {finishSteps} from '../src/compiled-chunk.js';
 
 const cfg=JSON.parse(readFileSync(new URL('../render-config.json',import.meta.url)));
 const point=(id,tags,coordinates)=>({id,tags,geometry:{type:'Point',coordinates}});
@@ -44,4 +47,17 @@ test('reject malformed/stale payload before replacing a resident chunk',()=>{
  assert.throws(()=>validateCompiledChunk(p,{maxBytes:1}),/budget/);assert.equal(r.chunks.get(chunk.id),old);assert.equal(r.owners.size,chunk.features.length);
  const ac=new AbortController();assert.throws(()=>compileChunk(chunk,cfg,{signal:ac.signal,checkpoint:stage=>{if(stage==='bridges')ac.abort(Error('cancelled'));}}),/cancelled/);
  const duplicate=compileChunk({...chunk,id:'other'},cfg);assert.throws(()=>r.mountCompiledChunk(duplicate),/belongs to/);assert.equal(r.chunks.size,1);r.dispose();
+});
+
+test('100m detail layers preserve geometry, original ownership and mounted objects across LOD upgrade',()=>{
+ const source={...chunk,detailCells:[{id:'d_0_0',featureIds:chunk.features.slice(0,2).map(f=>f.id)},{id:'d_1_0',featureIds:chunk.features.slice(2).map(f=>f.id)}]},terrainField=terrain(),full=compileChunk(source,cfg,{terrain:terrainField}),base=compileChunk(source,cfg,{terrain:terrainField,separateBuildingDetails:true}),medium=compileChunk(source,cfg,{terrain:terrainField,quality:'medium',separateBuildingDetails:true}),ctx=prepareBuildingDetailContext(source,cfg),patches=source.detailCells.map(c=>compileBuildingDetails(source,cfg,{terrain:terrainField,cellId:c.id,context:ctx}));
+ for(const p of [base,medium,...patches])validateCompiledChunk(p);
+ for(const k of BUILDING_DETAIL_GROUPS){assert.equal(base.groups[k].length,0);assert.equal(medium.groups[k].length,0);}
+ assert.deepEqual(base.groups.structures,full.groups.structures);assert.deepEqual(medium.groups.structures,full.groups.structures);assertDetailParity(full,patches);
+ assert.ok(patches[0].stats.buildingDetails>0);assert.equal(patches[1].stats.features,0);
+ const r=renderer(terrain());r.mountCompiledChunk(medium);const old=r.chunks.get(source.id),body=old.groups.structures.children[0],owners=[...r.owners];
+ const stage=finishSteps(r.prepareBuildingDetailSteps(patches[0],old));assert.equal(old.detailLayers.size,0);assert.equal(stage.commit(),true);stage.dispose();assert.equal(old.groups.structures.children[0],body);assert.deepEqual([...r.owners],owners);const layer=old.detailLayers.get('d_0_0'),window=layer.groups.windows.children[0];assert.ok(window);
+ assert.throws(()=>r.mountCompiledChunk(patches[0]),/patch mount/);
+ r.mountCompiledChunk(base);const next=r.chunks.get(source.id);assert.equal(next.detailLayers.get('d_0_0'),layer);assert.equal(next.detailLayers.get('d_0_0').groups.windows.children[0],window);assert.deepEqual([...r.owners],owners);
+ assert.equal(r.removeBuildingDetail(source.id,'d_0_0'),true);assert.equal(next.detailLayers.size,0);assert.equal(next.groups.windows.children.length,0);assert.deepEqual([...r.owners],owners);r.dispose();
 });

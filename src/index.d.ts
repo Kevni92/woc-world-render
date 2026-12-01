@@ -19,8 +19,8 @@ export type Bounds3=[number,number,number,number,number,number];
 export interface CompiledAttribute {array:Float32Array;itemSize:number;normalized:boolean}
 export interface CompiledGeometry {attributes:Record<string,CompiledAttribute>;index:Uint16Array|Uint32Array|null;bounds:Bounds3}
 export type CompiledEntry = {kind:'mesh';material:string;geometry:CompiledGeometry;featureRanges?:{id?:string;start:number;end:number}[];bounds:Bounds3;castShadow:boolean;receiveShadow:boolean;renderOrder:number}|{kind:'instances';primitive:'box'|'ramp'|'trunk'|'cone'|'ico1'|'ico0'|'cylinder'|'plane'|'sphere';material:string;matrices:Float32Array;elevations:Float32Array|null;bounds:Bounds3;castShadow:boolean;receiveShadow:boolean;renderOrder:number}|{kind:'rail';positions:Float32Array;baseY:Float32Array|null;rawY:Float32Array|null;bounds:Bounds3};
-export interface CompiledChunk {schemaVersion:1;compilerVersion:'1.1.0';chunkId:string;frameId:string;geometryConfigHash:string;terrainRevision:string;dataRevision:string;quality:'coarse'|'medium'|'full';groups:Record<string,CompiledEntry[]>;bounds:Bounds3|null;stats:ChunkStats;ids:string[];source:WorldChunk;terrainDependencies:string[];businesses:BusinessInfo[];businessTerrain:number[];transitLocations:{id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[];transitHeights:number[];markers:{kind:'business'|'transit';id:string;material:string;position:[number,number,number]}[]}
-export function compileChunk(chunk:WorldChunk,config:RenderConfig,options?:{terrain?:TerrainField|null;quality?:'coarse'|'medium'|'full';signal?:AbortSignal;checkpoint?:(stage:string)=>void}):CompiledChunk;
+export interface CompiledChunk {schemaVersion:1;compilerVersion:'1.1.0';chunkId:string;frameId:string;geometryConfigHash:string;terrainRevision:string;dataRevision:string;quality:'coarse'|'medium'|'full';separateBuildingDetails?:true;detailCellId?:string;groups:Record<string,CompiledEntry[]>;bounds:Bounds3|null;stats:ChunkStats;ids:string[];source:WorldChunk;terrainDependencies:string[];businesses:BusinessInfo[];businessTerrain:number[];transitLocations:{id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[];transitHeights:number[];markers:{kind:'business'|'transit';id:string;material:string;position:[number,number,number]}[]}
+export function compileChunk(chunk:WorldChunk,config:RenderConfig,options?:{terrain?:TerrainField|null;quality?:'coarse'|'medium'|'full';signal?:AbortSignal;checkpoint?:(stage:string)=>void;separateBuildingDetails?:boolean}):CompiledChunk;
 export function validateCompiledChunk(payload:unknown,options?:{maxBytes?:number;materialRoles?:Set<string>|null}):CompiledChunk;
 export function transferList(payload:CompiledChunk):ArrayBuffer[];
 export class WorldRenderer {
@@ -30,7 +30,7 @@ export class WorldRenderer {
  setGlobalCatalog(catalog:{version:1;frameId:string;businesses:(BusinessInfo&{chunkId:string})[];transit:{chunkId:string;id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[]}):void;
  setTerrainTile(tile:TerrainTile):void;
  removeTerrainTile(id:string):boolean;
- setChunk(chunk:WorldChunk,options?:{deferRefresh?:boolean;quality?:'coarse'|'medium'|'full'}):ChunkStats;
+ setChunk(chunk:WorldChunk,options?:{deferRefresh?:boolean;quality?:'coarse'|'medium'|'full';separateBuildingDetails?:boolean}):ChunkStats;
  mountCompiledChunk(payload:CompiledChunk,options?:{deferRefresh?:boolean}):ChunkStats;
  refreshBusinesses():void;
  removeChunk(id:string,options?:{deferRefresh?:boolean}):boolean;
