@@ -12,7 +12,7 @@ function fitted(rings){const f=frame(rings);for(let scale=.95;scale>=.35;scale-=
 export function landmarkArea(f,id,rings,y,batches,blocked,detailed){
  const {terrain,yardDetails}=batches,add=(m,g)=>yardDetails.add(m,g),mark=(path,w=.12)=>add('mark',stroke(path,w,y+.025));
  if(id==='area.track'){for(const r of rings){if(detailed)mark(r,.12);}return;}
- if(id==='area.pool'){for(const r of rings)terrain.add('prop.stone',stroke(r,.55,y+.012));if(detailed){const a=fitted(rings);if(a&&a.l>15&&a.w>6)for(let v=-a.w/2+2;v<a.w/2-1;v+=2.5)mark([a.p(-a.l/2,v),a.p(a.l/2,v)],.09);}return;}
+ if(id==='water.pool'){for(const r of rings)terrain.add('prop.stone',stroke(r,.55,y+.012));if(detailed){const a=fitted(rings);if(a&&a.l>15&&a.w>6)for(let v=-a.w/2+2;v<a.w/2-1;v+=2.5)mark([a.p(-a.l/2,v),a.p(a.l/2,v)],.09);}return;}
  if(!detailed)return;
  if(['area.soccer','area.court','area.pitch'].includes(id)){const a=fitted(rings);if(!a)return;const {p,l,w,d}=a;mark([p(-l/2,-w/2),p(l/2,-w/2),p(l/2,w/2),p(-l/2,w/2),p(-l/2,-w/2)]);mark([p(0,-w/2),p(0,w/2)]);
  if(id==='area.soccer'){const radius=Math.min(9.15,w*.18,l*.13);mark(ring(a.q,radius));for(const sign of [-1,1]){const goal=Math.min(7.32,w*.3),depth=Math.min(16.5,l*.18),half=Math.min(20.16,w*.37);mark([p(sign*l/2,-half),p(sign*(l/2-depth),-half),p(sign*(l/2-depth),half),p(sign*l/2,half)]);const yaw=Math.atan2(-d[1],d[0]),g=p(sign*l/2,0);for(const v of [-goal/2,goal/2])add('prop.sport_goal',box(p(sign*l/2,v),.12,2.44,.12,y,yaw));add('prop.sport_goal',box(g,.12,.12,goal,y+2.32,yaw));}}

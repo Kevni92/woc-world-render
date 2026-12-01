@@ -655,12 +655,11 @@
       "treeSpacingM": 0,
       "treeProfile": null
     },
-    "area.pool": {
-      "family": "area",
+    "water.pool": {
+      "family": "water",
       "night": "#186b85",
       "day": "#37b4d2",
-      "treeSpacingM": 0,
-      "treeProfile": null
+      "widthM": 5
     },
     "area.waterpark": {
       "family": "area",
@@ -776,16 +775,16 @@
       "family": "building",
       "heightM": 17,
       "roof": "gable",
-      "night": "#8b806d",
-      "day": "#cbb69a",
+      "night": "#89837a",
+      "day": "#c5b9ad",
       "litWindowRatio": 0.1
     },
     "building.castle_ruin": {
       "family": "building",
       "heightM": 7,
       "roof": "gable",
-      "night": "#827560",
-      "day": "#b1a18a",
+      "night": "#80786b",
+      "day": "#b5a99d",
       "litWindowRatio": 0.1
     },
     "building.education": {
@@ -1278,7 +1277,7 @@
       }
     },
     {
-      "profile": "area.pool",
+      "profile": "water.pool",
       "geometry": [
         "polygon"
       ],

@@ -151,9 +151,9 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
     }
     if(rendered)stats.buildings++;
    }else if(p.family==='area'||p.family==='water'){
-    const y=p.family==='water'?(p.id==='water.sea'?.025:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(config.profiles).indexOf(p.id)*.0008);
+    const y=p.family==='water'?(p.id==='water.sea'?.025:p.id==='water.pool'?.17:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(config.profiles).indexOf(p.id)*.0008);
     if(p.id==='area.track')landmarkTrack(f,batches,detailed);
-    for(const rings of polygons(f.geometry)){if(!detailed||!['area.parking','area.parking_space'].includes(p.id))batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&p.id!=='water.sea'){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
+    for(const rings of polygons(f.geometry)){if(!detailed||!['area.parking','area.parking_space'].includes(p.id))batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&!['water.sea','water.pool'].includes(p.id)){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
      landmarkArea(f,p.id,rings,y,batches,blocked,detailed);
      if(detailed&&p.id==='area.residential'&&p.gardenSpacingM>0){
       for(const plant of gardenPlants(f.id,rings,p.gardenSpacingM,land,gardenBlocked))if(tree(plant.p,plant.id,plant.seed,false,plant.scale))stats.gardenPlants++;
