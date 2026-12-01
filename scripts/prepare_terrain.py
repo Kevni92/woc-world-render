@@ -125,6 +125,14 @@ def publish(region,index,output):
             'grid':[h[j*row+i] for j in range(0,n+1,stride) for i in range(0,n+1,stride)],
             'north':h[:row],'south':h[n*row:],'west':[h[j*row] for j in range(row)],'east':[h[j*row+n] for j in range(row)]})
     (folder/'coarse.json').write_text(json.dumps(coarse,separators=(',',':')),encoding='utf-8')
+    # A local conservative DEM interval per 100 m feature group. Include
+    # all bounding raster vertices; interpolated heights lie in this range.
+    for chunk in index['chunks']:
+        for cell in chunk.get('detailCells',[]):
+            x,z,X,Z=cell['featureBounds']
+            values=[samples.get((i,j)) for i in range(math.floor(x/step),math.ceil(X/step)+1) for j in range(math.floor(z/step),math.ceil(Z/step)+1)]
+            values=[v for v in values if v is not None]
+            cell['terrainRangeM']=[min(values)/10-data['referenceM'],max(values)/10-data['referenceM']] if values else [data['minM']-data['referenceM'],data['maxM']-data['referenceM']]
     index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':ATTRIBUTION}
     return True
 
