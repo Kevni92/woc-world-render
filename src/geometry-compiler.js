@@ -183,7 +183,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
     }
     if(p.family==='water')for(const line of lines(f.geometry))batches.terrain.add(p.id,stroke(line,f.tags.waterway==='river'?12:f.tags.waterway==='canal'?8:2.5,.167));
    }else if(p.family==='prop'){
-    landmarkProp(f,p.id,batches,coarse);
+    landmarkProp(f,p.id,batches,detailed);
     if(p.shape==='coast'){for(const l of lines(f.geometry)){batches.terrain.add('coastOuter',stroke(l,8,.068));batches.terrain.add('coastInner',stroke(l,2.4,.072));}}
     if(p.shape==='pier'){for(const r of polygons(f.geometry))batches.street.add(p.id,flat(r,.33));for(const l of lines(f.geometry))batches.street.add(p.id,stroke(l,3,.33));}
     if(detailed&&p.shape==='lamp')for(const q of points(f.geometry)){const n=findRoad(q,40,f.tags);lamp(q,n?.dir??[1,0],1,n?.r);}

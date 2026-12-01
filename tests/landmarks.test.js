@@ -12,3 +12,22 @@ test('castle ruins have no facade windows or filled roof, churches retain tall s
 test('sports and landscape details are batched and farmland has UVs',()=>{const features=[rect('pitch',{leisure:'pitch',sport:'soccer'},0,0,90,55),rect('cemetery',{landuse:'cemetery'},120),rect('vines',{landuse:'vineyard'},200),rect('pool',{leisure:'swimming_pool'},280),{id:'fountain',tags:{amenity:'fountain'},geometry:{type:'Point',coordinates:[350,20]}}];const chunk={version:1,id:'test',frameId:'test',features};const p=compileChunk(chunk,config);assert.ok(p.groups.yardDetails.some(e=>e.material==='mark'));assert.ok(p.groups.yardDetails.some(e=>e.material==='prop.sport_goal'));assert.ok(p.groups.yardDetails.some(e=>e.material==='prop.fountain'));assert.ok(p.groups.terrain.some(e=>e.material==='area.vineyard'));});
 
 test('swimming pools use the water palette and a narrow constructed rim, not a natural shore',()=>{const f=rect('pool',{leisure:'swimming_pool'});const p=classify(f,config);assert.equal(p.family,'water');assert.equal(p.id,'water.pool');const result=compileChunk({version:1,id:'pool',frameId:'test',features:[f]},config);assert.ok(result.groups.terrain.some(e=>e.material==='water.pool'));assert.ok(result.groups.terrain.some(e=>e.material==='prop.stone'));assert.ok(!result.groups.terrain.some(e=>e.material==='coastOuter'));});
+
+test('landmark props and sports decorations only compile at full LOD',()=>{
+ const features=[
+  {id:'fountain',tags:{amenity:'fountain'},geometry:{type:'Point',coordinates:[0,0]}},
+  {id:'statue',tags:{tourism:'artwork',artwork_type:'statue'},geometry:{type:'Point',coordinates:[12,0]}},
+  {id:'wall',tags:{historic:'citywalls'},geometry:{type:'LineString',coordinates:[[24,0],[32,0]]}},
+  rect('pitch',{leisure:'pitch',sport:'soccer'},50,0,90,55),
+  rect('pool',{leisure:'swimming_pool'},160,0,40,25),
+  rect('cemetery',{landuse:'cemetery'},220,0,40,25)
+ ];
+ const chunk={version:1,id:'landmark-lod',frameId:'test',features};
+ for(const quality of ['coarse','medium']){
+  const p=compileChunk(chunk,config,{quality});
+  assert.equal(p.groups.yardDetails.length,0,quality);
+  for(const material of ['area.soccer','water.pool','area.cemetery'])assert.ok(p.groups.terrain.some(e=>e.material===material),quality+' '+material);
+ }
+ const full=compileChunk(chunk,config,{quality:'full'});
+ for(const material of ['prop.fountain','prop.statue','prop.historic_wall','prop.sport_goal'])assert.ok(full.groups.yardDetails.some(e=>e.material===material),material);
+});

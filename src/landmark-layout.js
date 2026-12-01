@@ -27,6 +27,6 @@ export function landmarkArea(f,id,rings,y,batches,blocked,detailed){
  }
 }
 export function landmarkTrack(f,batches,detailed){for(const line of lines(f.geometry)){const width=Math.max(2,Math.min(12,Number(f.tags.width)||((Number(f.tags.lanes)||6)*1.22)));batches.terrain.add('area.track',stroke(line,width,.157));if(detailed)for(let offset=-width/2+.1;offset<width/2;offset+=1.22)batches.yardDetails.add('mark',stroke(line,.08,.185,offset));}}
-export function landmarkProp(f,id,batches,coarse){if(coarse)return;const add=(m,g)=>batches.yardDetails.add(m,g);
+export function landmarkProp(f,id,batches,detailed){if(!detailed)return;const add=(m,g)=>batches.yardDetails.add(m,g);
  if(id==='prop.historic_wall'){for(const l of lines(f.geometry)){const h=Math.max(1,Math.min(15,Number(f.tags.height)||3));for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len>.1)add(id,box([(a[0]+b[0])/2,(a[1]+b[1])/2],len,h,.8,.12,Math.atan2(a[1]-b[1],b[0]-a[0])));}}return;}
  if(!['prop.fountain','prop.statue'].includes(id))return;const ps=[...points(f.geometry),...polygons(f.geometry).map(r=>frame(r).q)];for(const q of ps){if(id==='prop.fountain'){add('prop.stone',cylinder(q,1.65,.45,.13));add(id,cylinder(q,1.4,.06,.6));add('prop.stone',cylinder(q,.18,.7,.66));add(id,cylinder(q,.06,.7,1.35));}else{add('prop.stone',box(q,1.25,.8,1.25,.13));add(id,cylinder(q,.26,1.2,.93));add(id,new THREE.IcosahedronGeometry(.22,0).translate(q[0],2.3,q[1]));}}}
