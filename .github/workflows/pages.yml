@@ -44,7 +44,7 @@ jobs:
             pull_request) suite="$(git diff --name-only "$BASE...$HEAD" | python scripts/ci-scope.py)" ;;
             *) exit 1 ;;
           esac
-          case "$suite" in fast|full|deploy) ;; *) exit 1 ;; esac
+          [[ "$suite" =~ ^(fast|full|deploy|[a-z]+(,[a-z]+)*)$ ]] || exit 1
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "Validation suite: **$suite**" >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/render-dependencies
@@ -62,11 +62,11 @@ jobs:
         if: steps.scope.outputs.suite != 'deploy'
         run: node scripts/check-fast-demo.mjs demo-data fast-demo.json
       - name: Full real chunk geometry and ownership regression
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'geometry')
         timeout-minutes: 5
         run: node scripts/check-demo.mjs demo-data full-demo.json
       - name: Full LOD geometry benchmark
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'lod')
         run: node scripts/check-lod.mjs demo-data lod-comparison.json
       - name: Build static demo once
         run: npm run build
@@ -76,24 +76,24 @@ jobs:
         if: steps.scope.outputs.suite != 'deploy'
         run: python scripts/check-ci-smoke.py dist
       - name: Full browser regression
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'browser')
         run: python scripts/check-browser.py dist --metrics browser-baseline.json
       - name: Worker correctness and matched benchmark
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'workers')
         run: python scripts/check-worker-browser.py dist worker-comparison.json
       - name: RAM and IndexedDB parity
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'cache')
         run: python scripts/check-cache-browser.py dist compiled-cache.json
       - name: Entry recovery and negative control
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'recovery')
         run: |
           python scripts/check-ci-smoke.py dist --recovery
           python scripts/check-ci-smoke.py dist --negative
       - name: Full residency route
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'residency')
         run: python scripts/check-residency.py dist --output residency-current.json
       - name: Additional detail-layer regressions when present
-        if: steps.scope.outputs.suite == 'full'
+        if: steps.scope.outputs.suite == 'full' || contains(steps.scope.outputs.suite, 'detail')
         run: |
           if test -f scripts/check-detail-layers.mjs; then
             node scripts/check-detail-layers.mjs demo-data detail-layer-comparison.json
