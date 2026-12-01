@@ -22,6 +22,6 @@ export class ParentCoverage{
  // Complete 1 km sibling groups, ranked by the best visible child. Never
  // select half a group, and never exceed the existing resident count budget.
  select(ranked,limit){const result=[],seen=new Set();for(const c of ranked){const p=this.near.get(c.id);if(!p||seen.has(p.id))continue;seen.add(p.id);if(result.length+p.children.length>limit)continue;const ordered=[...p.children].sort((a,b)=>Number(b===c.id)-Number(a===c.id)||a.localeCompare(b));for(const id of ordered)result.push(this.children.get(id));}return result;}
- plan(residents,overview){const covered=new Set(),parents=[];const level=this.hierarchy.levels[overview?1:0];for(const p of level.parents){if(!overview&&p.children.every(id=>residents.has(id)))for(const id of p.children)covered.add(id);else parents.push(p.id);}return {covered,parents,sizeM:level.sizeM};}
+ plan(residents,overview,{independent=false}={}){const covered=new Set(),parents=[];const level=this.hierarchy.levels[overview?1:0];for(const p of level.parents){if(overview){parents.push(p.id);continue;}if(independent){for(const id of p.children)if(residents.has(id))covered.add(id);if(p.children.some(id=>!residents.has(id)))parents.push(p.id);}else if(p.children.every(id=>residents.has(id)))for(const id of p.children)covered.add(id);else parents.push(p.id);}return {covered,parents,sizeM:level.sizeM};}
  validateFeatures(features){for(const f of features)if(!this.children.has(f.ownerChunkId))throw Error('Invalid overview owner '+f.id);}
 }
