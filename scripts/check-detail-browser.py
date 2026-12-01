@@ -46,13 +46,13 @@ report = {'route':positions,'viewport':[900,600],'renderer':'Chromium SwiftShade
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        for mode in ('legacy','p0','progressive'):
+        for mode in ('legacy','p1','progressive'):
             ctx = browser.new_context(viewport={'width':900,'height':600},device_scale_factor=1)
             page = ctx.new_page()
             errors = []
             page.on('pageerror',lambda e: errors.append(str(e)))
             try:
-                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={'legacy' if mode=='legacy' else 'progressive'}&pipeline={'p0' if mode=='p0' else 'current'}',wait_until='domcontentloaded',timeout=60000)
+                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={'legacy' if mode=='legacy' else 'progressive'}&pipeline={'p1' if mode=='p1' else 'current'}',wait_until='domcontentloaded',timeout=60000)
                 page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
                 rows = []
                 for i,q in enumerate([positions[0],positions[1],positions[0]]):
@@ -107,13 +107,13 @@ try:
             finally:
                 ctx.close()
         browser.close()
-        for mode in ('p0','progressive'):
+        for mode in ('p1','progressive'):
             for a,b in zip(report['runs']['legacy'],report['runs'][mode]):
                 assert a['cells']==b['cells'],(mode,a['leg'],a['cells'],b['cells'])
         legacy=sum(r['allDetailMs'] for r in report['runs']['legacy'])/3
         progressive=sum(r['allDetailMs'] for r in report['runs']['progressive'])/3
-        p0=sum(r['allDetailMs'] for r in report['runs']['p0'])/3
-        report['comparison']={'legacyMeanMs':legacy,'p0MeanMs':p0,'progressiveMeanMs':progressive,'relativeToP0Pct':(progressive/p0-1)*100,'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':progressive<=1000,'improvesLegacy':progressive<legacy}
+        p1=sum(r['allDetailMs'] for r in report['runs']['p1'])/3
+        report['comparison']={'legacyMeanMs':legacy,'p1MeanMs':p1,'progressiveMeanMs':progressive,'relativeToP1Pct':(progressive/p1-1)*100,'coldMeanMs':sum(r['allDetailMs'] for r in report['runs']['progressive'][:2])/2,'returnMs':report['runs']['progressive'][2]['allDetailMs'],'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':progressive<=1000,'improvesLegacy':progressive<legacy}
         out.write_text(json.dumps(report,indent=2))
         print('PERF-011 COMPARISON '+json.dumps(report['comparison']),flush=True)
 finally:

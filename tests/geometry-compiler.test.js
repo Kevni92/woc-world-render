@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {estimateGeometryBytes,estimateCpuBufferBytes} from '../src/performance-metrics.js';
+import {chunkBounds} from '../src/chunk-culling.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
@@ -56,7 +58,7 @@ test('100m detail layers preserve geometry, original ownership and mounted objec
  assert.deepEqual(base.groups.structures,full.groups.structures);assert.deepEqual(medium.groups.structures,full.groups.structures);assertDetailParity(full,patches);
  assert.ok(patches[0].stats.buildingDetails>0);assert.equal(patches[1].stats.features,0);assert.ok(patches[2].stats.buildingDetails>0);
  const r=renderer(terrain());r.mountCompiledChunk(medium);const old=r.chunks.get(source.id),body=old.groups.structures.children[0],owners=[...r.owners];
- const stage=finishSteps(r.prepareBuildingDetailSteps(patches[0],old));assert.equal(old.detailLayers.size,0);assert.equal(stage.commit(),true);stage.dispose();assert.equal(old.groups.structures.children[0],body);assert.deepEqual([...r.owners],owners);const layer=old.detailLayers.get('d_0_0'),window=layer.groups.windows.children[0];assert.ok(window);
+ const stage=finishSteps(r.prepareBuildingDetailSteps(patches[0],old));assert.equal(old.detailLayers.size,0);assert.equal(stage.commit(),true);stage.dispose();assert.equal(old.groups.structures.children[0],body);assert.deepEqual([...r.owners],owners);const layer=old.detailLayers.get('d_0_0'),window=layer.groups.windows.children[0];assert.ok(window);assert.equal(old.bufferBytes,estimateGeometryBytes(old.group));assert.equal(old.cpuBufferBytes,estimateCpuBufferBytes(old.group));const measured=chunkBounds(old.group,{terrain:r.terrain});assert.ok(old.bounds.current.containsBox(measured.current));assert.ok(old.bounds.maximum.containsBox(measured.maximum));
  assert.throws(()=>r.mountCompiledChunk(patches[0]),/patch mount/);
  const upgrade=compileChunk(source,cfg,{terrain:terrainField,separateBuildingDetails:true,reuseBuildingBodies:true});validateCompiledChunk(upgrade);assert.equal(upgrade.groups.structures.length,0);assert.equal(upgrade.groups.buildingOverview.length,0);for(const k of Object.keys(base.groups).filter(k=>!['structures','buildingOverview'].includes(k)))assert.deepEqual(upgrade.groups[k],base.groups[k]);const emptyRenderer=renderer(terrain());assert.throws(()=>emptyRenderer.mountCompiledChunk(upgrade),/Missing compatible/);emptyRenderer.dispose();r.mountCompiledChunk(upgrade);const next=r.chunks.get(source.id);assert.equal(next.groups.structures.children[0],body);assert.equal(next.detailLayers.get('d_0_0'),layer);assert.equal(next.detailLayers.get('d_0_0').groups.windows.children[0],window);assert.deepEqual([...r.owners],owners);
  assert.equal(r.removeBuildingDetail(source.id,'d_0_0'),true);assert.equal(next.detailLayers.size,0);assert.equal(next.groups.windows.children.length,0);assert.deepEqual([...r.owners],owners);r.dispose();
