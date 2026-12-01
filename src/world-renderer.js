@@ -7,7 +7,7 @@ import {mountCompiledChunk as mountPayload,mountCompiledChunkSteps as mountPaylo
 export {compileChunk,validateCompiledChunk,transferList,SCHEMA_VERSION,COMPILER_VERSION} from './geometry-compiler.js';
 import {chunkBounds,cameraFrustum,visibilityForBounds} from './chunk-culling.js';
 import {estimateGeometryBytes,estimateCpuBufferBytes} from './performance-metrics.js';
-export {ChunkStreamingController,TerrainTilePool,projectedBounds,rankChunks} from './chunk-streaming.js';
+export {ChunkStreamingController,TerrainTilePool,projectedBounds} from './chunk-streaming.js';
 export {TerrainField,loadTerrain} from './terrain.js';
 import {rescaleTerrainGeometry} from './terrain.js';
 import {createTransitAssets,updateTransitAssets,disposeTransitAssets,applyTransitLod,rescaleTransitOverview} from './transit-visuals.js';

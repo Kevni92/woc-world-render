@@ -14,7 +14,7 @@ export interface BusinessInfo {id:string;type:string;label:string;signText:strin
 export type MapMarkerMember=(BusinessInfo & {kind:'business'})|{id:string;kind:'transit';transitKind:'bus'|'station'|'bus_station'|'crossing';name:string;label:string;position:XZ};
 export interface MapMarker {count:number;position:XZ;members:MapMarkerMember[]}
 export const SCHEMA_VERSION:1;
-export const COMPILER_VERSION:'1.0.0';
+export const COMPILER_VERSION:'1.3.0';
 export type Bounds3=[number,number,number,number,number,number];
 export interface CompiledAttribute {array:Float32Array;itemSize:number;normalized:boolean}
 export interface CompiledGeometry {attributes:Record<string,CompiledAttribute>;index:Uint16Array|Uint32Array|null;bounds:Bounds3}
