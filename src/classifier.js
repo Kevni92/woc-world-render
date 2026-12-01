@@ -28,6 +28,18 @@ export function classify(feature,config){
 }
 export function metres(value){if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;if(typeof value!=='string')return null;const m=value.trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|')?$/i);if(!m)return null;const n=Number(m[1].replace(',','.'))*(m[2]&&m[2]!=='m'?.3048:1);return n>0?n:null;}
 export function buildingStyle(tags,p){const height=metres(tags.height),levels=metres(tags['building:levels']);return {heightM:Math.min(300,Math.max(2,height??(levels?levels*3.1:p.heightM))),roof:tags['roof:shape']?(['gabled','gable'].includes(tags['roof:shape'])?'gable':'flat'):p.roof,heightSource:height?'osm-height':levels?'osm-levels':'profile'};}
+export function pathSurface(tags,urban=false){
+ const h=tags.highway,s=tags.surface;
+ const paved=['asphalt','concrete','concrete:plates','paved'],stones=['paving_stones','sett','cobblestone','unhewn_cobblestone','bricks'];
+ const natural=['unpaved','ground','dirt','earth','grass','mud','woodchips','sand','gravel','fine_gravel','compacted','pebblestone'];
+ if(stones.includes(s))return 'paving_stones';
+ if(paved.includes(s))return 'asphalt';
+ if(natural.includes(s))return h==='track'?'track':'trail';
+ if(h==='track')return tags.tracktype==='grade1'?'asphalt':'track';
+ if(tags.sac_scale||tags.trail_visibility||h==='bridleway')return 'trail';
+ if(tags.footway==='sidewalk'||h==='pedestrian'||urban&&h==='footway')return 'paving_stones';
+ return h==='cycleway'||urban?'asphalt':'trail';
+}
 export function roadStyle(tags,p,urban=false){
  const highway=tags.highway??'',fast=['motorway','motorway_link','trunk','trunk_link'].includes(highway),path=p.id==='road.path';
  const sidewalkTag=tags.sidewalk??tags['sidewalk:both'];
@@ -39,7 +51,7 @@ export function roadStyle(tags,p,urban=false){
  const right=sidewalkTag==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
  const lanes=metres(tags.lanes),defaultWidth=highway==='service'?({driveway:2.7,parking_aisle:['yes','1','true','-1'].includes(tags.oneway)?3.2:4.5,alley:3.0}[tags.service]??p.widthM):highway==='footway'||highway==='path'?1.4:highway==='steps'?1.2:highway==='cycleway'?2.0:highway.endsWith('_link')?Math.min(p.widthM,4.2):p.widthM,width=metres(tags.width)??metres(tags.est_width)??(lanes&&!path?lanes*3.1:defaultWidth);
  const lit=tags.lit==='yes'||(tags.lit!=='no'&&!fast&&urban&&p.lightSpacingM>0);
- return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
+ return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,pathSurface:path||highway==='track'?pathSurface(tags,urban):null,level:Number(tags.layer)||0};
 }
 export function validateChunk(chunk,frameId){
  if(chunk?.version!==1||typeof chunk.id!=='string'||!chunk.id||chunk.frameId!==frameId||!Array.isArray(chunk.features))throw Error('Invalid chunk or mismatched coordinate frame');

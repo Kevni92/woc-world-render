@@ -60,7 +60,7 @@
     "businessMarkerSpanM": 600,
     "businessOverviewSpanM": 1500,
     "businessSignEmission": 0.22,
-    "businessRoofTint": 0.13,
+    "businessRoofTint": 0.3,
     "businessRoofGlow": 0.8,
     "businessRoofFadeInMs": 220,
     "businessRoofFadeOutMs": 320,

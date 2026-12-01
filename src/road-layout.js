@@ -3,6 +3,12 @@ const RANK={motorway:9,trunk:8,primary:7,secondary:6,tertiary:5,unclassified:4.5
 export const roadRank=t=>{const h=t.highway??'';return Math.max(0,(RANK[h.replace(/_link$/,'')]??2)-(h.endsWith('_link')?.5:0));};
 export const minorRoad=t=>['footway','path','steps','cycleway','bridleway','corridor'].includes(t.highway)||t.highway==='service'&&['driveway','parking_aisle'].includes(t.service);
 export const motorRoad=r=>r.p.id!=='road.path'&&r.f.tags.highway!=='track';
+export function motorMarkable(tags){
+ const h=tags.highway??'',access=tags.motorcar??tags.motor_vehicle??tags.vehicle??tags.access;
+ if(['no','private','agricultural','forestry'].includes(access))return false;
+ if(['motorway','trunk','primary','secondary','tertiary','unclassified','residential','living_street','road','service','busway','bus_guideway'].includes(h.replace(/_link$/,'')))return !['driveway','parking_aisle'].includes(tags.service);
+ return h==='track'&&['yes','designated','permissive'].includes(tags.motorcar??tags.motor_vehicle);
+}
 export const grade=t=>Number.isFinite(Number(t.layer))&&t.layer!==undefined?Math.max(-5,Math.min(5,Number(t.layer))):t.bridge&&t.bridge!=='no'?1:t.tunnel&&t.tunnel!=='no'?-1:0;
 export function roadLevels(tags,s){const base=grade(tags)*4,rank=roadRank(tags),unpaved=['unpaved','gravel','ground','dirt','sand','fine_gravel','compacted'].includes(s.surface);return {base,sidewalk:base+.205,curb:base+.23,asphalt:base+.27+rank*.018+(unpaved?0:.004),mark:base+.27+rank*.018+(unpaved?0:.004)+.008};}
 export function projectOnRoad(q,line){let best=null,walk=0;for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.001)continue;const t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dz)/(len*len))),p=[a[0]+dx*t,a[1]+dz*t],d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(!best||d<best.d-1e-8)best={p,d,dir:[dx/len,dz/len],along:walk+len*t,index:i,t};walk+=len;}return best&&{...best,length:walk};}
