@@ -75,8 +75,8 @@
     "buildingOverviewNight": "#a1aaa8",
     "buildingOverviewDay": "#b8b9b1",
     "terrainScale": 0.5,
-    "forestBillboardSpanM": 850,
-    "forestNearSpanM": 85
+    "forestBillboardSpanM": 1500,
+    "forestNearSpanM": 100
   },
   "profiles": {
     "road.arterial": {
@@ -2244,8 +2244,8 @@
     "fullSpanM": 300
   },
   "forestGeometry": {
-    "spacingM": 11,
-    "maxTreesPerChunk": 2048,
+    "spacingM": 7,
+    "maxTreesPerChunk": 4096,
     "cellSizeM": 64
   }
 }
