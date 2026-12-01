@@ -40,6 +40,9 @@ jobs:
       - name: Validate and compile real demo chunks with Three.js
         timeout-minutes: 5
         run: node scripts/check-demo.mjs
+      - name: Matched real 500 m LOD geometry benchmark
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-006-parent-coverage'
+        run: node scripts/check-lod.mjs demo-data lod-comparison.json
       - name: Build static demo
         id: static_build
         run: npm run build
@@ -72,6 +75,15 @@ jobs:
           path: |
             worker-comparison.json
             worker-trace.json
+      - name: Upload LOD measurements and screenshots
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-006-parent-coverage'
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-006-parent-coverage
+          path: |
+            lod-comparison.json
+            browser-baseline.json
+            lod-*.png
       - name: Upload offline preview
         uses: actions/upload-artifact@v4
         with:

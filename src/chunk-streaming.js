@@ -18,14 +18,14 @@ const defaultYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 /** Host-controlled streaming. Pipeline slots include terrain acquisition and compile wait.
  * Ready entries may be retained up to maxReady; undesired jobs cannot mount. */
 export class ChunkStreamingController {
- constructor({index,load,prepare=async()=>()=>{},mount,unmount,compile=null,prepareMount=null,mountSteps=null,mountQueue=null,onChange=()=>{},concurrency=4,maxReady=48,retainOverview=false,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
-  Object.assign(this,{index,load,prepare,mount,unmount,compile,prepareMount,mountSteps,mountQueue,onChange,concurrency,maxReady,retainOverview,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
+ constructor({index,load,prepare=async()=>()=>{},mount,unmount,compile=null,prepareMount=null,mountSteps=null,mountQueue=null,onChange=()=>{},concurrency=4,maxReady=48,retainOverview=false,selectChunks=null,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
+  Object.assign(this,{index,load,prepare,mount,unmount,compile,prepareMount,mountSteps,mountQueue,onChange,concurrency,maxReady,retainOverview,selectChunks,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
  }
  update(visible,focus,{overview=false,forced=[],quality=null}={}){
   if(this.closed)return;if(quality!==null&&!QUALITIES.includes(quality))throw Error('Invalid streaming quality');
   const changed=!this.deferredFocus||Math.hypot(focus[0]-this.deferredFocus[0],focus[1]-this.deferredFocus[1])>=this.hysteresisM||this.lastVisible&&Math.max(...visible.map((v,i)=>Math.abs(v-this.lastVisible[i])))>=this.hysteresisM;
   if(changed){this.deferredFocus=[...focus];this.lastVisible=[...visible];}this.focus=[...focus];this.visible=visible;this.forced=new Set(forced);
-  this.overview=overview;this.requestedQuality=quality;const ranked=overview?[]:rankChunks(this.index,visible,focus,this.maxReady,forced),next=new Map(ranked.map((c,i)=>[c.id,{meta:c,priority:i}]));
+  this.overview=overview;this.requestedQuality=quality;const candidates=overview?[]:rankChunks(this.index,visible,focus,this.selectChunks?this.index.chunks.length:this.maxReady,forced),ranked=this.selectChunks?this.selectChunks(candidates,this.maxReady):candidates,next=new Map(ranked.map((c,i)=>[c.id,{meta:c,priority:i}]));
   this.desired=next;
   for(const [id,e] of this.entries)if(!next.has(id)){
    if(e.residentQuality){if(overview&&!this.retainOverview){this.evict(id,e);continue;}clearTimeout(e.retryTimer);e.abort?.abort();e.state='ready';continue;}

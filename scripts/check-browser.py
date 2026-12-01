@@ -125,6 +125,15 @@ try:
             page.wait_for_timeout(500)
             camera_samples.append({'label':label,'frames':page.evaluate("window.wocPerformance.frames.slice(-15)"),'streaming':page.evaluate("window.wocPerformance.streaming")})
         sample('initial')
+        if manifest.get('lodHierarchy'):
+            assert manifest['chunkSizeM'] == 500
+            coverage=page.evaluate('window.wocPerformance.parentCoverage')
+            assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
+            for parent in manifest['lodHierarchy']['levels'][0]['parents']:
+                children=set(parent['children']); visible=set(coverage['visibleChildren'])
+                assert not (children & visible) or children <= visible, (parent,coverage)
+            page.screenshot(path='lod-initial.png')
+            print('PERF-006 PARENT COVERAGE '+json.dumps(coverage),flush=True)
         mini = page.locator('#minimap')
         assert mini.is_visible()
         page.wait_for_function("document.getElementById('minimap').dataset.focus")
@@ -248,9 +257,25 @@ try:
         if 'qualities' in state['renderer']:
             assert 0 < state['renderer']['resident'] <= 40, state
             assert state['owners'] > 0, state
+            if manifest.get('lodHierarchy'):
+                coverage=page.evaluate('window.wocPerformance.parentCoverage')
+                assert coverage['parentSizeM']==2000 and coverage['coveredChildren']==0 and coverage['parents']>0,coverage
+                page.screenshot(path='lod-overview.png')
+                sample('parent-overview')
             page.locator('#detail').click()
             page.wait_for_function("window.wocPerformance.streaming.desired > 0 && window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active === 0",timeout=180000)
             assert page.evaluate('window.wocResidency.snapshot().owners > 0')
+            if manifest.get('lodHierarchy'):
+                page.wait_for_function("window.wocPerformance.parentCoverage?.parentSizeM === 1000 && window.wocPerformance.parentCoverage.coveredChildren > 0",timeout=180000)
+                coverage=page.evaluate('window.wocPerformance.parentCoverage')
+                assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
+                for parent in manifest['lodHierarchy']['levels'][0]['parents']:
+                    children=set(parent['children']); visible=set(coverage['visibleChildren'])
+                    assert not (children & visible) or children <= visible, (parent,coverage)
+                sample('parent-detail-return')
+                page.screenshot(path='lod-detail.png')
+                if args.metrics:
+                    args.metrics.write_text(json.dumps({'startup':startup,'cameraRoute':camera_samples,'networkTrace':network[:],'viewport':[900,600],'renderer':'Chromium SwiftShader (not mobile hardware)'},indent=2),encoding='utf-8')
             page.evaluate('window.wocResidency.dispose()')
             state=page.evaluate('window.wocResidency.snapshot()')
         assert state['renderer']['resident']==0 and state['owners']==0

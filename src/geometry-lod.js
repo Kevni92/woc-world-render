@@ -10,3 +10,5 @@ export function lodQuality(span,{previous=null,viewportHeight=600,settings={}}={
  if(previous==='medium'&&projectedSpan>=fullSpanM*(1-hysteresis)&&projectedSpan<=coarseSpanM*(1+hysteresis))return 'medium';
  return projectedSpan>coarseSpanM?'coarse':projectedSpan>fullSpanM?'medium':'full';
 }
+
+export function overviewLod(span,{previous=false,viewportHeight=600,settings={}}={}){const {overviewSpanM=1500,hysteresis=.20}=settings;const projectedSpan=span*600/Math.max(300,Math.min(1200,viewportHeight));return projectedSpan>overviewSpanM*(previous?1-hysteresis:1+hysteresis);}
