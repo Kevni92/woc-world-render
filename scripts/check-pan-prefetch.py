@@ -36,9 +36,6 @@ def routes(initial):
                     continue
                 candidates.append((start,meta['id'],cell['id']))
                 break
-            else:
-                continue
-            break
     return candidates
 
 report={'viewport':[width,height],'spanM':span,'panM':dx,'runs':{}}
@@ -59,43 +56,41 @@ try:
                     initial=page.evaluate("window.wocDetailBenchmark.snapshot().focus")
                     choices=routes(initial)
                     assert choices,'No real neighbouring building owner found'
-                    for start,owner,cell in choices[:12]:
-                        page.evaluate("q=>window.wocDetailBenchmark.view(202,q[0],q[1],0)",start)
-                        page.wait_for_function("q=>Math.hypot(...window.wocDetailBenchmark.snapshot().focus.map((v,i)=>v-q[i]))<1",arg=start,timeout=30000)
-                        page.wait_for_function("()=>window.wocPerformance.chunkDebug?.some(r=>r.selection==='visible')",timeout=30000)
-                        # Debug overlay is updated at 10 Hz; wait for its current plan.
-                        page.wait_for_timeout(250)
-                        target=page.evaluate("id=>window.wocPerformance.chunkDebug.find(r=>r.id===id)",owner)
-                        if target and target['selection']=='prefetch':
-                            route=(start,owner,cell)
-                            break
-                    assert route,'No eligible right-hand speculative chunk on the route'
+                    preview=page.evaluate("q=>window.wocDetailBenchmark.previewPanRoutes(q,220,202)",choices)
+                    print('PAN ROUTE '+json.dumps({'candidates':len(choices),'preview':preview}),flush=True)
+                    assert preview['route'],'No eligible right-hand speculative chunk in the actual streaming plan: '+str(preview['counts'])
+                    route=preview['route']
                 start,owner,cell=route
                 page.evaluate("q=>window.wocDetailBenchmark.view(202,q[0],q[1],0)",start)
+                plan=page.evaluate("window.wocPerformance.viewportPlan")
+                assert (any(x['id']==owner and not x['visible'] for x in plan['selected']) if enabled else all(x['id']!=owner for x in plan['selected'])),plan
                 page.wait_for_function("""()=>{const p=window.wocPerformance,s=window.wocDetailBenchmark.snapshot();
-                  return p.chunkDebug?.some(r=>r.selection==='visible') && p.chunkDebug.filter(r=>r.selection==='visible').every(r=>r.resident==='full'&&r.state==='ready') && s.desired===s.ready && s.desired>0}""",timeout=180000)
+                  const rows=window.wocDetailBenchmark.chunkRows();return rows.some(r=>r.selection==='visible') && rows.filter(r=>r.selection==='visible').every(r=>r.resident==='full'&&r.state==='ready') && s.desired===s.ready && s.desired>0}""",timeout=180000)
                 if enabled:
-                    page.wait_for_function("id=>window.wocPerformance.chunkDebug.find(r=>r.id===id)?.resident==='full'",arg=owner,timeout=180000)
+                    page.wait_for_function("([id,cell])=>{const r=window.wocDetailBenchmark.chunkRows().find(r=>r.id===id);return r?.resident==='full'&&r.readyCellIds.includes(cell)}",arg=[owner,cell],timeout=180000)
                 else:
-                    assert page.evaluate("id=>!window.wocPerformance.chunkDebug.find(r=>r.id===id)?.resident",owner), 'Cold target already resident'
-                before=page.evaluate("id=>({target:window.wocPerformance.chunkDebug.find(r=>r.id===id),prefetch:window.wocPerformance.prefetch,requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length})",owner)
+                    assert page.evaluate("id=>!window.wocDetailBenchmark.chunkRows().find(r=>r.id===id)?.resident",owner), 'Cold target already resident'
+                before=page.evaluate("id=>({target:window.wocDetailBenchmark.chunkRows().find(r=>r.id===id),prefetch:window.wocPerformance.prefetch,requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length})",owner)
                 page.screenshot(path=f'pan-{mode}-before.png')
-                x0=width-80;y0=height//2;x1=x0-dx*height/span
+                x0=width-80;x1=x0-dx*height/span
+                assert 0<x1<x0<width,(x0,x1)
+                y0=next((y for y in [height//2,height//3,2*height//3] if page.evaluate('q=>document.elementFromPoint(q[0],q[1])===document.querySelector("#map canvas")',[x0,y])),None)
+                assert y0 is not None, 'Drag starts over UI instead of map'
                 t=time.perf_counter()
                 page.mouse.move(x0,y0)
                 page.mouse.down()
                 page.mouse.move(x1,y0,steps=12)
                 page.mouse.up()
-                page.wait_for_function("id=>window.wocPerformance.chunkDebug.find(r=>r.id===id)?.selection==='visible'",arg=owner,timeout=30000)
-                entered=page.evaluate("id=>window.wocPerformance.chunkDebug.find(r=>r.id===id)",owner)
-                page.wait_for_function("id=>window.wocPerformance.chunkDebug.find(r=>r.id===id)?.resident==='full'",arg=owner,timeout=180000)
+                page.wait_for_function("id=>window.wocDetailBenchmark.chunkRows().find(r=>r.id===id)?.selection==='visible'",arg=owner,timeout=30000)
+                entered=page.evaluate("id=>window.wocDetailBenchmark.chunkRows().find(r=>r.id===id)",owner)
+                page.wait_for_function("id=>window.wocDetailBenchmark.chunkRows().find(r=>r.id===id)?.resident==='full'",arg=owner,timeout=180000)
                 body_ms=(time.perf_counter()-t)*1000
                 page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.desired>0&&s.ready===s.desired}",timeout=180000)
                 detail_ms=(time.perf_counter()-t)*1000
-                after=page.evaluate("id=>({target:window.wocPerformance.chunkDebug.find(r=>r.id===id),prefetch:window.wocPerformance.prefetch,requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length,focus:window.wocDetailBenchmark.snapshot().focus})",owner)
+                after=page.evaluate("id=>({target:window.wocDetailBenchmark.chunkRows().find(r=>r.id===id),prefetch:window.wocPerformance.prefetch,requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length,focus:window.wocDetailBenchmark.snapshot().focus})",owner)
                 assert abs(after['focus'][0]-start[0]-dx)<15,after
                 if enabled:
-                    assert entered['resident']=='full',entered
+                    assert before['target']['selection']=='prefetch' and entered['resident']=='full' and cell in entered['readyCellIds'], (before,entered)
                     assert before['requests']==after['requests'] and before['compiles']==after['compiles'],(before,after)
                     assert after['prefetch']['bodyHits']>before['prefetch']['bodyHits'],(before,after)
                 assert not errors,errors
