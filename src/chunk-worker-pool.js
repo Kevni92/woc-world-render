@@ -6,7 +6,7 @@ export function workerCount({mobile=false,hardwareConcurrency=4,deviceMemory}={}
 }
 export class ChunkWorkerPool{
  constructor({createWorker=()=>new Worker(new URL('./chunk-worker.bundle.js',import.meta.url),{type:'module'}),size=2,init={},timeoutMs=90000,maxQueue=8,maxRetries=1}={}){
-  Object.assign(this,{createWorker,size,init,timeoutMs,maxQueue,maxRetries});this.limit=size;this.queue=[];this.slots=new Set();this.jobs=new Map();this.next=0;this.closed=false;this.metrics={submitted:0,completed:0,cancelled:0,failed:0,retries:0,peakActive:0,peakQueued:0,ramHits:0,indexedDbHits:0,cacheMisses:0};
+  Object.assign(this,{createWorker,size,init,timeoutMs,maxQueue,maxRetries});this.limit=size;this.queue=[];this.slots=new Set();this.jobs=new Map();this.next=0;this.closed=false;this.metrics={submitted:0,completed:0,cancelled:0,failed:0,retries:0,peakActive:0,peakQueued:0,ramHits:0,indexedDbHits:0,cacheMisses:0,contextUploads:0,contextReuses:0,compactResults:0};
  }
  setLimit(n){this.limit=Math.max(1,Math.min(this.size,Math.floor(n)||1));this.pump();}
  submit(input,{signal,priority=()=>0}={}){
@@ -27,7 +27,7 @@ export class ChunkWorkerPool{
   this.timeout(s);try{worker.postMessage({type:'init',...this.init});}catch(e){this.fail(s,e);}
  }
  dispatch(s,j){
-  s.job=j;j.slot=s;this.timeout(s);try{s.worker.postMessage({type:'compile',id:j.id,...j.input});}catch(e){this.fail(s,e);}
+  s.job=j;j.slot=s;this.timeout(s);try{let input=j.input;if(input.contextKey){if(s.contextKey===input.contextKey){const {chunk,config,tiles,...rest}=input;input={...rest,reuseContext:true};this.metrics.contextReuses++;}else{this.metrics.contextUploads++;s.contextKey=input.contextKey;}}s.worker.postMessage({type:'compile',id:j.id,...input});}catch(e){this.fail(s,e);}
  }
  fail(s,error){
   if(!this.slots.has(s))return;const j=s.job;this.drop(s);
@@ -43,7 +43,8 @@ export class ChunkWorkerPool{
   if(j.input.kind==='json'){const metrics=m.metrics;if(m.kind!=='json'||m.url!==j.input.url||!Object.hasOwn(m,'value')||!metrics||!['bytes','downloadMs','parseMs'].every(k=>Number.isFinite(metrics[k])&&metrics[k]>=0)){this.fail(s,Error('Stale or invalid JSON result'));return;}clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{value:m.value,metrics:{...metrics,worker:true,mainParseMs:0}});this.pump();return;}
   const {chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=j.input;
   if(m.kind!==j.input.kind||m.chunkId!==chunkId||m.generation!==generation||m.quality!==quality||m.configRevision!==configRevision||m.dataRevision!==dataRevision||m.terrainRevision!==terrainRevision||m.payload?.chunkId!==chunkId||m.payload?.quality!==quality||m.payload?.geometryConfigHash!==configRevision||m.payload?.dataRevision!==dataRevision||m.payload?.terrainRevision!==terrainRevision||m.payload?.detailCellId!==j.input.detailCellId||Boolean(m.payload?.separateBuildingDetails)!==(j.input.kind==='building-base')||(j.input.kind==='markings'&&!Array.isArray(m.payload?.entries))){this.fail(s,Error('Stale or invalid worker result'));return;}
-  clearTimeout(s.timer);s.job=null;this.metrics.completed++;if(m.cacheStatus==='ram')this.metrics.ramHits++;else if(m.cacheStatus==='indexeddb')this.metrics.indexedDbHits++;else if(m.cacheStatus==='miss')this.metrics.cacheMisses++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true,cacheStatus:m.cacheStatus,lookupMs:m.lookupMs,writeMs:m.writeMs,workerTotalMs:m.workerTotalMs});this.pump();
+  if(m.compactDetail===true){if(j.input.kind!=='building-detail'||!j.input.chunk||m.payload.source!==undefined||m.payload.ids!==undefined){this.fail(s,Error('Invalid compact detail result'));return;}m.payload={...m.payload,source:j.input.chunk,ids:j.input.chunk.features.map(f=>f.id)};this.metrics.compactResults++;}else if(j.input.contextKey&&j.input.kind==='building-base'){m.payload={...m.payload,source:j.input.chunk};}
+  clearTimeout(s.timer);s.job=null;this.metrics.completed++;if(m.cacheStatus==='ram')this.metrics.ramHits++;else if(m.cacheStatus==='indexeddb')this.metrics.indexedDbHits++;else if(m.cacheStatus==='miss')this.metrics.cacheMisses++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true,cacheStatus:m.cacheStatus,lookupMs:m.lookupMs,writeMs:m.writeMs,workerTotalMs:m.workerTotalMs,contextReused:m.contextReused??false});this.pump();
  }
  pump(){
   if(this.closed)return;
@@ -52,7 +53,7 @@ export class ChunkWorkerPool{
   while(this.queue.length&&[...this.slots].filter(s=>s.job).length<this.limit){
    this.queue.sort((a,b)=>a.priority()-b.priority()||a.id-b.id);const j=this.queue.shift();
    if(j.signal?.aborted){this.finish(j,abortError());continue;}
-   const idle=[...this.slots].find(s=>s.ready&&!s.job);
+   const available=[...this.slots].filter(s=>s.ready&&!s.job),idle=available.find(s=>j.input.contextKey&&s.contextKey===j.input.contextKey)??available[0];
    if(idle)this.dispatch(idle,j);else this.spawn(j);
    this.metrics.peakActive=Math.max(this.metrics.peakActive,[...this.slots].filter(s=>s.job).length);
   }

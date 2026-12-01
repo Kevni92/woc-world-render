@@ -9,7 +9,7 @@ export function viewportPlan(index,{intersects,centerDistance,quality='coarse',s
   let count=0,features=0,distance=Infinity;
   for(const cell of cells){
    const b=cell.featureBounds,range=cell.terrainRangeM??[0,0],low=range[0]*scale-5,high=range[1]*scale+(cell.heightAllowanceM??45);
-   if(!intersects(b,low,high))continue;count++;features+=cell.featureCount;const d=centerDistance(b,(low+high)/2);distance=Math.min(distance,d);if(cell.id)details.push({chunkId:meta.id,cellId:cell.id,distance:d,featureCount:cell.featureCount});
+   const generic=intersects(b,low,high);let buildingDistance=Infinity,buildingCount=0;for(const candidate of cell.buildingCandidates??[]){const range=candidate.terrainRangeM??cell.terrainRangeM??[0,0],lo=range[0]*scale-5,hi=range[1]*scale+candidate.heightAllowanceM;if(intersects(candidate.bounds,lo,hi)){buildingCount++;buildingDistance=Math.min(buildingDistance,centerDistance(candidate.bounds,(lo+hi)/2));}}if(!generic&&!buildingCount)continue;count++;features+=cell.featureCount;const d=Math.min(generic?centerDistance(b,(low+high)/2):Infinity,buildingDistance);distance=Math.min(distance,d);if(cell.id&&(cell.buildingCandidates===undefined||buildingCount))details.push({chunkId:meta.id,cellId:cell.id,distance:cell.buildingCandidates===undefined?d:buildingDistance,featureCount:cell.featureCount,buildingCount:cell.buildingCandidates===undefined?null:buildingCount});
   }
   if(count||force.has(meta.id)){visible.push({meta,distance,count,features,forced:force.has(meta.id)});ids.add(meta.id);}
  }
