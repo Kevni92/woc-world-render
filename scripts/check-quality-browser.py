@@ -46,16 +46,39 @@ try:
                 settled(page)
                 page.wait_for_function('window.wocPerformance.buildingDetail.ready===window.wocPerformance.buildingDetail.desired',timeout=180000)
                 page.wait_for_timeout(300)
-                page.evaluate('window.wocPerformance.frames.length=0')
-                page.evaluate("""async q=>{for(let i=0;i<16;i++){window.wocDetailBenchmark.view(250,q[0]+Math.sin(i/15*Math.PI*2)*30,q[1],40);await new Promise(r=>setTimeout(r,100));}}""",focus)
-                page.wait_for_timeout(300)
-                frames=page.evaluate('window.wocPerformance.frames')
-                assert len(frames)>=5,frames
+                # Do not overwrite camera poses that have not actually rendered.
+                # SwiftShader can take much longer than a fixed 100 ms input tick.
+                # Both profiles must render all 16 identical positions; retain
+                # elapsed time and measured intervals, including slow frames.
+                route=page.evaluate("""async q=>{
+                    const p=window.wocPerformance, frames=[], start=performance.now();
+                    for(let i=0;i<16;i++){
+                        const x=q[0]+Math.sin(i/15*Math.PI*2)*30,z=q[1],before=p.renderLoop.rendered;
+                        window.wocDetailBenchmark.view(250,x,z,40);
+                        const deadline=performance.now()+30000;
+                        const sample=await new Promise((resolve,reject)=>{
+                            function check(){
+                                const f=p.frames.at(-1);
+                                if(p.renderLoop.rendered>before&&f?.spanM===250&&Math.abs(f.focus[0]-x)<.001&&Math.abs(f.focus[1]-z)<.001){
+                                    resolve({...f,observedMs:performance.now()});return;
+                                }
+                                if(performance.now()>deadline){reject(Error('Camera pose not rendered: '+i));return;}
+                                requestAnimationFrame(check);
+                            }
+                            requestAnimationFrame(check);
+                        });
+                        frames.push(sample);
+                    }
+                    return {frames,elapsedMs:performance.now()-start};
+                }""",focus)
+                frames=route['frames']
+                assert len(frames)==16,frames
                 interval=[f['intervalMs'] for f in frames[1:] if f['intervalMs'] is not None]
+                pose_intervals=[b['observedMs']-a['observedMs'] for a,b in zip(frames,frames[1:])]
                 submit=[f['submitMs'] for f in frames]
                 effects=page.evaluate('window.wocPerformance.graphicsEffects')
                 assert effects['bloom']==(profile=='high') and effects['shadows']==(profile=='high'),effects
-                row={'idleFrames':after['frames']-before['frames'],'idleRenders':after['rendered']-before['rendered'],'samples':len(frames),'frameIntervalP50Ms':statistics.median(interval),'frameIntervalP95Ms':p95(interval),'submitP50Ms':statistics.median(submit),'submitP95Ms':p95(submit),'drawCallsP50':statistics.median(f['calls'] for f in frames),'drawCallsP95':p95([f['calls'] for f in frames]),'maxShadowCalls':max(f['shadowCalls'] for f in frames),'effects':effects,'pixels':effects['pixelWidth']*effects['pixelHeight']}
+                row={'idleFrames':after['frames']-before['frames'],'idleRenders':after['rendered']-before['rendered'],'samples':len(frames),'routeElapsedMs':route['elapsedMs'],'poseIntervalP50Ms':statistics.median(pose_intervals),'poseIntervalP95Ms':p95(pose_intervals),'frameIntervalP50Ms':statistics.median(interval),'frameIntervalP95Ms':p95(interval),'submitP50Ms':statistics.median(submit),'submitP95Ms':p95(submit),'drawCallsP50':statistics.median(f['calls'] for f in frames),'drawCallsP95':p95([f['calls'] for f in frames]),'maxShadowCalls':max(f['shadowCalls'] for f in frames),'effects':effects,'pixels':effects['pixelWidth']*effects['pixelHeight']}
                 # Synthetic visibility event exercises the same production handler
                 # independently of headless browser tab-throttling heuristics.
                 page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
@@ -92,7 +115,7 @@ try:
         browser.close()
         high,mobile=report['profiles']['high'],report['profiles']['mobile']
         assert mobile['pixels']<high['pixels'] and mobile['maxShadowCalls']==0
-        report['comparison']={'pixelReductionPct':100*(1-mobile['pixels']/high['pixels']),'drawCallChangePct':100*(mobile['drawCallsP50']/high['drawCallsP50']-1),'submitChangePct':100*(mobile['submitP50Ms']/high['submitP50Ms']-1)}
+        report['comparison']={'pixelReductionPct':100*(1-mobile['pixels']/high['pixels']),'drawCallChangePct':100*(mobile['drawCallsP50']/high['drawCallsP50']-1),'submitChangePct':100*(mobile['submitP50Ms']/high['submitP50Ms']-1),'routeElapsedChangePct':100*(mobile['routeElapsedMs']/high['routeElapsedMs']-1)}
         out.write_text(json.dumps(report,indent=2))
         print('PERF-007 COMPARISON '+json.dumps(report['comparison']),flush=True)
 finally:
