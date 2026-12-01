@@ -1,4 +1,5 @@
 import {queryChunkIndex} from './chunk-index.js';
+import {QUALITIES} from './geometry-lod.js';
 const intersects=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
 const expand=(b,m)=>[b[0]-m,b[1]-m,b[2]+m,b[3]+m];
 const overlap=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
@@ -17,65 +18,65 @@ const defaultYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 /** Host-controlled streaming. Pipeline slots include terrain acquisition and compile wait.
  * Ready entries may be retained up to maxReady; undesired jobs cannot mount. */
 export class ChunkStreamingController {
- constructor({index,load,prepare=async()=>()=>{},mount,unmount,compile=null,prepareMount=null,mountSteps=null,mountQueue=null,onChange=()=>{},concurrency=4,maxReady=48,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
-  Object.assign(this,{index,load,prepare,mount,unmount,compile,prepareMount,mountSteps,mountQueue,onChange,concurrency,maxReady,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
+ constructor({index,load,prepare=async()=>()=>{},mount,unmount,compile=null,prepareMount=null,mountSteps=null,mountQueue=null,onChange=()=>{},concurrency=4,maxReady=48,retainOverview=false,maxCpuBytes=Infinity,maxGpuBytes=Infinity,maxPendingBytes=Infinity,cost=()=>({cpu:0,gpu:0}),sharedCost=()=>({cpu:0,gpu:0}),hysteresisM=150,hysteresisMs=1200,yieldFrame=defaultYield,retryMs=750,maxRetries=3,clock=()=>performance.now()}){
+  Object.assign(this,{index,load,prepare,mount,unmount,compile,prepareMount,mountSteps,mountQueue,onChange,concurrency,maxReady,retainOverview,maxCpuBytes,maxGpuBytes,maxPendingBytes,cost,sharedCost,hysteresisM,hysteresisMs,yieldFrame,retryMs,maxRetries,clock});this.entries=new Map();this.desired=new Map();this.active=0;this.compileTail=Promise.resolve();this.generation=0;this.closed=false;this.paused=false;this.evictions=0;this.pendingBytes=0;this.waiters=[];this.focus=null;this.deferredFocus=null;this.forced=new Set();
  }
- update(visible,focus,{overview=false,forced=[]}={}){
-  if(this.closed)return;
+ update(visible,focus,{overview=false,forced=[],quality=null}={}){
+  if(this.closed)return;if(quality!==null&&!QUALITIES.includes(quality))throw Error('Invalid streaming quality');
   const changed=!this.deferredFocus||Math.hypot(focus[0]-this.deferredFocus[0],focus[1]-this.deferredFocus[1])>=this.hysteresisM||this.lastVisible&&Math.max(...visible.map((v,i)=>Math.abs(v-this.lastVisible[i])))>=this.hysteresisM;
   if(changed){this.deferredFocus=[...focus];this.lastVisible=[...visible];}this.focus=[...focus];this.visible=visible;this.forced=new Set(forced);
-  const ranked=overview?[]:rankChunks(this.index,visible,focus,this.maxReady,forced),next=new Map(ranked.map((c,i)=>[c.id,{meta:c,priority:i}]));
+  this.overview=overview;this.requestedQuality=quality;const ranked=overview?[]:rankChunks(this.index,visible,focus,this.maxReady,forced),next=new Map(ranked.map((c,i)=>[c.id,{meta:c,priority:i}]));
   this.desired=next;
   for(const [id,e] of this.entries)if(!next.has(id)){
-   if(e.state==='ready'){if(overview)this.evict(id,e);continue;}
+   if(e.residentQuality){if(overview&&!this.retainOverview){this.evict(id,e);continue;}clearTimeout(e.retryTimer);e.abort?.abort();e.state='ready';continue;}
    this.entries.delete(id);clearTimeout(e.retryTimer);e.abort?.abort();
   }
-  for(const [id,{meta}] of next){const e=this.entries.get(id);if(e){e.used=this.clock();if(e.state==='deferred'&&(changed||this.forced.has(id)&&!e.forced)){e.state='queued';e.tries=0;}e.forced=this.forced.has(id);}else this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock(),forced:this.forced.has(id)});}
+  for(const [id,{meta}] of next){const e=this.entries.get(id),target=quality??'full';if(e){e.used=this.clock();if(e.targetQuality!==target){e.targetQuality=target;e.tries=0;clearTimeout(e.retryTimer);if(e.running&&e.jobQuality!==target&&e.jobQuality!=='coarse')e.abort?.abort();if(!e.running)e.state=e.residentQuality===target?'ready':'queued';}if(e.state==='deferred'&&(changed||this.forced.has(id)&&!e.forced)){e.state='queued';e.tries=0;}if(!e.running&&e.state==='ready'&&e.residentQuality!==target)e.state='queued';e.forced=this.forced.has(id);}else this.entries.set(id,{meta,state:'queued',targetQuality:target,progressive:quality!==null,tries:0,used:this.clock(),forced:this.forced.has(id)});}
   this.trim();this.enforceBudget();this.pump();
  }
- totals(){const total=this.closed?{cpu:0,gpu:0}:{...this.sharedCost()};for(const [id,e] of this.entries)if(e.state==='ready'){const c=this.cost(id);total.cpu+=c.cpu+(e.meta.sizeBytes??0)*2;total.gpu+=c.gpu;}total.cpu+=this.pendingBytes;return total;}
+ totals(){const total=this.closed?{cpu:0,gpu:0}:{...this.sharedCost()};for(const [id,e] of this.entries)if(e.residentQuality){const c=this.cost(id);total.cpu+=c.cpu+(e.meta.sizeBytes??0)*2;total.gpu+=c.gpu;}total.cpu+=this.pendingBytes;return total;}
  overBudget(extraCpu=0){const t=this.totals();return t.cpu+extraCpu>this.maxCpuBytes||t.gpu>this.maxGpuBytes;}
  enforceBudget(extraCpu=0){
   if(!this.overBudget(extraCpu))return;
-  const candidates=[...this.entries].filter(([,e])=>e.state==='ready').sort(([a,x],[b,y])=>{
+  const candidates=[...this.entries].filter(([,e])=>e.residentQuality).sort(([a,x],[b,y])=>{
    const priority=id=>this.forced.has(id)?3:this.desired.has(id)?(intersects(this.entries.get(id).meta.featureBounds,this.visible)?2:1):0;
    return priority(a)-priority(b)||Number(this.clock()-x.used<this.hysteresisMs)-Number(this.clock()-y.used<this.hysteresisMs)||distance(y.meta.featureBounds,this.focus??[0,0])-distance(x.meta.featureBounds,this.focus??[0,0])||x.used-y.used;
   });
-  for(const [id,e] of candidates){if(!this.overBudget(extraCpu))break;if(extraCpu&&this.desired.has(id))continue;const keep=this.desired.has(id);this.evict(id,e);if(keep){this.entries.set(id,{meta:e.meta,state:'deferred',tries:e.tries,used:this.clock(),forced:this.forced.has(id)});this.onChange(id,'deferred');}}
+  for(const [id,e] of candidates){if(!this.overBudget(extraCpu))break;if(extraCpu&&this.desired.has(id))continue;const keep=this.desired.has(id);this.evict(id,e);if(keep){this.entries.set(id,{meta:e.meta,state:'deferred',targetQuality:e.targetQuality,progressive:e.progressive,tries:e.tries,used:this.clock(),forced:this.forced.has(id)});this.onChange(id,'deferred');}}
  }
  trim(){
-  const ready=[...this.entries].filter(([,e])=>e.state==='ready');
+  const ready=[...this.entries].filter(([,e])=>e.residentQuality);
   const stale=ready.filter(([id])=>!this.desired.has(id)).sort((a,b)=>Number(this.clock()-a[1].used<this.hysteresisMs)-Number(this.clock()-b[1].used<this.hysteresisMs)||distance(b[1].meta.featureBounds,this.focus??[0,0])-distance(a[1].meta.featureBounds,this.focus??[0,0])||a[1].used-b[1].used);
   // Reserve capacity for current desired set; never evict a desired chunk.
   let extra=Math.max(0,stale.length+this.desired.size-this.maxReady);
   while(extra--&&stale.length){const [id,e]=stale.shift();this.evict(id,e);}
  }
- evict(id,e){this.evictions++;this.entries.delete(id);try{this.unmount(id);}finally{e.release?.();}this.onChange(id,'idle');}
+ evict(id,e){this.evictions++;this.entries.delete(id);clearTimeout(e.retryTimer);e.abort?.abort();try{this.unmount(id);}finally{e.release?.();}this.onChange(id,'idle');}
  current(e){return !this.closed&&this.entries.get(e.meta.id)===e&&this.desired.has(e.meta.id)&&!e.abort?.signal.aborted;}
  setState(e,state){e.state=state;this.onChange(e.meta.id,state);}
  pump(){
   if(this.closed||this.paused)return;
-  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.state!=='queued')continue;const bytes=(e.meta.sizeBytes??0)*2;if(bytes>this.maxPendingBytes){this.setState(e,'deferred');continue;}if(this.pendingBytes+bytes>this.maxPendingBytes)break;this.enforceBudget(bytes);if(this.overBudget(bytes)){if(this.active)break;this.setState(e,'deferred');continue;}this.run(e);}
+  for(const [id] of this.desired){if(this.active>=this.concurrency)break;const e=this.entries.get(id);if(!e||e.running||e.state!=='queued')continue;const bytes=(e.meta.sizeBytes??0)*2;if(bytes>this.maxPendingBytes){this.setState(e,'deferred');continue;}if(this.pendingBytes+bytes>this.maxPendingBytes)break;this.enforceBudget(bytes);if(this.overBudget(bytes)){if(this.active)break;this.setState(e,'deferred');continue;}this.run(e);}
  }
  async run(e){
-  this.active++;const bytes=(e.meta.sizeBytes??0)*2;this.pendingBytes+=bytes;e.abort=new AbortController();e.generation=++this.generation;const signal=e.abort.signal;e.tries++;this.setState(e,'fetching');let release;
+  e.running=true;e.jobQuality=e.progressive&&!e.residentQuality?'coarse':e.targetQuality??'full';const quality=e.jobQuality;this.active++;const bytes=(e.meta.sizeBytes??0)*2;this.pendingBytes+=bytes;e.abort=new AbortController();e.generation=++this.generation;const signal=e.abort.signal;e.tries++;this.setState(e,'fetching');let release;
   try{
-   const chunk=await this.load(e.meta,{signal});if(!this.current(e))throw aborted();
+   const chunk=e.source??await this.load(e.meta,{signal});if(!this.current(e))throw aborted();
    release=await this.prepare(chunk,signal);if(!this.current(e))throw aborted();this.setState(e,'prepared');
    const priority=()=>this.desired.get(e.meta.id)?.priority??Infinity;
-   const ready=()=>{e.release=release;release=null;this.setState(e,'ready');};
-   const commit=result=>{if(!this.current(e))throw aborted();this.mount(chunk,result);ready();};
-   if(this.compile){this.setState(e,'compiling');const result=await this.compile(chunk,{signal,priority,generation:e.generation});if(!this.current(e))throw aborted();if(this.prepareMount){const stage=await this.prepareMount(chunk,result,{signal,priority});try{if(!this.current(e))throw aborted();await this.mountQueue.enqueue(()=>{if(!this.current(e))throw aborted();stage.commit();ready();},{signal,priority});}finally{stage.dispose();}}else if(this.mountSteps){const steps=this.mountSteps;await this.mountQueue.enqueueSteps(function*(){yield* steps(chunk,result);ready();},{signal,priority});}else await this.mountQueue.enqueue(()=>commit(result),{signal,priority});}
+   const ready=()=>{const oldRelease=e.release;e.release=release;release=null;e.source=chunk;e.residentQuality=quality;oldRelease?.();e.tries=0;this.setState(e,'ready');};
+   const commit=result=>{if(!this.current(e))throw aborted();this.mount(chunk,result,{quality});ready();};
+   if(this.compile){this.setState(e,'compiling');const result=await this.compile(chunk,{signal,priority,generation:e.generation,quality});if(!this.current(e))throw aborted();if(this.prepareMount){const stage=await this.prepareMount(chunk,result,{signal,priority});try{if(!this.current(e))throw aborted();await this.mountQueue.enqueue(()=>{if(!this.current(e))throw aborted();stage.commit();ready();},{signal,priority});}finally{stage.dispose();}}else if(this.mountSteps){const steps=this.mountSteps;await this.mountQueue.enqueueSteps(function*(){yield* steps(chunk,result);ready();},{signal,priority});}else await this.mountQueue.enqueue(()=>commit(result),{signal,priority});}
    else{const job=this.compileTail.then(async()=>{await this.yieldFrame();if(!this.current(e))throw aborted();this.setState(e,'compiling');commit(null);});this.compileTail=job.catch(()=>{});await job;}
   }catch(error){
    if(this.current(e)){e.error=String(error);this.setState(e,'failed');if(e.tries<this.maxRetries){const delay=this.retryMs*2**(e.tries-1);e.retryTimer=setTimeout(()=>{if(this.current(e)&&e.state==='failed'){this.setState(e,'queued');this.pump();}},delay);}}
-  }finally{release?.();this.active--;this.pendingBytes-=bytes;this.trim();this.enforceBudget();this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();}
+  }finally{release?.();e.running=false;if(this.entries.get(e.meta.id)===e){if(signal.aborted||e.state==='ready'){if(this.desired.has(e.meta.id)&&e.residentQuality!==e.targetQuality)e.state='queued';else e.state=e.residentQuality?'ready':'queued';}}this.active--;this.pendingBytes-=bytes;this.trim();this.enforceBudget();this.pump();if(!this.active)for(const done of this.waiters.splice(0))done();}
  }
- stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,prepared:0,compiling:0,ready:0,failed:0,deferred:0};for(const e of this.entries.values())states[e.state]++;const total=this.totals();return {...states,desired:this.desired.size,active:this.active,evictions:this.evictions,pendingBytes:this.pendingBytes,estimatedCpuBytes:total.cpu,estimatedGpuBytes:total.gpu,maxCpuBytes:Number.isFinite(this.maxCpuBytes)?this.maxCpuBytes:null,maxGpuBytes:Number.isFinite(this.maxGpuBytes)?this.maxGpuBytes:null,overBudget:this.overBudget(),settled:[...this.desired.keys()].every(id=>{const e=this.entries.get(id);return e?.state==='ready'||e?.state==='deferred'||e?.state==='failed'&&e.tries>=this.maxRetries;}),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.state==='ready').map(([id])=>id)};}
- pause(){if(this.closed)return;this.paused=true;for(const [id,e] of this.entries)if(!['ready','deferred'].includes(e.state)){clearTimeout(e.retryTimer);this.entries.delete(id);e.abort?.abort();}}
- resume(){if(this.closed)return;this.paused=false;for(const [id,{meta}] of this.desired)if(!this.entries.has(id))this.entries.set(id,{meta,state:'queued',tries:0,used:this.clock()});this.pump();}
+ stats(){const states={idle:this.index.chunks.length-this.entries.size,queued:0,fetching:0,prepared:0,compiling:0,ready:0,failed:0,deferred:0};for(const e of this.entries.values())states[e.state]++;const total=this.totals();return {...states,resident:[...this.entries.values()].filter(e=>e.residentQuality).length,qualities:Object.fromEntries(QUALITIES.map(q=>[q,[...this.entries.values()].filter(e=>e.residentQuality===q).length])),desired:this.desired.size,active:this.active,evictions:this.evictions,pendingBytes:this.pendingBytes,estimatedCpuBytes:total.cpu,estimatedGpuBytes:total.gpu,maxCpuBytes:Number.isFinite(this.maxCpuBytes)?this.maxCpuBytes:null,maxGpuBytes:Number.isFinite(this.maxGpuBytes)?this.maxGpuBytes:null,overBudget:this.overBudget(),settled:[...this.desired.keys()].every(id=>{const e=this.entries.get(id);return e?.state==='ready'||e?.state==='deferred'||e?.state==='failed'&&e.tries>=this.maxRetries;}),desiredIds:[...this.desired.keys()],readyIds:[...this.entries].filter(([,e])=>e.residentQuality).map(([id])=>id)};}
+ pause(){if(this.closed)return;this.paused=true;for(const [id,e] of this.entries)if(!['ready','deferred'].includes(e.state)){clearTimeout(e.retryTimer);if(e.residentQuality)e.state='ready';else this.entries.delete(id);e.abort?.abort();}}
+ resume(){if(this.closed)return;this.paused=false;for(const [id,{meta}] of this.desired){const e=this.entries.get(id);if(!e)this.entries.set(id,{meta,state:'queued',targetQuality:this.requestedQuality??'full',progressive:this.requestedQuality!=null,tries:0,used:this.clock()});else if(e.residentQuality&&e.residentQuality!==e.targetQuality)e.state='queued';}this.pump();}
  drain(){return this.active?new Promise(resolve=>this.waiters.push(resolve)):Promise.resolve();}
- dispose(){this.closed=true;this.desired.clear();for(const [id,e] of this.entries){clearTimeout(e.retryTimer);if(e.state==='ready')this.evict(id,e);else e.abort?.abort();}this.entries.clear();return this.drain();}
+ dispose(){this.closed=true;this.desired.clear();for(const [id,e] of this.entries){clearTimeout(e.retryTimer);if(e.residentQuality)this.evict(id,e);else e.abort?.abort();}this.entries.clear();return this.drain();}
 }
 
 /** Shared, reference-counted tile fetch pool. A tile is removed only after the

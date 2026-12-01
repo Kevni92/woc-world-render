@@ -14,7 +14,7 @@ function mesh(vertices,terrain){
  const coords=[],elevations=[];for(const [q,base,raw] of vertices){coords.push(q[0],base+raw*(terrain?.scale??0),q[1]);elevations.push(base,raw);}
  if(!coords.length)return null;const g=triangles(coords);if(terrain)g.setAttribute('terrainElevation',new THREE.Float32BufferAttribute(elevations,2));return g;
 }
-export function buildBridge(b,terrain,batch,detailBatch){
+export function buildBridge(b,terrain,batch,detailBatch,{details:withDetails=true,simplified=false}={}){
  const deckTop=b.mode==='rail'?.13:.18,thickness=Math.max(.28,Math.min(1.25,b.length*.035)),material=b.wood?'bridgeWood':'bridgeConcrete';
  const surface=(q,y)=>{const [lift,raw]=b.sample(...q);return [q,lift+y,raw];};
  const ground=q=>[q,-.18,terrain?.height(...q,1)??0];
@@ -24,10 +24,11 @@ export function buildBridge(b,terrain,batch,detailBatch){
  const depth=q=>{if(b.structure!=='arch')return thickness;const s=b.line.length?Math.min(1,Math.max(0,projectDistance(q,b)/b.length)):0;return thickness+Math.min(4,b.length*.15)*(2*s-1)**2;};
  // Closed slab, including the underside, using the same profile as the road.
  for(const polygon of b.deck){
-  batch.add(material,projectBridgeGeometry(flat(polygon,deckTop),b,terrain));
+  batch.add(material,projectBridgeGeometry(flat(polygon,deckTop),b,terrain));if(simplified)continue;
   batch.add(material,projectBridgeGeometry(flat(polygon,deckTop),{sample:(x,z)=>{const [lift,raw]=b.sample(x,z);return [lift-depth([x,z]),raw];}},terrain));
   for(const ring of polygon)for(let i=1;i<ring.length;i++){const a=ring[i-1],c=ring[i],n=Math.max(1,Math.ceil(distance(a,c)/2));for(let j=0;j<n;j++){const point=k=>[a[0]+(c[0]-a[0])*k/n,a[1]+(c[1]-a[1])*k/n];const q=point(j),p=point(j+1);edge(q,p,deckTop,v=>deckTop-depth(v),body);}}
  }
+ if(simplified)return;
  // Abutments and piers. Keep the lower road/track clearance free.
  const support=(s,end=false)=>{const p=pathSample(b.line,s);if(!p)return;const w=end?Math.min((b.left+b.right)*.85,8):Math.max(.45,Math.min(2.4,(b.left+b.right)*.22)),l=end?Math.min(1.2,b.length*.16):Math.min(2,b.length*.08);if(b.blocked(p.p,Math.hypot(w,l)/2+.35))return;
   const corners=[[-l/2,-w/2],[l/2,-w/2],[l/2,w/2],[-l/2,w/2]].map(([u,v])=>offset([p.p[0]+p.dir[0]*u,p.p[1]+p.dir[1]*u],p.dir,v));
@@ -37,7 +38,7 @@ export function buildBridge(b,terrain,batch,detailBatch){
  if(b.structure!=='arch'){const n=Math.min(30,Math.floor(b.length/(b.mode==='rail'?18:22)));for(let i=1;i<=n;i++)support(b.length*i/(n+1));}
  // Guardrails on both sides, never across the approach. Batched thin parapets.
  const n=Math.max(1,Math.ceil(b.length/2));
- for(const side of [-1,1])for(let i=0;i<n;i++){const a=pathSample(b.line,b.length*i/n),c=pathSample(b.line,b.length*(i+1)/n);if(!a||!c)continue;const w=side<0?b.left:b.right,q=offset(a.p,a.dir,side*(w+.07)),p=offset(c.p,c.dir,side*(w+.07));edge(q,p,deckTop+1.05,()=>deckTop+.86,details);edge(q,offset(a.p,a.dir,side*(w+.16)),deckTop+1.05,()=>deckTop,details);}
+ if(withDetails)for(const side of [-1,1])for(let i=0;i<n;i++){const a=pathSample(b.line,b.length*i/n),c=pathSample(b.line,b.length*(i+1)/n);if(!a||!c)continue;const w=side<0?b.left:b.right,q=offset(a.p,a.dir,side*(w+.07)),p=offset(c.p,c.dir,side*(w+.07));edge(q,p,deckTop+1.05,()=>deckTop+.86,details);edge(q,offset(a.p,a.dir,side*(w+.16)),deckTop+1.05,()=>deckTop,details);}
  batch.add(material,mesh(body,terrain));detailBatch.add('bridgeRail',mesh(details,terrain));
 }
 function projectDistance(q,b){let best=Infinity,along=0,walk=0;for(let i=1;i<b.line.length;i++){const a=b.line[i-1],c=b.line[i],l=distance(a,c);if(l<.001)continue;const t=Math.max(0,Math.min(1,((q[0]-a[0])*(c[0]-a[0])+(q[1]-a[1])*(c[1]-a[1]))/(l*l))),d=distance(q,[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t]);if(d<best){best=d;along=walk+l*t;}walk+=l;}return along;}
