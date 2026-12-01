@@ -11,6 +11,9 @@ parser.add_argument('url')
 parser.add_argument('revision')
 parser.add_argument('--inject-module-failure', action='store_true',
                     help='Abort the first entry request and verify cache-busted recovery')
+parser.add_argument('--interactive', action='store_true', help='Exercise overview/detail zoom and input')
+parser.add_argument('--failure-screenshot', default='smoke-failure.png')
+parser.add_argument('--block-entry', action='store_true', help='Negative control: make both module requests fail')
 args = parser.parse_args()
 assert re.fullmatch(r'[a-f0-9]{12}', args.revision)
 base = args.url.rsplit('/', 1)[0] + '/'
@@ -26,11 +29,12 @@ with sync_playwright() as p:
     page.context.on('requestfailed', lambda r: failures.append({'url': r.url, 'failure': r.failure}))
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: console.append(m.text) if m.type in ('warning','error') else None)
+    page.on('console', lambda m: errors.append(m.text) if m.type=='error' and ('Shader Error' in m.text or 'VALIDATE_STATUS' in m.text or 'THREE.WebGLProgram' in m.text) else None)
     page.on('worker', lambda w: worker_urls.append(w.url))
-    if args.inject_module_failure:
+    if args.inject_module_failure or args.block_entry:
         def inject(route):
             url = urlsplit(route.request.url)
-            if url.path == module_path and not url.query and not injected:
+            if url.path == module_path and (args.block_entry or (not url.query and not injected)):
                 injected.append(route.request.url)
                 route.abort()
             else:
@@ -54,10 +58,25 @@ with sync_playwright() as p:
         if args.inject_module_failure:
             assert len(injected) == 1 and any('retry=' in r['url'] for r in entry), entry
             assert page.locator('#map canvas').count() == 1
+        if args.interactive:
+            page.locator('#day').click()
+            assert page.locator('#day').evaluate("el=>el.classList.contains('active')")
+            page.locator('#overview').click()
+            page.wait_for_function("window.wocPerformance.streaming.desired === 0 && parseInt(document.getElementById('zoom').textContent)>4000",timeout=60000)
+            if page.evaluate('Boolean(window.wocPerformance.parentCoverage)'):
+                page.wait_for_function("window.wocPerformance.parentCoverage.coveredChildren===0",timeout=60000)
+            page.locator('#detail').click()
+            page.wait_for_function("window.wocPerformance.streaming.desired > 0 && parseInt(document.getElementById('zoom').textContent)<350",timeout=60000)
+            page.wait_for_function("window.wocPerformance.streaming.resident > 0 && window.wocPerformance.streaming.failed===0",timeout=60000)
+            assert page.locator('#map canvas').count()==1
         assert not errors, errors
         print('PAGES BROWSER VERIFIED '+json.dumps({'url':args.url,'revision':args.revision,
               'firstMapMs':page.evaluate('window.wocPerformance.firstMapMs'),
               'entry':entry,'workers':worker_urls,'injected':injected}),flush=True)
+    except Exception:
+        try: page.screenshot(path=args.failure_screenshot, timeout=10000)
+        except Exception: pass
+        raise
     finally:
         print('PAGES NETWORK '+json.dumps({'failures':failures,'httpErrors':[r for r in responses if r['status']>=400],
               'errors':errors,'console':console[-30:]}),flush=True)

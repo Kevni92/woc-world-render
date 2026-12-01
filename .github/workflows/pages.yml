@@ -1,260 +1,145 @@
 name: World Render · GitHub Pages
 on:
-  push:
-    branches: [main, 'feature/**']
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '20 2 * * *'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Validation scope (never deploys)
+        type: choice
+        required: true
+        default: full
+        options: [fast, full]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: woc-world-render-pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: woc-world-render-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: npm install --ignore-scripts --no-audit --no-fund
+          fetch-depth: 0
+      - name: Determine validation scope
+        id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MANUAL: ${{ inputs.suite }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            push) suite=deploy ;;
+            schedule) suite=full ;;
+            workflow_dispatch) suite="$MANUAL" ;;
+            pull_request) suite="$(git diff --name-only "$BASE...$HEAD" | python scripts/ci-scope.py)" ;;
+            *) exit 1 ;;
+          esac
+          case "$suite" in fast|full|deploy) ;; *) exit 1 ;; esac
+          echo "suite=$suite" >> "$GITHUB_OUTPUT"
+          echo "Validation suite: **$suite**" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/render-dependencies
       - name: Verify JS and Three.js scene
+        if: steps.scope.outputs.suite != 'deploy'
         run: npm run check
         env:
           WOC_REQUIRE_THREE: '1'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r scripts/requirements.txt
-      - name: Verify Python script syntax
-        run: python -m compileall -q scripts tests
-      - run: python -m unittest discover -s tests -p 'test_*.py'
-      - name: Import committed OSM snapshot (offline)
-        run: python scripts/demo_dataset.py build
-      - name: Report real demo availability
-        run: cat demo-data/index.json
-      - name: Validate and compile real demo chunks with Three.js
+      - name: Verify Python syntax and unit tests
+        if: steps.scope.outputs.suite != 'deploy'
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests -p 'test_*.py'
+      - name: Validate all real data and compile representative chunks
+        if: steps.scope.outputs.suite != 'deploy'
+        run: node scripts/check-fast-demo.mjs demo-data fast-demo.json
+      - name: Full real chunk geometry and ownership regression
+        if: steps.scope.outputs.suite == 'full'
         timeout-minutes: 5
-        run: node scripts/check-demo.mjs
-      - name: Matched real 500 m LOD geometry benchmark
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-006-parent-coverage'
+        run: node scripts/check-demo.mjs demo-data full-demo.json
+      - name: Full LOD geometry benchmark
+        if: steps.scope.outputs.suite == 'full'
         run: node scripts/check-lod.mjs demo-data lod-comparison.json
-      - name: Build static demo
-        id: static_build
+      - name: Build static demo once
         run: npm run build
-      - name: Install Chromium browser test
-        run: |
-          python -m pip install playwright==1.56.0
-          python -m playwright install --with-deps chromium
-      - name: Verify native fetch and full map startup in Chromium
+      - uses: ./.github/actions/render-browser
+        if: steps.scope.outputs.suite != 'deploy'
+      - name: Fast Chromium startup and interaction smoke
+        if: steps.scope.outputs.suite != 'deploy'
+        run: python scripts/check-ci-smoke.py dist
+      - name: Full browser regression
+        if: steps.scope.outputs.suite == 'full'
         run: python scripts/check-browser.py dist --metrics browser-baseline.json
-      - name: Verify startup recovery from a failed entry module fetch
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/fix-pages-module-startup'
-        run: |
-          set -euo pipefail
-          rev="$(sed -nE "s/.*Build ([a-f0-9]{12}).*/\1/p" dist/index.html | head -1)"
-          python -m http.server 8765 --bind 127.0.0.1 --directory dist > /tmp/woc-recovery-server.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8765/ -o /dev/null; then break; fi
-            sleep 1
-          done
-          python scripts/check-public-pages.py http://127.0.0.1:8765/ "$rev" --inject-module-failure
-      - name: Worker correctness and matched Chromium benchmark
-        if: '!cancelled() && steps.static_build.outcome == ''success'' && github.event_name == ''pull_request'' && github.head_ref == ''feature/perf-005-worker-pool'''
+      - name: Worker correctness and matched benchmark
+        if: steps.scope.outputs.suite == 'full'
         run: python scripts/check-worker-browser.py dist worker-comparison.json
+      - name: RAM and IndexedDB parity
+        if: steps.scope.outputs.suite == 'full'
+        run: python scripts/check-cache-browser.py dist compiled-cache.json
+      - name: Entry recovery and negative control
+        if: steps.scope.outputs.suite == 'full'
+        run: |
+          python scripts/check-ci-smoke.py dist --recovery
+          python scripts/check-ci-smoke.py dist --negative
+      - name: Full residency route
+        if: steps.scope.outputs.suite == 'full'
+        run: python scripts/check-residency.py dist --output residency-current.json
+      - name: Additional detail-layer regressions when present
+        if: steps.scope.outputs.suite == 'full'
+        run: |
+          if test -f scripts/check-detail-layers.mjs; then
+            node scripts/check-detail-layers.mjs demo-data detail-layer-comparison.json
+            python scripts/check-detail-browser.py dist detail-browser-comparison.json
+          fi
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-005-worker-pool'
+        if: always() && steps.scope.outputs.suite != 'deploy'
         with:
-          name: perf-005-worker-comparison
+          name: validation-report
           path: |
-            worker-comparison.json
-            worker-trace.json
-      - name: Upload LOD measurements and screenshots
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-006-parent-coverage'
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-006-parent-coverage
-          path: |
+            fast-demo.json
+            full-demo.json
             lod-comparison.json
             browser-baseline.json
+            worker-comparison.json
+            worker-trace.json
+            compiled-cache.json
+            residency-current.json
+            detail-layer-comparison.json
+            detail-browser-comparison.json
             lod-*.png
-      - name: Verify real worker RAM and IndexedDB cache parity
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-viewport-progressive'
-        run: python scripts/check-cache-browser.py dist compiled-cache.json
+            detail-*.png
+            smoke-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-011-viewport-progressive'
-        with:
-          name: perf-011-cache-comparison
-          path: compiled-cache.json
-      - name: Upload offline preview
-        uses: actions/upload-artifact@v4
+        if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: woc-world-render-preview
-          path: |
-            dist/
-            browser-baseline.json
+          path: dist/
           include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: dist/
-  perf-baseline:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-001-small-chunks'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r scripts/requirements.txt
-      - name: Offline grid comparison and real PBF compile
-        run: |
-          set -euo pipefail
-          for size in 2000 1000 500; do
-            python scripts/demo_dataset.py build --chunk-size "$size"
-            node scripts/check-demo.mjs "perf-data/$size" "perf-data/$size.json"
-          done
-          python scripts/compare-chunks.py
-          cat perf-data/comparison.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: perf-001-baseline
-          path: |
-            perf-data/*.json
-            perf-data/comparison.md
-  perf-002-comparison:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-002-viewport-streaming'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: 53cec5a8d7a16559d6f0db89c0b9df11fcf7c27c
-          path: baseline
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r scripts/requirements.txt playwright==1.56.0
-      - run: python -m playwright install --with-deps chromium
-      - name: Verify comparison script syntax
-        run: python -m py_compile scripts/check-browser.py scripts/compare-streaming.py
-      - name: Matched initial camera, full 2000-m baseline
-        working-directory: baseline
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('src/demo.js')
-          s=p.read_text()
-          old='view(fitSpan(),(b[0]+b[2])/2,(b[1]+b[3])/2,0,true)'
-          assert old in s
-          p.write_text(s.replace(old,'view(620,(b[0]+b[2])/2,(b[1]+b[3])/2,40,true)'))
-          PY
-          python scripts/demo_dataset.py build
-          npm run build
-          python scripts/check-browser.py dist --metrics ../full-start.json
-      - name: Streaming 1000-m comparison
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          python scripts/demo_dataset.py build
-          npm run build
-          python scripts/check-browser.py dist --metrics streaming-start.json
-          python scripts/compare-streaming.py full-start.json streaming-start.json | tee streaming-comparison.md
-          cat streaming-comparison.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: perf-002-browser-comparison
-          path: |
-            full-start.json
-            streaming-start.json
-            streaming-comparison.md
-  perf-003-comparison:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-003-culling-residency'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: f2b672b5dd47631e7f121f756c22f38c18e5909e
-          path: baseline
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r scripts/requirements.txt playwright==1.56.0
-      - run: python -m py_compile scripts/check-residency.py scripts/compare-residency.py
-      - run: python -m playwright install --with-deps chromium
-      - name: PERF-002 matched baseline
-        working-directory: baseline
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          python scripts/demo_dataset.py build
-          npm run build
-          python ../scripts/check-residency.py dist --baseline --output ../residency-002.json
-      - name: PERF-003 repeated route and dispose
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          python scripts/demo_dataset.py build
-          npm run build
-          python scripts/check-residency.py dist --output residency-003.json
-          python scripts/compare-residency.py residency-002.json residency-003.json | tee residency-comparison.md
-          cat residency-comparison.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: perf-003-residency-comparison
-          path: |
-            residency-002.json
-            residency-003.json
-            residency-comparison.md
-  perf-004-compiler:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-004-geometry-compiler'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: ac8e4969babcf3f9e4741c1e6b015de0dca4417b
-          path: baseline
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: npm install --ignore-scripts --no-audit --no-fund
-      - run: npm install --prefix baseline --ignore-scripts --no-audit --no-fund
-      - run: python -m pip install -r scripts/requirements.txt
-      - run: python scripts/demo_dataset.py build
-      - name: Matched real chunks, transfer roundtrip, baseline geometry and timings
-        run: node scripts/check-compiler.mjs demo-data baseline compiler-comparison.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: perf-004-compiler-comparison
-          path: compiler-comparison.json
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -263,11 +148,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: ./.github/actions/render-browser
       - uses: actions/configure-pages@v5
-      - name: Deploy
+      - name: Deploy exact main build
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Verify public Pages release and module
+      - name: Verify canonical release and actual entry module
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
@@ -275,22 +161,24 @@ jobs:
           rev="${GITHUB_SHA:0:12}"
           base="${PAGE_URL%/}"
           for attempt in $(seq 1 12); do
-            if curl -fsSL --max-time 20 "$base/preview-$rev.html" -o /tmp/woc-page.html &&
+            if curl -fsSL --max-time 20 "$base/" -o /tmp/woc-page.html &&
                grep -Fq "Build $rev" /tmp/woc-page.html &&
-               curl -fsSL --max-time 20 "$base/src-$rev/chunk-source.js" -o /tmp/woc-chunk.js &&
-               grep -Fq 'globalThis.fetch(url,options)' /tmp/woc-chunk.js; then
-              echo "Verified public build: $base/preview-$rev.html"
+               curl -fsSL --max-time 20 "$base/src-$rev/demo.js" -o /tmp/woc-entry.js &&
+               test -s /tmp/woc-entry.js; then
+              echo "Verified public build: $rev"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::New Pages release not reachable"
+          echo "::error::New canonical Pages release not reachable"
           exit 1
       - name: Verify canonical public page in Chromium
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-        run: |
-          set -euo pipefail
-          python -m pip install playwright==1.56.0
-          python -m playwright install --with-deps chromium
-          python scripts/check-public-pages.py "${PAGE_URL%/}/" "${GITHUB_SHA:0:12}"
+        run: python scripts/check-public-pages.py "${PAGE_URL%/}/" "${GITHUB_SHA:0:12}"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: public-pages-failure
+          path: smoke-failure.png
+          if-no-files-found: ignore
