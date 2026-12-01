@@ -28,7 +28,7 @@ try:
             page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
             def settings(radius,cap):
                 page.evaluate("""([radius,cap])=>{const r=document.getElementById('prefetch-radius'),c=document.getElementById('chunk-cache-limit');r.value=radius;c.value=cap;r.dispatchEvent(new Event('input',{bubbles:true}));}""",[radius,cap])
-                assert page.evaluate("window.wocPerformance.streamingSettings")=={'radius':radius,'maxChunks':cap}
+                assert page.evaluate("window.wocPerformance.streamingSettings")=={'radius':radius,'maxChunks':cap,'workers':0,'backgroundWorkers':0}
             def target():
                 return page.evaluate("""id=>({row:window.wocDetailBenchmark.chunkRows().find(r=>r.id===id),requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length,prefetch:window.wocPerformance.prefetch})""",owner)
             settings(0,64)
@@ -57,7 +57,7 @@ try:
             assert any(not r['visible'] and not r['zoomTarget'] for r in plan['selected']),plan
             settings(2,16)
             page.wait_for_function("window.wocPerformance.streaming.maxReady===16 && window.wocPerformance.streaming.resident<=16 && window.wocPerformance.streaming.desired<=16",timeout=60000)
-            assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.streaming.v1'))")=={'radius':2,'maxChunks':16}
+            assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.streaming.v1'))")=={'radius':2,'maxChunks':16,'workers':0,'backgroundWorkers':0}
             assert not errors,errors
             report={'owner':owner,'focus':focus,'before':before,'prepared':prepared,'promoted':promoted,'atlas':atlas,'previousGlobalMetersPerPixel':old_mpp,'cache':page.evaluate("window.wocPerformance.streaming")}
             out.write_text(json.dumps(report,indent=2))

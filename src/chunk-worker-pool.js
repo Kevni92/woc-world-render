@@ -8,6 +8,7 @@ export class ChunkWorkerPool{
  constructor({createWorker=()=>new Worker(new URL('./chunk-worker.bundle.js',import.meta.url),{type:'module'}),size=2,init={},timeoutMs=90000,maxQueue=8,maxRetries=1}={}){
   Object.assign(this,{createWorker,size,init,timeoutMs,maxQueue,maxRetries});this.limit=size;this.queue=[];this.slots=new Set();this.jobs=new Map();this.next=0;this.closed=false;this.metrics={submitted:0,completed:0,cancelled:0,failed:0,retries:0,peakActive:0,peakQueued:0,ramHits:0,indexedDbHits:0,cacheMisses:0,contextUploads:0,contextReuses:0,compactResults:0};
  }
+ resize(size,{maxQueue=this.maxQueue,limit=size}={}){if(!Number.isInteger(size)||size<1||!Number.isInteger(maxQueue)||maxQueue<size)throw Error('Invalid worker pool capacity');this.size=size;this.maxQueue=maxQueue;this.setLimit(limit);}
  setLimit(n){this.limit=Math.max(1,Math.min(this.size,Math.floor(n)||1));this.pump();}
  submit(input,{signal,priority=()=>0}={}){
   if(this.closed||signal?.aborted)return Promise.reject(abortError());
@@ -58,7 +59,7 @@ export class ChunkWorkerPool{
    this.metrics.peakActive=Math.max(this.metrics.peakActive,[...this.slots].filter(s=>s.job).length);
   }
  }
- stats(){return {...this.metrics,active:[...this.slots].filter(s=>s.job).length,queued:this.queue.length,workers:this.slots.size,limit:this.limit};}
+ stats(){return {...this.metrics,active:[...this.slots].filter(s=>s.job).length,queued:this.queue.length,workers:this.slots.size,capacity:this.size,maxQueue:this.maxQueue,limit:this.limit};}
  dispose(){if(this.closed)return;this.closed=true;for(const s of [...this.slots])this.drop(s);for(const j of this.jobs.values())this.finish(j,abortError());this.queue=[];}
 }
 // Mount jobs stay bounded by streaming slots. One atomic large payload may
