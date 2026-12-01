@@ -12,6 +12,10 @@
 /* Separate camera controls from category buttons even on short viewports. */
 .tools{right:74px}
 @media(max-width:670px){.tools{right:67px}}
+/* Keep every control reachable, including short viewports and wrapped attribution. */
+.side{max-height:max(0px,calc(100dvh - var(--bottom-panel-height,100px) - 40px));overflow-y:auto;align-content:start;overscroll-behavior:contain;scrollbar-width:thin}
+.side #quality-profile{width:auto;min-width:0;flex:1;margin-bottom:0}
+@media(max-width:670px){.side{max-height:max(0px,calc(100dvh - var(--bottom-panel-height,100px) - 26px))}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/","clipper-lib":"./vendor/clipper-lib/index.js"}}</script></head>
 <body><div id="map"></div><div id="shade"></div><div id="labels"></div>
