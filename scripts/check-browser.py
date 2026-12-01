@@ -197,8 +197,15 @@ try:
         dash.press('Enter')
         assert dash.input_value() == '4'
         assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1')).theme.markDashM") == 4
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            page.wait_for_function("window.wocPerformance.markingUpdates.pending === 0 && window.wocPerformance.markingUpdates.completed > 0", timeout=180000)
+            assert page.evaluate('window.wocPerformance.markingUpdates.failed') == 0
+            print('Worker markings: '+json.dumps(page.evaluate('window.wocPerformance.markingUpdates')),flush=True)
         page.locator('#style-reset').click()
         assert dash.input_value() == '3'
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            page.wait_for_function("window.wocPerformance.markingUpdates.pending === 0 && window.wocPerformance.markingUpdates.completed > 0", timeout=180000)
+            assert page.evaluate('window.wocPerformance.markingUpdates.failed') == 0
         page.locator('[data-group="area"]').click()
         assert farm.input_value() == original
         page.locator('#close-style').click()

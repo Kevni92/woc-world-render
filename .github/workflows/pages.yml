@@ -41,6 +41,7 @@ jobs:
         timeout-minutes: 5
         run: node scripts/check-demo.mjs
       - name: Build static demo
+        id: static_build
         run: npm run build
       - name: Install Chromium browser test
         run: |
@@ -49,7 +50,7 @@ jobs:
       - name: Verify native fetch and full map startup in Chromium
         run: python scripts/check-browser.py dist --metrics browser-baseline.json
       - name: Worker correctness and matched Chromium benchmark
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/perf-005-worker-pool'
+        if: '!cancelled() && steps.static_build.outcome == ''success'' && github.event_name == ''pull_request'' && github.head_ref == ''feature/perf-005-worker-pool'''
         run: python scripts/check-worker-browser.py dist worker-comparison.json
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/perf-005-worker-pool'

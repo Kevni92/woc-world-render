@@ -41,7 +41,7 @@ export class ChunkWorkerPool{
   if(m.type==='error'){this.fail(s,Error(m.message));return;}
   if(m.type!=='result')return;
   const {chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=j.input;
-  if(m.chunkId!==chunkId||m.generation!==generation||m.quality!==quality||m.configRevision!==configRevision||m.dataRevision!==dataRevision||m.terrainRevision!==terrainRevision||m.payload?.chunkId!==chunkId||m.payload?.quality!==quality||m.payload?.geometryConfigHash!==configRevision||m.payload?.dataRevision!==dataRevision||m.payload?.terrainRevision!==terrainRevision){this.fail(s,Error('Stale or invalid worker result'));return;}
+  if(m.kind!==j.input.kind||m.chunkId!==chunkId||m.generation!==generation||m.quality!==quality||m.configRevision!==configRevision||m.dataRevision!==dataRevision||m.terrainRevision!==terrainRevision||m.payload?.chunkId!==chunkId||m.payload?.quality!==quality||m.payload?.geometryConfigHash!==configRevision||m.payload?.dataRevision!==dataRevision||m.payload?.terrainRevision!==terrainRevision||(j.input.kind==='markings'&&!Array.isArray(m.payload?.entries))){this.fail(s,Error('Stale or invalid worker result'));return;}
   clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true});this.pump();
  }
  pump(){
