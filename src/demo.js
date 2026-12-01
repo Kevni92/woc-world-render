@@ -13,7 +13,7 @@ import {TerrainField} from './terrain.js';
 import {ChunkStreamingController,TerrainTilePool,projectedBounds} from './chunk-streaming.js';
 import {ChunkWorkerPool,FrameMountQueue,TaskPreparationQueue,workerCount} from './chunk-worker-pool.js';
 import {workerInput} from './chunk-worker-input.js';
-import {lodQuality} from './geometry-lod.js';
+import {lodQuality,overviewLod} from './geometry-lod.js';
 import {ParentCoverage} from './parent-coverage.js';
 import {CoarseTerrain} from './coarse-terrain.js';
 import {validateChunkIndex} from './chunk-index.js';
@@ -47,7 +47,7 @@ let disposed=false,contextLost=false,frameRequest=0,loadAbort=new AbortControlle
 let workerPool=null,mountQueue=null,preparationQueue=null,workerLimit=1,pressureFrames=0,markingAbort=null,markingGeneration=0;
 perf.markingUpdates={pending:0,completed:0,failed:0,workerMs:0};
 let streamer=null,coarse=null,catalog={businesses:[],transit:[]},forcedId=null,selectedId=null,terrainPool=null,coarseKey=-1,streamKey='',initialView=true;
-const mobile=matchMedia('(pointer:coarse)').matches||root.clientWidth<700,overviewSpan=3000,MiB=1024**2;let currentQuality=null,parentCoverage=null;
+const mobile=matchMedia('(pointer:coarse)').matches||root.clientWidth<700,overviewSpan=3000,MiB=1024**2;let currentQuality=null,parentCoverage=null,overviewMode=false;
 const limits={maxCpuBytes:(mobile?384:896)*MiB,maxGpuBytes:(mobile?256:640)*MiB,maxPendingBytes:(mobile?32:64)*MiB};
 const readAsset=async(path,signal)=>{const started=performance.now();(perf.assetRequests??=[]).push({path,started});const {value,metrics}=await readJson(new URL('./demo-data/'+path,location.href),{signal});(perf.assets??=[]).push({path,...metrics});return value;};
 function viewportBounds(){
@@ -56,12 +56,12 @@ function viewportBounds(){
  return projectedBounds(corners,[lo,hi],80);
 }
 function schedule(){
- if(!streamer||disposed||contextLost)return;const overview=span>=(parentCoverage?(config.geometryLod?.overviewSpanM??1500):overviewSpan),bounds=viewportBounds();currentQuality=lodQuality(span,{previous:currentQuality,viewportHeight:root.clientHeight,settings:config.geometryLod});const key=[overview,currentQuality,forcedId,...bounds.map(v=>Math.round(v/25)),Math.round(focus.x/25),Math.round(focus.z/25)].join(',');
+ if(!streamer||disposed||contextLost)return;const overview=parentCoverage?overviewLod(span,{previous:overviewMode,viewportHeight:root.clientHeight,settings:config.geometryLod}):span>=overviewSpan,bounds=viewportBounds();overviewMode=overview;currentQuality=lodQuality(span,{previous:currentQuality,viewportHeight:root.clientHeight,settings:config.geometryLod});const key=[overview,currentQuality,forcedId,...bounds.map(v=>Math.round(v/25)),Math.round(focus.x/25),Math.round(focus.z/25)].join(',');
  if(key!==streamKey){streamKey=key;streamer.update(bounds,[focus.x,focus.z],{overview,quality:currentQuality,forced:forcedId?[forcedId]:[]});if(initialView&&!perf.initialSettledMs)(perf.initialSelectionHistory??=[]).push({bounds,ids:streamer.stats().desiredIds});}
  const st=streamer.stats();perf.streaming=st;perf.geometryQuality=currentQuality;if(workerPool){workerPool.setLimit(st.overBudget||st.deferred>0?1:pressureFrames>=3?Math.min(2,workerLimit):workerLimit);perf.workers=workerPool.stats();perf.jsonWorkers=jsonPool?.stats();perf.mountQueue=mountQueue.stats();perf.preparationQueue=preparationQueue.stats();}wr.setBudgetPressure(st.deferred>0);
  if(initialView&&!overview&&!perf.initialSettledMs&&st.desired>0&&st.settled&&st.failed===0&&st.active===0&&Math.abs(pitch-targetPitch)<.1&&Math.abs(span-targetSpan)<.1){perf.initialSettledMs=performance.now();perf.initialRequestedChunks=[...new Set((perf.vectorRequests??[]).map(d=>d.id))];perf.initialTerrainTiles=new Set((perf.assetRequests??[]).filter(a=>/^terrain\/t_/.test(a.path)).map(a=>a.path)).size;perf.initialVectorBytes=perf.downloads.reduce((n,d)=>n+d.bytes,0);perf.compileSummary=percentiles(perf.compiles.map(c=>c.ms));perf.initialGeometryBufferBytesEstimate=estimateGeometryBytes(scene);perf.initialFrame=perf.frames.at(-1)??null;}
 }
-function syncCoverage(){if(!wr||!mini)return;const fine=new Set(wr.terrain?.tiles.keys()??[]);coarse?.setDetailed(fine);if(parentCoverage){const start=performance.now(),plan=parentCoverage.plan(new Set(wr.chunks.keys()),streamer?.overview??false);wr.setChunkCoverage(plan.covered);const changed=mini.setParentCoverage(plan.covered);perf.parentCoverage={parentSizeM:plan.sizeM,parents:plan.parents.length,coveredChildren:plan.covered.size,visibleChildren:[...plan.covered],parentIds:plan.parents};if(changed){(perf.parentUpdates??=[]).push(performance.now()-start);}}
+function syncCoverage(){if(!wr||!mini)return;const fine=new Set(wr.terrain?.tiles.keys()??[]);coarse?.setDetailed(fine);if(parentCoverage){const start=performance.now(),plan=parentCoverage.plan(new Set(wr.chunks.keys()),streamer?.overview??false);wr.setChunkCoverage(plan.covered);const changed=mini.setParentCoverage(plan.covered);perf.parentCoverage={parentSizeM:plan.sizeM,parents:plan.parents.length,coveredChildren:plan.covered.size,visibleChildren:[...plan.covered],parentIds:plan.parents};if(changed){(perf.parentUpdates??=[]).push(performance.now()-start);if(perf.parentUpdates.length>240)perf.parentUpdates.shift();}}
  if(coarse&&mini.fit){const k=parentCoverage?mini.parentRevision:mini.baseRevision;if(k!==coarseKey){coarseKey=k;coarse.setMap(mini);wr.setTerrainOverviewTexture(coarse.texture,{parentCoverage:!!parentCoverage});}coarse.setScale(wr.terrain.scale);}
 }
 function recordMount(chunk,result,ms){perf.compiles.push({id:chunk.id,ms,compileMs:result.compileMs,quality:result.payload?.quality??result.quality??'full',worker:result.worker,features:chunk.features.length,context:chunk.context?.length??0});if(selectedId){const actual=wr.getBusinesses().find(x=>x.id===selectedId);if(actual&&!businessPanel.hidden)showBusiness(actual);}renderer.shadowMap.needsUpdate=true;}
