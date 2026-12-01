@@ -1659,5 +1659,11 @@
     "industrialPvChance": 0.2,
     "parapetHeightM": 0.32,
     "parapetWidthM": 0.18
+  },
+  "geometryLod": {
+    "overviewSpanM": 1500,
+    "coarseSpanM": 500,
+    "fullSpanM": 150,
+    "hysteresis": 0.2
   }
 }

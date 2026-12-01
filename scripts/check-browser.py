@@ -84,7 +84,8 @@ try:
             print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
         try:
-            page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+            page.wait_for_function("window.wocPerformance?.initialSettledMs || (window.wocPerformance?.streaming?.settled && window.wocPerformance.streaming.active === 0 && window.wocPerformance.streaming.failed > 0)", timeout=180000)
+            assert page.evaluate("Boolean(window.wocPerformance?.initialSettledMs)"), page.evaluate("window.wocPerformance.streaming.errors")
         except Exception:
             print('PERF-005 STARTUP FAILURE '+json.dumps(page.evaluate("({streaming:window.wocPerformance?.streaming,workers:window.wocPerformance?.workers,mount:window.wocPerformance?.mountQueue,preparation:window.wocPerformance?.preparationQueue,firstMapMs:window.wocPerformance?.firstMapMs})")),flush=True)
             raise
@@ -243,8 +244,15 @@ try:
         page.wait_for_function("parseInt(document.getElementById('degrees').textContent) >= 50",timeout=30000)
         page.locator('#overview').click()
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
-        assert page.evaluate('window.wocPerformance.streaming.ready === 0')
         state=page.evaluate('window.wocResidency.snapshot()')
+        if 'qualities' in state['renderer']:
+            assert 0 < state['renderer']['resident'] <= 40, state
+            assert state['owners'] > 0, state
+            page.locator('#detail').click()
+            page.wait_for_function("window.wocPerformance.streaming.desired > 0 && window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active === 0",timeout=180000)
+            assert page.evaluate('window.wocResidency.snapshot().owners > 0')
+            page.evaluate('window.wocResidency.dispose()')
+            state=page.evaluate('window.wocResidency.snapshot()')
         assert state['renderer']['resident']==0 and state['owners']==0
         assert not errors, errors
         browser.close()
