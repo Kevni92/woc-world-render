@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import {bounds,inPolygon,segmentDistance,rand} from './geometry.js';
 const hash01=s=>{let h=Math.floor(rand(s)*4294967296);h=Math.imul(h^(h>>>16),0x45d9f3b);return ((h^(h>>>16))>>>0)/4294967296;};
 export function forestPositions(f,p,rings,out,blocked,config){
- const {spacingM=11,maxTreesPerChunk=2048,cellSizeM=64}=config.forestGeometry??{},limit=Math.min(4096,Math.max(1,maxTreesPerChunk)),b=bounds(rings[0]),area=(b[2]-b[0])*(b[3]-b[1]),step=Math.max(7,spacingM,Math.sqrt(area/Math.max(1,limit*1.25)));let attempts=0;
- for(let x=Math.floor(b[0]/step);x*step<b[2]&&out.size<limit&&attempts<limit*6;x++)for(let z=Math.floor(b[1]/step);z*step<b[3]&&out.size<limit&&attempts++<limit*6;z++){
-  const seed=f.id+':'+x+':'+z,q=[(x+.12+.76*hash01(seed+'x'))*step,(z+.12+.76*hash01(seed+'z'))*step],height=7+hash01(seed+'h')*8,conifer=p.id.endsWith('conifer')||p.id.endsWith('mixed')&&hash01(seed+'kind')<.48,w=height*(conifer?.45:.76),r=w*.35;
+ const {spacingM=7,maxTreesPerChunk=4096,cellSizeM=64}=config.forestGeometry??{},limit=Math.min(4096,Math.max(1,maxTreesPerChunk)),b=bounds(rings[0]),area=(b[2]-b[0])*(b[3]-b[1]),step=Math.max(5,spacingM,Math.sqrt(area/Math.max(1,limit*4)));let attempts=0;
+ for(let x=Math.floor(b[0]/step);x*step<b[2]&&out.size<limit&&attempts<limit*16;x++)for(let z=Math.floor(b[1]/step);z*step<b[3]&&out.size<limit&&attempts++<limit*16;z++){
+  const seed=f.id+':'+x+':'+z,q=[(x+.12+.76*hash01(seed+'x'))*step,(z+.12+.76*hash01(seed+'z'))*step],height=7+hash01(seed+'h')*8,conifer=p.id.endsWith('conifer')||p.id.endsWith('mixed')&&hash01(seed+'kind')<.48,w=height*(conifer?.55:.90),r=w*.35;
   if(!inPolygon(q,rings)||rings.some(ring=>ring.slice(1).some((v,i)=>segmentDistance(q,ring[i],v)<r))||blocked(q,r))continue;
   const key=Math.round(q[0]/5)+':'+Math.round(q[1]/5);if(out.has(key))continue;
   out.set(key,{q,height,w,conifer,cell:Math.floor(q[0]/cellSizeM)+':'+Math.floor(q[1]/cellSizeM)});
