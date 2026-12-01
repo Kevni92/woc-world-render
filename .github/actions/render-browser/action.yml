@@ -1,0 +1,24 @@
+name: Cached Chromium
+description: Install pinned Playwright and reuse its browser download
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: python -m pip install playwright==1.56.0
+    - uses: actions/cache@v4
+      id: browser
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-${{ runner.os }}-${{ runner.arch }}-ubuntu24-playwright1.56.0-v1
+    - shell: bash
+      if: steps.browser.outputs.cache-hit != 'true'
+      run: python -m playwright install --with-deps chromium
+    - shell: bash
+      if: steps.browser.outputs.cache-hit == 'true'
+      run: |
+        set -euo pipefail
+        python -m playwright install chromium
+        binary="$(find "$HOME/.cache/ms-playwright" -type f -name chrome-headless-shell -print -quit)"
+        if test -z "$binary" || ldd "$binary" | grep -q 'not found'; then
+          python -m playwright install-deps chromium
+        fi

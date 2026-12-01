@@ -1,0 +1,55 @@
+name: Render dependencies and deterministic dataset cache
+description: Shared dependency and exact imported dataset setup
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - uses: actions/cache@v4
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ runner.arch }}-22-${{ hashFiles('package.json', 'package-lock.json') }}
+    - shell: bash
+      run: |
+        if test -f package-lock.json; then
+          npm ci --ignore-scripts --no-audit --no-fund
+        else
+          npm install --ignore-scripts --no-audit --no-fund
+        fi
+    - uses: actions/setup-python@v5
+      id: python
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: scripts/requirements.txt
+    - shell: bash
+      run: python -m pip install -r scripts/requirements.txt
+    - id: fingerprint
+      shell: bash
+      run: |
+        set -euo pipefail
+        hash="$(python -m pip freeze | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      id: dataset
+      with:
+        path: demo-data
+        key: dataset-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ steps.fingerprint.outputs.hash }}-${{ hashFiles('datasets/**', 'demo-region.json', 'scripts/demo_dataset.py', 'scripts/import_osm.py', 'scripts/prepare_terrain.py', 'scripts/requirements*.txt') }}
+    - name: Import committed OSM snapshot (cache miss only)
+      if: steps.dataset.outputs.cache-hit != 'true'
+      shell: bash
+      run: python scripts/demo_dataset.py build
+    - name: Verify source snapshots even on cache hit
+      shell: bash
+      run: |
+        python - <<'PY'
+        import sys,json
+        sys.path.insert(0,'scripts')
+        from demo_dataset import read_json,dataset_paths,validate_snapshot
+        region=read_json(__import__('pathlib').Path('demo-region.json'))
+        pbf,manifest=dataset_paths(region)
+        validate_snapshot(region,pbf,manifest)
+        PY
+        test -f demo-data/index.json
+        echo "Dataset exact cache hit: ${{ steps.dataset.outputs.cache-hit }}" >> "$GITHUB_STEP_SUMMARY"
