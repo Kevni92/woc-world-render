@@ -40,6 +40,7 @@ export class ChunkWorkerPool{
   const j=s.job;if(!j||m?.id!==j.id)return;
   if(m.type==='error'){this.fail(s,Error(m.message));return;}
   if(m.type!=='result')return;
+  if(j.input.kind==='json'){const metrics=m.metrics;if(m.kind!=='json'||m.url!==j.input.url||!Object.hasOwn(m,'value')||!metrics||!['bytes','downloadMs','parseMs'].every(k=>Number.isFinite(metrics[k])&&metrics[k]>=0)){this.fail(s,Error('Stale or invalid JSON result'));return;}clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{value:m.value,metrics:{...metrics,worker:true,mainParseMs:0}});this.pump();return;}
   const {chunkId,generation,quality,configRevision,dataRevision,terrainRevision}=j.input;
   if(m.kind!==j.input.kind||m.chunkId!==chunkId||m.generation!==generation||m.quality!==quality||m.configRevision!==configRevision||m.dataRevision!==dataRevision||m.terrainRevision!==terrainRevision||m.payload?.chunkId!==chunkId||m.payload?.quality!==quality||m.payload?.geometryConfigHash!==configRevision||m.payload?.dataRevision!==dataRevision||m.payload?.terrainRevision!==terrainRevision||(j.input.kind==='markings'&&!Array.isArray(m.payload?.entries))){this.fail(s,Error('Stale or invalid worker result'));return;}
   clearTimeout(s.timer);s.job=null;this.metrics.completed++;this.finish(j,null,{payload:m.payload,compileMs:m.compileMs,worker:true});this.pump();

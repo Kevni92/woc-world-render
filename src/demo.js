@@ -5,7 +5,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {businessTypes} from './business-layout.js';
 import {WorldRenderer} from './world-renderer.js';
-import {HttpChunkSource} from './chunk-source.js';
+import {HttpChunkSource,fetchJson} from './chunk-source.js';
 import {visualDefaults,normalizeVisualSettings,applyVisualSettings,SETTINGS_KEY} from './visual-settings.js';
 import {StyleEditor} from './style-editor.js';
 import {Minimap} from './minimap.js';
@@ -20,8 +20,13 @@ const perf={htmlMs:performance.getEntriesByType('navigation')[0]?.responseEnd??n
 // Read-only by convention: diagnostic snapshot for the browser test and DevTools.
 window.wocPerformance=perf;
 const $=id=>document.getElementById(id),root=$('map');
+const requested=new URLSearchParams(location.search).get('workers');
+const jsonPool=typeof Worker==='function'&&requested!=='0'?new ChunkWorkerPool({size:1,maxQueue:12,createWorker:()=>new Worker(new URL('./json-worker.js',import.meta.url),{type:'module'})}):null;
+const readJson=(url,{signal}={})=>jsonPool?jsonPool.submit({kind:'json',url:String(url)},{signal}):fetchJson(url,{signal});
+perf.jsonMode=jsonPool?'module':'synchronous fallback';
+window.addEventListener('pagehide',e=>{if(!e.persisted)jsonPool?.dispose();},{once:true});
 const configUrl=new URL('../render-config.json',import.meta.url);configUrl.searchParams.set('build',new URL('.',import.meta.url).pathname);
-const baseConfig=await globalThis.fetch(configUrl).then(r=>{if(!r.ok)throw Error('Render-Konfiguration fehlt');return r.json();});
+const baseConfig=(await readJson(configUrl)).value;
 let settings=visualDefaults(baseConfig);try{const saved=localStorage.getItem(SETTINGS_KEY);if(saved)settings=normalizeVisualSettings(baseConfig,JSON.parse(saved));}catch(e){console.warn('Gespeicherter Kartenstil konnte nicht geladen werden',e);}
 let config=applyVisualSettings(baseConfig,settings);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
@@ -29,7 +34,7 @@ const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.5,4
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.40,.6,.88);composer.addPass(bloom);composer.addPass(new OutputPass());
 const source=new HttpChunkSource(new URL('../demo-data/',import.meta.url).href);
 const indexStarted=performance.now();
-const osmIndex=await globalThis.fetch('./demo-data/index.json').then(r=>{if(!r.ok)throw Error('OSM-Kartenindex fehlt (HTTP '+r.status+'). Bitte Demo-Daten importieren.');return r.json();});
+const osmIndex=(await readJson(new URL('./demo-data/index.json',location.href))).value;
 validateChunkIndex(osmIndex);perf.indexMs=performance.now();perf.indexLoadMs=perf.indexMs-indexStarted;perf.chunkSizeM=osmIndex.chunkSizeM;
 let wr=null,night=true,span=620,targetSpan=620,yaw=0,pitch=40,targetPitch=40,auto=true,focus=new THREE.Vector3(),minSpan=65,maxSpan=2000,worldBounds=osmIndex.bounds,mini=null;
 const clamp=THREE.MathUtils.clamp,smooth=THREE.MathUtils.smoothstep,lerp=THREE.MathUtils.lerp;const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),ndc=new THREE.Vector2();
@@ -42,7 +47,7 @@ perf.markingUpdates={pending:0,completed:0,failed:0,workerMs:0};
 let streamer=null,coarse=null,catalog={businesses:[],transit:[]},forcedId=null,selectedId=null,terrainPool=null,coarseKey=-1,streamKey='',initialView=true;
 const mobile=matchMedia('(pointer:coarse)').matches||root.clientWidth<700,overviewSpan=3000,MiB=1024**2;
 const limits={maxCpuBytes:(mobile?384:896)*MiB,maxGpuBytes:(mobile?256:640)*MiB,maxPendingBytes:(mobile?32:64)*MiB};
-const readAsset=async(path,signal)=>{const started=performance.now();(perf.assetRequests??=[]).push({path,started});const r=await globalThis.fetch('./demo-data/'+path,{signal});if(!r.ok)throw Error(path+' HTTP '+r.status);const raw=await r.arrayBuffer(),loaded=performance.now(),value=JSON.parse(new TextDecoder().decode(raw));(perf.assets??=[]).push({path,bytes:raw.byteLength,downloadMs:loaded-started,parseMs:performance.now()-loaded});return value;};
+const readAsset=async(path,signal)=>{const started=performance.now();(perf.assetRequests??=[]).push({path,started});const {value,metrics}=await readJson(new URL('./demo-data/'+path,location.href),{signal});(perf.assets??=[]).push({path,...metrics});return value;};
 function viewportBounds(){
  const corners=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([x,y])=>{ray.setFromCamera(new THREE.Vector2(x,y),camera);return {origin:ray.ray.origin.toArray(),direction:ray.ray.direction.toArray()};});
  const scale=wr?.terrain?.scale??0,lo=Math.min(0,(osmIndex.terrain?.minM??0)*scale)-20,hi=Math.max(0,(osmIndex.terrain?.maxM??0)*scale)+300;
@@ -51,7 +56,7 @@ function viewportBounds(){
 function schedule(){
  if(!streamer||disposed||contextLost)return;const overview=span>=overviewSpan,bounds=viewportBounds(),key=[overview,forcedId,...bounds.map(v=>Math.round(v/25)),Math.round(focus.x/25),Math.round(focus.z/25)].join(',');
  if(key!==streamKey){streamKey=key;streamer.update(bounds,[focus.x,focus.z],{overview,forced:forcedId?[forcedId]:[]});if(initialView&&!perf.initialSettledMs)(perf.initialSelectionHistory??=[]).push({bounds,ids:streamer.stats().desiredIds});}
- const st=streamer.stats();perf.streaming=st;if(workerPool){workerPool.setLimit(st.overBudget||st.deferred>0||pressureFrames>=3?1:workerLimit);perf.workers=workerPool.stats();perf.mountQueue=mountQueue.stats();perf.preparationQueue=preparationQueue.stats();}wr.setBudgetPressure(st.deferred>0);
+ const st=streamer.stats();perf.streaming=st;if(workerPool){workerPool.setLimit(st.overBudget||st.deferred>0||pressureFrames>=3?1:workerLimit);perf.workers=workerPool.stats();perf.jsonWorkers=jsonPool?.stats();perf.mountQueue=mountQueue.stats();perf.preparationQueue=preparationQueue.stats();}wr.setBudgetPressure(st.deferred>0);
  if(initialView&&!overview&&!perf.initialSettledMs&&st.desired>0&&st.settled&&st.failed===0&&st.active===0&&Math.abs(pitch-targetPitch)<.1&&Math.abs(span-targetSpan)<.1){perf.initialSettledMs=performance.now();perf.initialRequestedChunks=[...new Set((perf.vectorRequests??[]).map(d=>d.id))];perf.initialTerrainTiles=new Set((perf.assetRequests??[]).filter(a=>/^terrain\/t_/.test(a.path)).map(a=>a.path)).size;perf.initialVectorBytes=perf.downloads.reduce((n,d)=>n+d.bytes,0);perf.compileSummary=percentiles(perf.compiles.map(c=>c.ms));perf.initialGeometryBufferBytesEstimate=estimateGeometryBytes(scene);perf.initialFrame=perf.frames.at(-1)??null;}
  const fine=new Set(wr.terrain?.tiles.keys()??[]);coarse?.setDetailed(fine);
  if(coarse&&mini?.fit){const k=mini.baseRevision;if(k!==coarseKey){coarseKey=k;coarse.setMap(mini);wr.setTerrainOverviewTexture(coarse.texture);}coarse.setScale(wr.terrain.scale);}
@@ -70,10 +75,10 @@ async function loadWorld(){
  mini=new Minimap($('minimap'),config,b,[overview],([x,z])=>{initialView=false;anchor=null;forcedId=null;focus.set(x,0,z);clampFocus();updateCamera();});mini.setNight(night);
  if(terrain)terrainPool=new TerrainTilePool({concurrency:mobile?2:4,load:(id,signal)=>readAsset('terrain/'+id+'.json',signal),mount:tile=>wr.setTerrainTile(tile),unmount:id=>wr.removeTerrainTile(id)});
  const coarseBytes=coarse?estimateGeometryBytes(coarse.group)+4*1024**2:0;
- const requested=new URLSearchParams(location.search).get('workers');workerLimit=workerCount({mobile,hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory});if(['1','2','4'].includes(requested))workerLimit=Math.min(workerLimit,Number(requested));
+ workerLimit=workerCount({mobile,hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory});if(jsonPool)workerLimit=Math.max(1,workerLimit-1);if(['1','2','4'].includes(requested))workerLimit=Math.min(workerLimit,Number(requested));
  if(typeof Worker==='function'&&requested!=='0'){workerPool=new ChunkWorkerPool({size:workerLimit,maxQueue:mobile?3:5,init:{manifest,coarseData}});mountQueue=new FrameMountQueue();preparationQueue=new TaskPreparationQueue();}perf.workerMode=workerPool?'module':'synchronous fallback';
  streamer=new ChunkStreamingController({compile:workerPool?(chunk,{signal,priority,generation})=>workerPool.submit(workerInput(chunk,wr.config,terrain,generation),{signal,priority}):null,mountQueue,index:osmIndex,concurrency:mobile?2:4,maxReady:mobile?24:40,...limits,cost:id=>wr.chunkCost(id),sharedCost:()=>{const t=wr.terrainCost();return {cpu:t.cpu+coarseBytes,gpu:t.gpu+coarseBytes};},
-  load:(m,{signal})=>{(perf.vectorRequests??=[]).push({id:m.id,started:performance.now()});return source.load(m.id,{signal,onMetrics:v=>perf.downloads.push(v)});},
+  load:(m,{signal})=>{(perf.vectorRequests??=[]).push({id:m.id,started:performance.now()});return source.load(m.id,{signal,readJson,onMetrics:v=>perf.downloads.push(v)});},
   prepare:(chunk,signal)=>{if(!terrainPool)return Promise.resolve(()=>{});const ids=terrain.tileIds(chunk,terrain.step);for(const id of terrain.tileIds(chunk))if(!terrain.expected.has(id))throw Error('Missing terrain dependency '+id);return terrainPool.acquire([...ids].filter(id=>terrain.expected.has(id)),signal);},
   yieldFrame:()=>new Promise(resolve=>setTimeout(resolve,0)),
   prepareMount:workerPool?(chunk,result,{signal,priority})=>preparationQueue.enqueueSteps(function*(){const steps=wr.prepareCompiledChunkSteps(result.payload,{deferRefresh:true});let ms=0;try{for(;;){const start=performance.now(),next=steps.next();ms+=performance.now()-start;if(next.done){const stage=next.value;return {commit:()=>{const t=performance.now();stage.commit();recordMount(chunk,result,ms+performance.now()-t);},dispose:stage.dispose};}yield;}}finally{steps.return();}},{signal,priority}):null,
@@ -116,7 +121,7 @@ renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 // the real main pass. Shadow-only chunks can then be completely hidden there.
 const shadowProbe=new THREE.OrthographicCamera(-.01,.01,.01,-.01,.01,.02);shadowProbe.position.set(0,100000,0);shadowProbe.lookAt(0,100001,0);shadowProbe.updateMatrixWorld();const shadowTarget=new THREE.WebGLRenderTarget(1,1);
 function renderPasses(){let shadow={calls:0,triangles:0};if(wr&&sun.castShadow&&renderer.shadowMap.needsUpdate){const target=renderer.getRenderTarget();renderer.setRenderTarget(shadowTarget);try{renderer.render(scene,shadowProbe);shadow=frameInfo(renderer);}finally{renderer.setRenderTarget(target);}renderer.info.reset();}const main=()=>{if($('bloom').checked&&night&&span<1800)composer.render();else renderer.render(scene,camera);};if(wr)wr.withMainPass(main);else main();const stats=frameInfo(renderer);return {...stats,mainCalls:stats.calls,mainTriangles:stats.triangles,shadowCalls:shadow.calls,shadowTriangles:shadow.triangles,calls:stats.calls+shadow.calls,triangles:stats.triangles+shadow.triangles};}
-async function disposeDemo(){if(disposed)return;disposed=true;cancelMarkingUpdates();loadAbort.abort();cancelAnimationFrame(frameRequest);window.removeEventListener('resize',resize);const drained=streamer?.dispose();workerPool?.dispose();preparationQueue?.dispose();mountQueue?.dispose();await drained;await terrainPool?.drain();mini?.dispose();coarse?.dispose();wr?.dispose();composer.dispose();shadowTarget.dispose();renderer.dispose();}
+async function disposeDemo(){if(disposed)return;disposed=true;cancelMarkingUpdates();loadAbort.abort();cancelAnimationFrame(frameRequest);window.removeEventListener('resize',resize);const drained=streamer?.dispose();workerPool?.dispose();jsonPool?.dispose();preparationQueue?.dispose();mountQueue?.dispose();await drained;await terrainPool?.drain();mini?.dispose();coarse?.dispose();wr?.dispose();composer.dispose();shadowTarget.dispose();renderer.dispose();}
 window.wocResidency={snapshot:()=>({streaming:streamer?.stats(),renderer:wr?.residencyStats(),owners:wr?.owners.size??0,terrainTiles:wr?.terrain?.tiles.size??0,tileJobs:terrainPool?.active??0,sceneChunks:wr?.root.children.filter(o=>/^c_/.test(o.name)).length??0,disposed,contextLost}),dispose:disposeDemo};
 window.addEventListener('pagehide',e=>{if(!e.persisted)void disposeDemo();},{once:true});
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;cancelMarkingUpdates();streamer?.pause();});renderer.domElement.addEventListener('webglcontextrestored',()=>{if(disposed)return;contextLost=false;streamer?.resume();startMarkingUpdates();streamKey='';renderer.shadowMap.needsUpdate=true;});
