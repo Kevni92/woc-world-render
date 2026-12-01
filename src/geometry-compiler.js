@@ -227,7 +227,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   if(config.profiles['prop.play_frame'])instances(groups.yardDetails,'box','prop.play_frame',playParts.frame,true);
   if(config.profiles['prop.play_equipment']){instances(groups.yardDetails,'box','prop.play_equipment',playParts.equipment,true);const ramp='ramp';instances(groups.yardDetails,ramp,'prop.play_equipment',playParts.ramp,true);}
   instances(groups.lamps,'cylinder','prop.lamp',poles);instances(groups.lamps,'box','prop.lamp',arms);instances(groups.lamps,'box','lampHead',heads);for(const e of groups.pools)e.renderOrder=20;
-   emitForest(forestPos,groups,instances,!coarse);stats.forestTrees=forestPos.size;
+   emitForest(forestPos,groups,instances,detailed||medium&&(config.theme.forestNearSpanM??100)>(config.geometryLod?.fullSpanM??300));stats.forestTrees=forestPos.size;
   instances(groups.signals,'cylinder','prop.signal',signalPoles);instances(groups.signals,'box','prop.signal',signalHeads);instances(groups.signals,'sphere','signalRed',signalLamps);instances(groups.signals,'sphere','window',signalInactive);
   const businessTerrain=businesses.map(b=>terrain?(b.roofRings?terrain.buildingBase(b.roofRings,1).max:terrain.height(...b.roofPosition,1)):0);
   const transitHeights=transitLocations.map(l=>heightAt(...l.position));
