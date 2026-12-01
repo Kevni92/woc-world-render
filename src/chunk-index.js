@@ -14,6 +14,7 @@ export function validateChunkIndex(index,expectedSize){
    throw Error('Invalid chunk metadata: '+c.id);
   const x=Number(m[1]),z=Number(m[2]),cell=[x*size,z*size,(x+1)*size,(z+1)*size];
   if(cell.some((v,i)=>v!==c.cellBounds[i])||c.bounds.some((v,i)=>v!==c.featureBounds[i]))throw Error('Invalid chunk bounds: '+c.id);
+  if(c.detailCells!==undefined){const ids=new Set();let count=0;if(!Array.isArray(c.detailCells)||!c.detailCells.length)throw Error('Invalid detail cells');for(const d of c.detailCells){if(!/^d_-?\d+_-?\d+$/.test(d.id)||ids.has(d.id)||!validBounds(d.featureBounds)||!integer(d.featureCount)||!d.featureCount||!Number.isFinite(d.heightAllowanceM)||d.heightAllowanceM<0||d.terrainRangeM!==undefined&&(!Array.isArray(d.terrainRangeM)||d.terrainRangeM.length!==2||!d.terrainRangeM.every(Number.isFinite)||d.terrainRangeM[0]>d.terrainRangeM[1]))throw Error('Invalid detail cell '+d.id);ids.add(d.id);count+=d.featureCount;}if(count!==c.featureCount)throw Error('Incomplete detail cells '+c.id);}
   seen.add(c.id);
  }
  validateHierarchy(index);return index;

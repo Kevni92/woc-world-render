@@ -146,12 +146,32 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
             tags=features[i]['tags']
             if wanted(tags,'area') or wanted(tags,'line') or wanted(tags,'point') or tags.get('woc:surface')=='sea':ctx.append(features[i])
         data={'version':1,'id':cid,'frameId':frame_id,'features':[features[i] for i in items],'context':ctx}
+        detail_cells=[]
+        if cell==500:
+            sub=collections.defaultdict(list)
+            for i in items:
+                p=geometries[i].representative_point()
+                sub[math.floor((p.x-origin[0])/100),math.floor((origin[1]-p.y)/100)].append(i)
+            for (dx,dz),members in sorted(sub.items()):
+                b=[geometries[i].bounds for i in members]
+                bounds_m=[min(a[0] for a in b)-origin[0],origin[1]-max(a[3] for a in b),max(a[2] for a in b)-origin[0],origin[1]-min(a[1] for a in b)]
+                bounds_m=[math.floor(v*1000)/1000 if j<2 else math.ceil(v*1000)/1000 for j,v in enumerate(bounds_m)]
+                # Conservative per-feature height allowance; only tagged structures can be taller than this default.
+                height=45
+                for i in members:
+                    tags=features[i]['tags']
+                    for key,factor in [('height',1),('building:levels',6),('roof:height',1),('roof:levels',4)]:
+                        try: height=max(height,float(tags.get(key,'0').replace(' m','').replace(',','.'))*factor+15)
+                        except (TypeError,ValueError):pass
+                detail_cells.append({'id':f'd_{dx}_{dz}','featureBounds':bounds_m,'featureCount':len(members),'heightAllowanceM':height,'featureIds':[features[i]['id'] for i in members]})
+            data['detailCells']=detail_cells
         payload=json.dumps(data,ensure_ascii=False,separators=(',',':')).encode('utf-8')
         (out/(cid+'.json')).write_bytes(payload)
         # Actual bounds include owned geometries, enabling future viewport-based selection without missing long features.
         b=[geometries[i].bounds for i in items];local_bounds=[min(a[0] for a in b)-origin[0],origin[1]-max(a[3] for a in b),max(a[2] for a in b)-origin[0],origin[1]-min(a[1] for a in b)]
         local_bounds=[math.floor(v*1000)/1000 if j<2 else math.ceil(v*1000)/1000 for j,v in enumerate(local_bounds)]
         manifest.append({'id':cid,'bounds':local_bounds,'featureBounds':local_bounds,'cellBounds':[ix*cell,iz*cell,(ix+1)*cell,(iz+1)*cell],'featureCount':len(items),'contextCount':len(ctx),'sizeBytes':len(payload)})
+        if detail_cells:manifest[-1]['detailCells']=[{k:v for k,v in d.items() if k!='featureIds'} for d in detail_cells]
     return manifest
 
 
