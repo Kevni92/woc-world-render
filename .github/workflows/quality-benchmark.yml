@@ -1,0 +1,36 @@
+name: Explicit graphics profile benchmark
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'benchmark:quality'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/render-dependencies
+      - run: node scripts/check-demo.mjs demo-data full-demo.json
+      - run: npm run build
+      - uses: ./.github/actions/render-browser
+      - run: python scripts/check-quality-browser.py dist quality-comparison.json
+      - run: python scripts/check-browser.py dist --metrics browser-baseline.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-benchmark
+          path: |
+            quality-comparison.json
+            browser-baseline.json
+            quality-*.png
+            lod-*.png
+            full-demo.json
+          retention-days: 7
+          if-no-files-found: ignore

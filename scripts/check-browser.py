@@ -151,6 +151,11 @@ try:
         print('Minimap: lower right, pointer navigation, keyboard navigation and day switch verified', flush=True)
         station_button = page.locator('#station-focus')
         assert station_button.is_enabled(), 'Real station is missing'
+        # Graphics controls may extend the sidebar on short screens, but it
+        # must remain scrollable and must not overlap the attribution panel.
+        assert page.evaluate("""()=>{const side=document.querySelector('.side').getBoundingClientRect(),bottom=document.querySelector('.panel.bottom').getBoundingClientRect();return side.bottom<=bottom.top+1;}""")
+        station_button.scroll_into_view_if_needed()
+        assert station_button.evaluate("""el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}""")
         station_button.click()
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) < 300", timeout=30000)
         sample('station')

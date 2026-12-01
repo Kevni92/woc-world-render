@@ -36,7 +36,7 @@ export class WorldRenderer {
  removeChunk(id:string,options?:{deferRefresh?:boolean}):boolean;
  setNight(night:boolean):void;
  setVisualSettings(settings:{version:1;theme?:Record<string,string|number>;profiles?:Record<string,Record<string,string>>},options?:{deferMarkings?:boolean}):void;
- update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean;viewportHeight?:number;viewportWidth?:number;camera?:OrthographicCamera;shadowCamera?:OrthographicCamera|null}):void;
+ update(options:{spanM:number;focus?:XZ;seconds?:number;clouds?:boolean;viewportHeight?:number;viewportWidth?:number;camera?:OrthographicCamera;shadowCamera?:OrthographicCamera|null;markerUpdateIntervalMs?:number}):void;
  chunkCost(id:string):{cpu:number;gpu:number};terrainCost():{cpu:number;gpu:number};setBudgetPressure(value:boolean):void;setTerrainOverviewTexture(texture:import('three').Texture):void;withMainPass<T>(render:()=>T):T;residencyStats():{resident:number;visible:number;markerVisible:number;shadowOnly:number;culled:number;terrainResident:number;terrainVisible:number;estimatedGpuBufferBytes:number;estimatedCpuBufferBytes:number;owners:number;markerCache:number;evictions:number};
  getTransitLocations():{id:string;kind:'bus'|'station'|'bus_station'|'crossing';name:string;position:XZ}[];
  getBusinesses():BusinessInfo[];

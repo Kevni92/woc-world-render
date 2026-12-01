@@ -66,6 +66,7 @@ export class BusinessRoofEffects{
   }
   this.tints=next;this.targets=targets;
  }
+ isAnimating(){for(const id of new Set([...this.glows.keys(),...this.targets.keys()]))if(!close(this.glows.get(id)??[0,0,0],this.targets.get(id)??[0,0,0]))return true;return false;}
  tick(seconds){
   if(!Number.isFinite(seconds))seconds=globalThis.performance.now()/1000;
   const dt=this.lastTime===null?0:Math.max(0,seconds-this.lastTime);this.lastTime=seconds;if(!dt)return;
