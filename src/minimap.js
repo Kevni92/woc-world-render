@@ -1,5 +1,6 @@
 import {roadRank,grade,minorRoad} from './road-layout.js';
 import {classify,roadStyle} from './classifier.js';
+import {paintChunkDebug} from './chunk-debug.js';
 
 // All map coordinates share the world frame: x east, z south. No WebGL or network needed.
 export function fitMinimap(bounds,width,height,padding=6){
@@ -37,8 +38,9 @@ export class Minimap {
    for(const line of lines(g)){c.beginPath();this.trace(c,line,false,f);c.stroke();}
   }c.restore();
  }
+ setChunkDebug(rows){const key=rows?JSON.stringify(rows.map(r=>[r.id,r.color,r.stroke,r.selection])):null;if(this.debugKey===key)return;this.debugKey=key;this.debugRows=rows;this.canvas.dataset.debugChunks=String(rows?.length??0);this.lastKey=null;this.paint();}
  update(focus,corners){this.focus=focus;this.corners=corners;this.paint();}
- paint(){if(!this.fit)return;const key=JSON.stringify([this.focus,...this.corners].map(q=>this.fit.toPixel(q).map(v=>Math.round(v*4))));if(this.lastKey===key)return;this.lastKey=key;const c=this.ctx,f=this.fit;c.setTransform(1,0,0,1,0,0);c.drawImage(this.cache,0,0);c.setTransform(this.dpr,0,0,this.dpr,0,0);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();if(this.corners.length===4){c.beginPath();this.trace(c,this.corners,true);c.fillStyle='rgba(105,223,236,.13)';c.fill();c.lineWidth=1.4;c.strokeStyle='#69dfec';c.stroke();}const [x,y]=f.toPixel(this.focus);c.beginPath();c.arc(x,y,3.2,0,Math.PI*2);c.fillStyle='#e9faff';c.fill();c.strokeStyle='#071725';c.lineWidth=1;c.stroke();c.restore();this.canvas.dataset.focus=this.focus.map(v=>v.toFixed(1)).join(',');
+ paint(){if(!this.fit)return;const key=JSON.stringify([this.focus,...this.corners].map(q=>this.fit.toPixel(q).map(v=>Math.round(v*4))));if(this.lastKey===key)return;this.lastKey=key;const c=this.ctx,f=this.fit;c.setTransform(1,0,0,1,0,0);c.drawImage(this.cache,0,0);c.setTransform(this.dpr,0,0,this.dpr,0,0);c.save();c.beginPath();c.rect(f.left,f.top,f.width,f.height);c.clip();if(this.debugRows)paintChunkDebug(c,this.debugRows,q=>f.toPixel(q),{width:this.width,height:this.height});if(this.corners.length===4){c.beginPath();this.trace(c,this.corners,true);c.fillStyle='rgba(105,223,236,.13)';c.fill();c.lineWidth=1.4;c.strokeStyle='#69dfec';c.stroke();}const [x,y]=f.toPixel(this.focus);c.beginPath();c.arc(x,y,3.2,0,Math.PI*2);c.fillStyle='#e9faff';c.fill();c.strokeStyle='#071725';c.lineWidth=1;c.stroke();c.restore();this.canvas.dataset.focus=this.focus.map(v=>v.toFixed(1)).join(',');
  }
  dispose(){this.observer.disconnect();const c=this.canvas;for(const [name,fn] of [['pointerdown',this.down],['pointermove',this.move],['pointerup',this.up],['pointercancel',this.up],['lostpointercapture',this.up],['keydown',this.key]])c.removeEventListener(name,fn);}
 }

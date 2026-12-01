@@ -69,6 +69,13 @@ with sync_playwright() as p:
             page.wait_for_function("window.wocPerformance.streaming.desired > 0 && parseInt(document.getElementById('zoom').textContent)<350",timeout=60000)
             page.wait_for_function("window.wocPerformance.streaming.resident > 0 && window.wocPerformance.streaming.failed===0",timeout=60000)
             assert page.locator('#map canvas').count()==1
+            page.locator('#chunk-debug').check()
+            page.wait_for_function("Number(document.getElementById('chunk-debug-overlay').dataset.chunkCount)>0 && Number(document.getElementById('minimap').dataset.debugChunks)>0")
+            assert page.locator('#chunk-debug-overlay').is_visible()
+            assert page.evaluate("document.getElementById('chunk-debug-overlay').getContext('2d').getImageData(0,0,document.getElementById('chunk-debug-overlay').width,document.getElementById('chunk-debug-overlay').height).data.some((v,i)=>i%4===3&&v>0)")
+            page.locator('#chunk-debug').uncheck()
+            assert page.locator('#chunk-debug-overlay').is_hidden()
+            assert page.locator('#minimap').get_attribute('data-debug-chunks')=='0'
         assert not errors, errors
         print('PAGES BROWSER VERIFIED '+json.dumps({'url':args.url,'revision':args.revision,
               'firstMapMs':page.evaluate('window.wocPerformance.firstMapMs'),
