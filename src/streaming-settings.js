@@ -1,8 +1,10 @@
 export const STREAMING_KEY='woc-world-render.streaming.v1';
 export function normalizeStreamingSettings(value={},mobile=false){
  const integer=(n,f,min,max)=>typeof n==='number'&&Number.isFinite(n)?Math.min(max,Math.max(min,Math.round(n))):f;
- return {radius:integer(value?.radius,1,0,5),maxChunks:integer(value?.maxChunks,mobile?48:128,16,256)};
+ return {radius:integer(value?.radius,1,0,5),maxChunks:integer(value?.maxChunks,mobile?48:128,16,256),workers:integer(value?.workers,0,0,16),backgroundWorkers:integer(value?.backgroundWorkers,0,0,16)};
 }
+// 0 means auto. Speculation cannot exceed the effective geometry pool.
+export function streamingParallelism(settings,automatic){const workers=settings.workers||Math.max(1,Math.min(16,automatic)),background=Math.min(workers,settings.backgroundWorkers||workers);return {workers,background,jsonWorkers:Math.min(4,Math.max(1,Math.ceil(workers/2))),terrainConcurrency:Math.max(2,Math.min(8,workers*2)),concurrency:Math.max(2,workers*2)};}
 // Visible owners in overview are speculative medium geometry, not rendered
 // children. Rank the actual camera footprint before any offscreen ring.
 export function overviewPrefetch(plan,expanded,{maxSelected,radius=1,focus,direction,chunkSizeM}){

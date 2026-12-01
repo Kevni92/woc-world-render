@@ -28,10 +28,13 @@ try:
             page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
             def settings(radius,cap):
                 page.evaluate("""([radius,cap])=>{const r=document.getElementById('prefetch-radius'),c=document.getElementById('chunk-cache-limit');r.value=radius;c.value=cap;r.dispatchEvent(new Event('input',{bubbles:true}));}""",[radius,cap])
-                assert page.evaluate("window.wocPerformance.streamingSettings")=={'radius':radius,'maxChunks':cap}
+                assert page.evaluate("p=>window.wocPerformance.streamingSettings.radius===p[0]&&window.wocPerformance.streamingSettings.maxChunks===p[1]",[radius,cap])
             def target():
                 return page.evaluate("""id=>({row:window.wocDetailBenchmark.chunkRows().find(r=>r.id===id),requests:(window.wocPerformance.vectorRequests??[]).filter(r=>r.id===id).length,compiles:window.wocPerformance.compiles.filter(r=>r.id===id).length,prefetch:window.wocPerformance.prefetch})""",owner)
             settings(0,64)
+            page.locator('#geometry-workers').select_option('4')
+            page.locator('#background-workers').select_option('3')
+            page.wait_for_function("window.wocPerformance.workers.capacity===4 && window.wocPerformance.streaming.backgroundLimit===3",timeout=60000)
             before=target()
             assert before['row']['resident'] is None, before
             page.evaluate("q=>window.wocDetailBenchmark.view(1230,q[0],q[1],0)",focus)
@@ -39,6 +42,8 @@ try:
             assert any(r['id']==owner and r['zoomTarget'] and not r['visible'] and r['quality']=='medium' for r in plan['selected']),plan
             assert all(r['zoomTarget'] and not r['visible'] for r in plan['selected']),plan
             page.wait_for_function("""id=>{const s=window.wocDetailBenchmark.snapshot(),r=window.wocDetailBenchmark.chunkRows().find(r=>r.id===id);return s.overview&&s.streaming.visibleDesired===0&&s.coverage?.coveredChildren===0&&s.display.bodies===0&&r?.resident==='medium'&&r.zoomTarget&&!r.displayed}""",arg=owner,timeout=180000)
+            page.wait_for_function("window.wocPerformance.streaming.peakBackgroundActive>=2 && window.wocPerformance.workers.peakActive>=2",timeout=60000)
+            parallel=page.evaluate("({workers:window.wocPerformance.workers,streaming:window.wocPerformance.streaming,prefetch:window.wocPerformance.prefetch})")
             prepared=target()
             assert prepared['requests']==before['requests']+1,prepared
             atlas=page.evaluate("window.wocPerformance.overviewAtlas")
@@ -57,9 +62,12 @@ try:
             assert any(not r['visible'] and not r['zoomTarget'] for r in plan['selected']),plan
             settings(2,16)
             page.wait_for_function("window.wocPerformance.streaming.maxReady===16 && window.wocPerformance.streaming.resident<=16 && window.wocPerformance.streaming.desired<=16",timeout=60000)
-            assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.streaming.v1'))")=={'radius':2,'maxChunks':16}
+            page.locator('#geometry-workers').select_option('1')
+            page.wait_for_function("window.wocPerformance.workers.capacity===1 && window.wocPerformance.workers.workers<=1 && window.wocPerformance.streaming.backgroundLimit===1",timeout=180000)
+            assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.streaming.v1'))")=={'radius':2,'maxChunks':16,'workers':1,'backgroundWorkers':3}
+            print('PARALLEL PREFETCH '+json.dumps({'peakBackground':parallel['streaming']['peakBackgroundActive'],'peakWorkers':parallel['workers']['peakActive'],'workers':parallel['workers']['capacity'],'backgroundLimit':parallel['streaming']['backgroundLimit'],'shrunkWorkers':page.evaluate('window.wocPerformance.workers.workers')}),flush=True)
             assert not errors,errors
-            report={'owner':owner,'focus':focus,'before':before,'prepared':prepared,'promoted':promoted,'atlas':atlas,'previousGlobalMetersPerPixel':old_mpp,'cache':page.evaluate("window.wocPerformance.streaming")}
+            report={'owner':owner,'focus':focus,'before':before,'prepared':prepared,'promoted':promoted,'atlas':atlas,'previousGlobalMetersPerPixel':old_mpp,'parallel':parallel,'cache':page.evaluate("window.wocPerformance.streaming")}
             out.write_text(json.dumps(report,indent=2))
             print('OVERVIEW PREFETCH '+json.dumps({'owner':owner,'newRequestsAfterZoom':promoted['requests']-prepared['requests'],'newCompilesAfterZoom':promoted['compiles']-prepared['compiles'],'metersPerPixel':atlas['metersPerPixel'],'previousGlobalMetersPerPixel':old_mpp,'residentAfterLimit':report['cache']['resident']}),flush=True)
         except Exception:
