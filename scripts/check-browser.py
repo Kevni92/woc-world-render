@@ -66,7 +66,9 @@ try:
         preview = f'preview-{module_dir[4:]}.html'
         assert (root / preview).is_file(), 'Unique preview entrypoint missing'
         network = []
-        page.on('request', lambda request: network.append(request.url))
+        worker_urls = []
+        page.on('worker', lambda worker: worker_urls.append(worker.url))
+        page.context.on('request', lambda request: network.append(request.url))
         page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/{preview}', wait_until='domcontentloaded', timeout=60000)
         def wait_for_map():
             page.wait_for_function("""() => {
@@ -81,8 +83,21 @@ try:
             assert page.locator('canvas').count() > 0
             print('Partial browser map startup: '+manifest['name']+', chunks='+page.locator('#chunks').inner_text(), flush=True)
         wait_for_map()
-        page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+        try:
+            page.wait_for_function("window.wocPerformance?.initialSettledMs", timeout=180000)
+        except Exception:
+            print('PERF-005 STARTUP FAILURE '+json.dumps(page.evaluate("({streaming:window.wocPerformance?.streaming,workers:window.wocPerformance?.workers,mount:window.wocPerformance?.mountQueue,preparation:window.wocPerformance?.preparationQueue,firstMapMs:window.wocPerformance?.firstMapMs})")),flush=True)
+            raise
         startup = page.evaluate("window.wocPerformance")
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            assert startup['workerMode'] == 'module' and startup['workers']['completed'] > 0, startup.get('workers')
+            assert all(c['worker'] for c in startup['compiles']), 'Unexpected synchronous compilation'
+            assert startup['workers']['peakActive'] <= 4
+            if (root / module_dir / 'json-worker.js').is_file():
+                assert startup['jsonMode'] == 'module' and startup['jsonWorkers']['completed'] > 0
+                assert startup['jsonWorkers']['peakActive'] == 1
+                assert any(url.endswith('/json-worker.js') for url in worker_urls), worker_urls
+                assert all(d['worker'] and d['mainParseMs'] == 0 for d in startup['downloads'] + startup.get('assets',[]))
         assert startup['firstMapMs'] <= startup['readyMs']
         assert 0 < startup['ownedFeatures'] < sum(c['featureCount'] for c in manifest['chunks'])
         assert startup['initialVectorBytes'] < sum(c['sizeBytes'] for c in manifest['chunks'])
@@ -95,6 +110,11 @@ try:
         if manifest.get('terrain'):
             total_tiles=len(json.loads((root/'demo-data/terrain/index.json').read_text())['tiles'])
             assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
+        if 'mountQueue' in startup:
+            print('PERF-005 MOUNT '+json.dumps(startup['mountQueue']),flush=True)
+            print('PERF-005 PREPARATION '+json.dumps(startup['preparationQueue']),flush=True)
+            vectors=startup['downloads']; assets=startup.get('assets',[])
+            print('PERF-005 JSON '+json.dumps({'mainParseMs':sum(d.get('mainParseMs',d['parseMs']) for d in vectors+assets),'vectorParseMs':sum(d['parseMs'] for d in vectors),'maxVectorParseMs':max(d['parseMs'] for d in vectors),'assetParseMs':sum(d['parseMs'] for d in assets),'vectorDownloadMs':sum(d['downloadMs'] for d in vectors),'assetDownloadMs':sum(d['downloadMs'] for d in assets),'workers':startup.get('jsonWorkers')}),flush=True)
         startup['networkTrace'] = network[:]
         print('PERF-002 STARTUP '+json.dumps({k:startup[k] for k in ('firstMapMs','readyMs','inputReadyMs','initialSettledMs','initialRequestedChunks','initialTerrainTiles','initialVectorBytes','ownedFeatures','geometryBufferBytesEstimate')},separators=(',',':')),flush=True)
         camera_samples = []
@@ -193,8 +213,15 @@ try:
         dash.press('Enter')
         assert dash.input_value() == '4'
         assert page.evaluate("JSON.parse(localStorage.getItem('woc-world-render.visual.v1')).theme.markDashM") == 4
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            page.wait_for_function("window.wocPerformance.markingUpdates.pending === 0 && window.wocPerformance.markingUpdates.completed > 0", timeout=180000)
+            assert page.evaluate('window.wocPerformance.markingUpdates.failed') == 0
+            print('Worker markings: '+json.dumps(page.evaluate('window.wocPerformance.markingUpdates')),flush=True)
         page.locator('#style-reset').click()
         assert dash.input_value() == '3'
+        if (root / module_dir / 'chunk-worker.bundle.js').is_file():
+            page.wait_for_function("window.wocPerformance.markingUpdates.pending === 0 && window.wocPerformance.markingUpdates.completed > 0", timeout=180000)
+            assert page.evaluate('window.wocPerformance.markingUpdates.failed') == 0
         page.locator('[data-group="area"]').click()
         assert farm.input_value() == original
         page.locator('#close-style').click()
