@@ -619,6 +619,181 @@
       "family": "business",
       "night": "#9ab3a0",
       "day": "#628971"
+    },
+    "area.soccer": {
+      "family": "area",
+      "night": "#376143",
+      "day": "#73a55b",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.court": {
+      "family": "area",
+      "night": "#82544d",
+      "day": "#b97860",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.pitch": {
+      "family": "area",
+      "night": "#496044",
+      "day": "#8da76d",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.track": {
+      "family": "area",
+      "night": "#84473e",
+      "day": "#c36a51",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.sport_site": {
+      "family": "area",
+      "night": "#35493a",
+      "day": "#94a57d",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "water.pool": {
+      "family": "water",
+      "night": "#186b85",
+      "day": "#37b4d2",
+      "widthM": 5
+    },
+    "area.waterpark": {
+      "family": "area",
+      "night": "#45614b",
+      "day": "#9eb77d",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.cemetery": {
+      "family": "area",
+      "night": "#47564a",
+      "day": "#91a183",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.school": {
+      "family": "area",
+      "night": "#56564c",
+      "day": "#b2b1a0",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.camp": {
+      "family": "area",
+      "night": "#47604a",
+      "day": "#9db67a",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.sewage": {
+      "family": "area",
+      "night": "#505b55",
+      "day": "#a7afa0",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.market": {
+      "family": "area",
+      "night": "#66635c",
+      "day": "#c5bca8",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.castle_site": {
+      "family": "area",
+      "night": "#4d4b40",
+      "day": "#b3a78a",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "area.farmyard": {
+      "family": "area",
+      "night": "#595347",
+      "day": "#b6a58b",
+      "treeSpacingM": 0,
+      "treeProfile": null
+    },
+    "prop.stone": {
+      "family": "prop",
+      "night": "#888273",
+      "day": "#c6bdab",
+      "shape": "stone"
+    },
+    "prop.fountain": {
+      "family": "prop",
+      "night": "#286f86",
+      "day": "#55bdd4",
+      "shape": "fountain"
+    },
+    "prop.statue": {
+      "family": "prop",
+      "night": "#686d64",
+      "day": "#9e9d8b",
+      "shape": "statue"
+    },
+    "prop.historic_wall": {
+      "family": "prop",
+      "night": "#857962",
+      "day": "#b5a48a",
+      "shape": "historic_wall"
+    },
+    "prop.sport_goal": {
+      "family": "prop",
+      "night": "#b7bcb8",
+      "day": "#e2e2da",
+      "shape": "sport_goal"
+    },
+    "prop.tent": {
+      "family": "prop",
+      "night": "#9f7753",
+      "day": "#dbad79",
+      "shape": "tent"
+    },
+    "prop.caravan": {
+      "family": "prop",
+      "night": "#a5a8a2",
+      "day": "#e4e0d4",
+      "shape": "caravan"
+    },
+    "prop.tank": {
+      "family": "prop",
+      "night": "#4e645c",
+      "day": "#879b87",
+      "shape": "tank"
+    },
+    "prop.market_stall": {
+      "family": "prop",
+      "night": "#87584b",
+      "day": "#c38968",
+      "shape": "market_stall"
+    },
+    "building.castle": {
+      "family": "building",
+      "heightM": 17,
+      "roof": "gable",
+      "night": "#89837a",
+      "day": "#c5b9ad",
+      "litWindowRatio": 0.1
+    },
+    "building.castle_ruin": {
+      "family": "building",
+      "heightM": 7,
+      "roof": "gable",
+      "night": "#80786b",
+      "day": "#b5a99d",
+      "litWindowRatio": 0.1
+    },
+    "building.education": {
+      "family": "building",
+      "heightM": 12,
+      "roof": "gable",
+      "night": "#7f8380",
+      "day": "#d3cbbb",
+      "litWindowRatio": 0.1
     }
   },
   "rules": [
@@ -836,6 +1011,89 @@
       }
     },
     {
+      "profile": "building.castle_ruin",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "*",
+        "ruins": [
+          "yes",
+          "true"
+        ],
+        "historic": "castle"
+      }
+    },
+    {
+      "profile": "building.castle_ruin",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "castle",
+        "ruins": [
+          "yes",
+          "true"
+        ]
+      }
+    },
+    {
+      "profile": "building.castle_ruin",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "*",
+        "historic": "ruins"
+      }
+    },
+    {
+      "profile": "building.castle",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "castle"
+      }
+    },
+    {
+      "profile": "building.castle",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "*",
+        "historic": "castle"
+      }
+    },
+    {
+      "profile": "building.education",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": [
+          "school",
+          "university",
+          "college"
+        ]
+      }
+    },
+    {
+      "profile": "building.education",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "building": "*",
+        "amenity": [
+          "school",
+          "university",
+          "college"
+        ]
+      }
+    },
+    {
       "profile": "building.house",
       "geometry": [
         "polygon"
@@ -991,6 +1249,254 @@
           "tree",
           "tree_row"
         ]
+      }
+    },
+    {
+      "profile": "area.castle_site",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "historic": [
+          "castle",
+          "ruins"
+        ],
+        "ruins": [
+          "yes",
+          "true"
+        ]
+      }
+    },
+    {
+      "profile": "area.castle_site",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "historic": "castle"
+      }
+    },
+    {
+      "profile": "water.pool",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "swimming_pool"
+      }
+    },
+    {
+      "profile": "area.track",
+      "geometry": [
+        "line",
+        "polygon"
+      ],
+      "match": {
+        "leisure": "track",
+        "sport": [
+          "running",
+          "athletics"
+        ]
+      }
+    },
+    {
+      "profile": "area.soccer",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "pitch",
+        "sport": "soccer"
+      }
+    },
+    {
+      "profile": "area.court",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "pitch",
+        "sport": [
+          "tennis",
+          "basketball",
+          "volleyball",
+          "beachvolleyball",
+          "handball"
+        ]
+      }
+    },
+    {
+      "profile": "area.pitch",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "pitch"
+      }
+    },
+    {
+      "profile": "area.sport_site",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": [
+          "sports_centre",
+          "stadium"
+        ]
+      }
+    },
+    {
+      "profile": "area.waterpark",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "leisure": "water_park"
+      }
+    },
+    {
+      "profile": "area.cemetery",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "cemetery"
+      }
+    },
+    {
+      "profile": "area.cemetery",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "amenity": "grave_yard"
+      }
+    },
+    {
+      "profile": "area.school",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "amenity": [
+          "school",
+          "university",
+          "college"
+        ]
+      }
+    },
+    {
+      "profile": "area.camp",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "tourism": [
+          "camp_site",
+          "caravan_site"
+        ]
+      }
+    },
+    {
+      "profile": "area.sewage",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "man_made": "wastewater_plant"
+      }
+    },
+    {
+      "profile": "area.market",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "profile": "prop.fountain",
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "match": {
+        "amenity": "fountain"
+      }
+    },
+    {
+      "profile": "prop.statue",
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "match": {
+        "historic": "monument"
+      }
+    },
+    {
+      "profile": "prop.statue",
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "match": {
+        "tourism": "artwork",
+        "artwork_type": "statue"
+      }
+    },
+    {
+      "profile": "prop.statue",
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "match": {
+        "historic": "memorial",
+        "memorial": "statue"
+      }
+    },
+    {
+      "profile": "prop.historic_wall",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "historic": "citywalls"
+      }
+    },
+    {
+      "profile": "prop.historic_wall",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "barrier": "wall",
+        "historic": "yes"
+      }
+    },
+    {
+      "profile": "prop.historic_wall",
+      "geometry": [
+        "line"
+      ],
+      "match": {
+        "barrier": "wall",
+        "wall": [
+          "castle",
+          "city_wall"
+        ]
+      }
+    },
+    {
+      "profile": "area.farmyard",
+      "geometry": [
+        "polygon"
+      ],
+      "match": {
+        "landuse": "farmyard"
       }
     },
     {
@@ -1336,10 +1842,7 @@
         "polygon"
       ],
       "match": {
-        "landuse": [
-          "farmland",
-          "farmyard"
-        ]
+        "landuse": "farmland"
       }
     },
     {
@@ -1642,6 +2145,50 @@
           "flat",
           "skillion"
         ]
+      },
+      "castle": {
+        "levels": [
+          2,
+          3
+        ],
+        "storeyM": 4.5,
+        "roofs": [
+          "hipped",
+          "flat",
+          "gabled"
+        ]
+      },
+      "castle_ruin": {
+        "levels": [
+          1,
+          2
+        ],
+        "storeyM": 3.4,
+        "roofs": [
+          "flat"
+        ]
+      },
+      "school": {
+        "levels": [
+          2,
+          3
+        ],
+        "storeyM": 3.6,
+        "roofs": [
+          "flat",
+          "gabled"
+        ]
+      },
+      "university": {
+        "levels": [
+          2,
+          4
+        ],
+        "storeyM": 3.8,
+        "roofs": [
+          "flat",
+          "hipped"
+        ]
       }
     }
   },
@@ -1653,5 +2200,9 @@
     "parapetHeightM": 0.32,
     "parapetWidthM": 0.18
   },
-  "geometryLod": {"overviewSpanM":1000,"coarseSpanM":1000,"fullSpanM":300}
+  "geometryLod": {
+    "overviewSpanM": 1000,
+    "coarseSpanM": 1000,
+    "fullSpanM": 300
+  }
 }

@@ -98,6 +98,10 @@ def business_kind(tags):
     return next((t['id'] for t in BUSINESS_TYPES if t.get('architectureMatch') and matches(t['architectureMatch'])),None)
 
 def wanted(tags, kind):
+    if kind=='area' and tags.get('leisure')=='track' and tags.get('area')!='yes':return False
+    if kind=='area' and (tags.get('historic') in ('castle','ruins','monument','memorial') or tags.get('amenity') in ('fountain','grave_yard','school','university','college','marketplace') or tags.get('tourism') in ('camp_site','caravan_site','artwork')):return True
+    if kind=='point' and (tags.get('amenity')=='fountain' or tags.get('historic')=='monument' or tags.get('historic')=='memorial' and tags.get('memorial')=='statue' or tags.get('tourism')=='artwork' and tags.get('artwork_type')=='statue'):return True
+    if kind=='line' and (tags.get('leisure')=='track' and tags.get('area')!='yes' or tags.get('historic')=='citywalls' or tags.get('barrier')=='wall' and (tags.get('historic')=='yes' or tags.get('wall') in ('castle','city_wall'))):return True
     if kind in ('point','area') and (business_kind(tags) or tags.get('aeroway')=='helipad'):return True
     transit=transit_kind(tags)
     if kind=='point' and transit in ('station','halt','level_crossing','crossing','bus_station','bus_platform','bus_position','platform'):return True
@@ -131,7 +135,7 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
         cid=f'c_{ix}_{iz}'
         base=[origin[0]+ix*cell,origin[1]-(iz+1)*cell,origin[0]+(ix+1)*cell,origin[1]-iz*cell]
         # Include the bounds of owned roads/forest/park even if they extend across the tile edge.
-        useful=[i for i in items if 'building' in features[i]['tags'] or features[i]['tags'].get('man_made') in ('tower','water_tower','lighthouse') or business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
+        useful=[i for i in items if 'building' in features[i]['tags'] or features[i]['tags'].get('man_made') in ('tower','water_tower','lighthouse') or features[i]['tags'].get('historic')=='castle' or features[i]['tags'].get('amenity') in ('school','university','college') or business_kind(features[i]['tags']) or wanted(features[i]['tags'],'line') or features[i]['tags'].get('landuse') in ('forest','orchard') or features[i]['tags'].get('natural')=='wood' or features[i]['tags'].get('landuse')=='residential' or features[i]['tags'].get('leisure') in ('park','garden','recreation_ground','playground') or features[i]['tags'].get('amenity') in ('parking','parking_space')]
         # Base halo plus the true geometry of features extending beyond it.
         # Avoid pulling in whole towns inside the bounding box of a winding road/forest.
         extent=box(base[0]-220,base[1]-220,base[2]+220,base[3]+220)

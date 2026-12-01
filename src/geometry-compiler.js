@@ -10,6 +10,8 @@ import {renderTransit,railIndex,railVisible} from './transit-layout.js';
 import {compileTransitOverview} from './transit-visuals.js';
 import {layoutBusinesses} from './business-layout.js';
 import {parkingLayout} from './parking-layout.js';
+import {landmarkArea,landmarkTrack,landmarkProp} from './landmark-layout.js';
+import {fieldUV} from './landscape-patterns.js';
 import {forestSurfaceUV} from './forest-texture.js';
 import {classify,validateConfig,validateChunk,roadStyle,buildingStyle} from './classifier.js';
 import {createBuildingPlanner,buildingFootprints,facadeLayout} from './building-layout.js';
@@ -149,8 +151,10 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
     }
     if(rendered)stats.buildings++;
    }else if(p.family==='area'||p.family==='water'){
-    const y=p.family==='water'?(p.id==='water.sea'?.025:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(config.profiles).indexOf(p.id)*.0008);
-    for(const rings of polygons(f.geometry)){if(!detailed||!['area.parking','area.parking_space'].includes(p.id))batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&p.id!=='water.sea'){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
+    const y=p.family==='water'?(p.id==='water.sea'?.025:p.id==='water.pool'?.17:.165):areaHeight(p.id)??(p.id==='area.beach'?.13:.09+Object.keys(config.profiles).indexOf(p.id)*.0008);
+    if(p.id==='area.track')landmarkTrack(f,batches,detailed);
+    for(const rings of polygons(f.geometry)){if(!detailed||!['area.parking','area.parking_space'].includes(p.id))batches.terrain.add(p.id,flat(rings,y));if(p.family==='water'&&!['water.sea','water.pool'].includes(p.id)){for(const r of rings)batches.terrain.add('coastOuter',stroke(r,2.7,y+.012));}
+     landmarkArea(f,p.id,rings,y,batches,blocked,detailed);
      if(detailed&&p.id==='area.residential'&&p.gardenSpacingM>0){
       for(const plant of gardenPlants(f.id,rings,p.gardenSpacingM,land,gardenBlocked))if(tree(plant.p,plant.id,plant.seed,false,plant.scale))stats.gardenPlants++;
      }
@@ -179,6 +183,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
     }
     if(p.family==='water')for(const line of lines(f.geometry))batches.terrain.add(p.id,stroke(line,f.tags.waterway==='river'?12:f.tags.waterway==='canal'?8:2.5,.167));
    }else if(p.family==='prop'){
+    landmarkProp(f,p.id,batches,detailed);
     if(p.shape==='coast'){for(const l of lines(f.geometry)){batches.terrain.add('coastOuter',stroke(l,8,.068));batches.terrain.add('coastInner',stroke(l,2.4,.072));}}
     if(p.shape==='pier'){for(const r of polygons(f.geometry))batches.street.add(p.id,flat(r,.33));for(const l of lines(f.geometry))batches.street.add(p.id,stroke(l,3,.33));}
     if(detailed&&p.shape==='lamp')for(const q of points(f.geometry)){const n=findRoad(q,40,f.tags);lamp(q,n?.dir??[1,0],1,n?.r);}
@@ -191,7 +196,7 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
   const rail=compileTransitOverview(overviewLines,terrain);if(rail)groups.railOverview.push(rail);stats.transitMarkers=transitLocations.length;
   for(const [key,poses] of Object.entries(transitParts))instances(groups.transitProps,'box','transit.'+key,poses);
   check('batch');
-  for(const [key,b] of Object.entries(batches))groups[key].push(...b.compile({shadows:key==='structures'||key==='bridges',decorate:(geometry,material)=>{if(key==='terrain'&&material.startsWith('area.forest.'))forestSurfaceUV(geometry);if(key==='structures'&&config.profiles[material]?.family==='building'){const n=geometry.getAttribute('position').count;geometry.setAttribute('wocRoofTint',new THREE.BufferAttribute(new Float32Array(n*4),4));geometry.setAttribute('wocRoofGlow',new THREE.BufferAttribute(new Float32Array(n*3),3));}}}));
+  for(const [key,b] of Object.entries(batches))groups[key].push(...b.compile({shadows:key==='structures'||key==='bridges',decorate:(geometry,material)=>{if(key==='terrain'&&material.startsWith('area.forest.'))forestSurfaceUV(geometry);if(key==='terrain'&&['area.vineyard','area.farm'].includes(material))fieldUV(geometry,material);if(key==='structures'&&config.profiles[material]?.family==='building'){const n=geometry.getAttribute('position').count;geometry.setAttribute('wocRoofTint',new THREE.BufferAttribute(new Float32Array(n*4),4));geometry.setAttribute('wocRoofGlow',new THREE.BufferAttribute(new Float32Array(n*3),3));}}}));
   for(const [key,poses] of Object.entries(details))instances(groups.buildingDetails,'box','building'+key[0].toUpperCase()+key.slice(1),poses);
   instances(groups.windows,'box','window',windows[0]);instances(groups.windows,'box','litWindow',windows[1]);
   for(const [id,a] of Object.entries(treePos)){const shape=config.profiles[id].shape;instances(groups.trees,'trunk','trunk',a.trunks,true);instances(groups.trees,shape==='conifer'?'cone':'ico1',id,a.crowns,true);instances(groups.trees,'ico0',id,a.extra,true);}
