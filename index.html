@@ -28,4 +28,15 @@
 <section class="panel minimap" aria-label="Kartenübersicht"><div class="minihead"><strong>ÜBERSICHT</strong><span>N ↑</span></div><canvas id="minimap" tabindex="0" aria-label="Neustadt an der Weinstraße Übersicht: klicken oder ziehen zum Verschieben, Pfeiltasten zur Navigation"></canvas></section>
 <div class="panel bottom muted">Mausrad: Zoom · Linksziehen: Pan · Rechtsziehen: Drehung<br><span id="attribution">© OpenStreetMap contributors · ODbL</span><div id="scale"></div><div id="scaleLabel"></div></div>
 <div id="loading">Three.js-Renderer wird geladen …</div>
-<script type="module">import('./src/demo.js').catch(e=>{console.error(e);document.getElementById('loading').textContent='Renderer konnte nicht starten.\n'+e.message;});</script></body></html>
+<script type="module">
+import('./src/demo.js').catch(async error=>{
+ // A failed module fetch is cached by the browser's module map. Retry once
+ // with a fresh URL; do not retry exceptions thrown by renderer execution.
+ if(error instanceof TypeError && /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module/i.test(error.message)){
+  console.warn('Renderer module fetch failed; retrying once',error);
+  const retry=new URL('./src/demo.js',import.meta.url);retry.searchParams.set('retry',Date.now().toString());
+  try{await import(retry.href);return;}catch(e){error=e;}
+ }
+ console.error(error);document.getElementById('loading').textContent='Renderer konnte nicht starten.\n'+error.message;
+});
+</script></body></html>
