@@ -21,6 +21,7 @@ export const themeFields=[
  num('businessRoofTint','Gewerbe · Dachfarbton','effekte',0,.4,.01,.13),num('businessRoofGlow','Gewerbe · Dach-Hover-Glow','effekte',0,2,.05,.8),num('businessRoofFadeInMs','Gewerbe · Glow einblenden (ms)','effekte',50,2000,10,220),num('businessRoofFadeOutMs','Gewerbe · Glow ausblenden (ms)','effekte',50,2000,10,320),
  num('transitRailOverviewSpanM','Gleise · Übersicht ab (m)','lod',50,20000,50,450),num('transitRailOverviewWidthPx','Gleise · Übersichtslinie (px)','lod',1,5,.25,2),num('transitStopMarkerSpanM','Bushaltestellen · Symbole (m)','lod',50,20000,50,3200),num('transitStationMarkerSpanM','Bahnhof · Symbole (m)','lod',50,20000,50,15000),num('transitCrossingMarkerSpanM','Bahnübergang · Symbole (m)','lod',50,20000,50,900),
  num('transitDetailSpanM','Nahverkehr · Details (m)','lod',50,20000,50,650),num('transitStopSpanM','Bushaltestellen (m)','lod',50,20000,50,1600),num('transitStationSpanM','Bahnhöfe (m)','lod',50,20000,50,5000),
+ num('forestBillboardSpanM','Wald · Billboard bis (m)','lod',100,5000,25,850),num('forestNearSpanM','Wald · 3D bis (m)','lod',10,300,5,85),
  num('yardDetailSpanM','Parkplatz- / Spielplatzdetails (m)','lod',50,20000,50,550),num('minorRoadSpanM','Kleine Wege / Zufahrten (m)','lod',50,20000,50,1800)
 ];
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -39,7 +40,7 @@ export function normalizeVisualSettings(config,input){
  for(const [k,v] of Object.entries(theme)){if(legacy.includes(k))continue;const f=themeFields.find(x=>x.key===k);if(f.type==='color'?!hex(v):typeof v!=='number'||!Number.isFinite(v)||v<f.min||v>f.max)throw Error('Ungültiger Wert: '+k);result.theme[k]=f.type==='color'?v.toLowerCase():v;}
  const profiles=input.profiles??{};checkKeys(profiles,Object.keys(result.profiles),'Profile');
  for(const [id,p] of Object.entries(profiles)){checkKeys(p,Object.keys(result.profiles[id]),id);for(const [k,v] of Object.entries(p)){if(!hex(v))throw Error('Ungültige Farbe: '+id+'.'+k);result.profiles[id][k]=v.toLowerCase();}}
- for(const [a,b] of [['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM'],['buildingOverviewStartM','buildingOverviewFullM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
+ for(const [a,b] of [['roadOverviewStartM','roadOverviewFullM'],['cloudStartM','cloudFullM'],['businessSignSpanM','businessMarkerSpanM'],['businessMarkerSpanM','businessOverviewSpanM'],['buildingOverviewStartM','buildingOverviewFullM'],['forestNearSpanM','forestBillboardSpanM']])if(result.theme[a]>=result.theme[b])throw Error(a+' muss kleiner sein als '+b+'.');
  if(result.theme.lodBodySpanM!==undefined&&result.theme.lodDetailSpanM>=result.theme.lodBodySpanM)throw Error('LOD 2 muss kleiner als LOD 1 sein.');
  return result;
 }

@@ -3,6 +3,7 @@ export const geometryKind = type => ({Point:'point',MultiPoint:'point',LineStrin
 const own = (o,k) => Object.hasOwn(o,k);
 export function validateConfig(config){
  if(config?.version!==1||config.units!=='meters'||config.fallback!=='skip'||!config.profiles||!Array.isArray(config.rules)||!config.theme) throw Error('Invalid render-config v1');
+ if(config.forestGeometry){for(const [k,min,max,integer] of [['spacingM',7,100,false],['maxTreesPerChunk',1,4096,true],['cellSizeM',16,256,true]]){const v=config.forestGeometry[k];if(v!==undefined&&(!Number.isFinite(v)||v<min||v>max||integer&&!Number.isInteger(v)))throw Error('Invalid forestGeometry '+k);}}
  if(config.roadGeometry){for(const [k,min,max] of [['snapM',0,2],['widthM',.06,.3],['dashM',1,8],['gapM',1,15],['clearanceM',0,5],['residentialMinWidthM',3,12],['residentialMinLengthM',10,100]]){const v=config.roadGeometry[k];if(v!==undefined&&(!Number.isFinite(v)||v<min||v>max))throw Error('Invalid roadGeometry '+k);}}
  if(config.buildingGeometry){const b=config.buildingGeometry;if(typeof b.seed!=='string'||!Number.isFinite(b.contextRadiusM)||b.contextRadiusM<20||b.contextRadiusM>200)throw Error('Invalid buildingGeometry');for(const [id,a] of Object.entries(b.archetypes??{}))if(!['outbuilding','house','villa','apartments','commercial','industrial','church','tower','fire_station','police','doctor','hospital','bank','warehouse','gym','castle','castle_ruin','school','university'].includes(id)||!Array.isArray(a.levels)||a.levels.length!==2||a.levels.some(v=>!Number.isInteger(v)||v<1||v>20)||a.levels[0]>a.levels[1]||!Number.isFinite(a.storeyM)||a.storeyM<1.8||a.storeyM>25||!Array.isArray(a.roofs)||!a.roofs.length||a.roofs.some(v=>!['flat','gabled','hipped','skillion'].includes(v)))throw Error('Invalid building archetype '+id);}
  if(config.roofDetails){for(const [k,v] of Object.entries(config.roofDetails)){const max=k.endsWith('Chance')&&['windowChance','chimneyChance','residentialPvChance','industrialPvChance'].includes(k)?1:k==='parapetHeightM'?.8:k==='parapetWidthM'?.5:null;if(max===null||!Number.isFinite(v)||v<0||v>max)throw Error('Invalid roofDetails '+k);}}
@@ -28,6 +29,18 @@ export function classify(feature,config){
 }
 export function metres(value){if(typeof value==='number')return Number.isFinite(value)&&value>0?value:null;if(typeof value!=='string')return null;const m=value.trim().match(/^(\d+(?:[.,]\d+)?)\s*(m|ft|')?$/i);if(!m)return null;const n=Number(m[1].replace(',','.'))*(m[2]&&m[2]!=='m'?.3048:1);return n>0?n:null;}
 export function buildingStyle(tags,p){const height=metres(tags.height),levels=metres(tags['building:levels']);return {heightM:Math.min(300,Math.max(2,height??(levels?levels*3.1:p.heightM))),roof:tags['roof:shape']?(['gabled','gable'].includes(tags['roof:shape'])?'gable':'flat'):p.roof,heightSource:height?'osm-height':levels?'osm-levels':'profile'};}
+export function pathSurface(tags,urban=false){
+ const h=tags.highway,s=tags.surface;
+ const paved=['asphalt','concrete','concrete:plates','paved'],stones=['paving_stones','sett','cobblestone','unhewn_cobblestone','bricks'];
+ const natural=['unpaved','ground','dirt','earth','grass','mud','woodchips','sand','gravel','fine_gravel','compacted','pebblestone'];
+ if(stones.includes(s))return 'paving_stones';
+ if(paved.includes(s))return 'asphalt';
+ if(natural.includes(s))return h==='track'?'track':'trail';
+ if(h==='track')return tags.tracktype==='grade1'?'asphalt':'track';
+ if(tags.sac_scale||tags.trail_visibility||h==='bridleway')return 'trail';
+ if(tags.footway==='sidewalk'||h==='pedestrian'||urban&&h==='footway')return 'paving_stones';
+ return h==='cycleway'||urban?'asphalt':'trail';
+}
 export function roadStyle(tags,p,urban=false){
  const highway=tags.highway??'',fast=['motorway','motorway_link','trunk','trunk_link'].includes(highway),path=p.id==='road.path';
  const sidewalkTag=tags.sidewalk??tags['sidewalk:both'];
@@ -39,7 +52,7 @@ export function roadStyle(tags,p,urban=false){
  const right=sidewalkTag==='left'||tags['sidewalk:right']==='no'||tags['sidewalk:right']==='separate'?0:tags['sidewalk:right']==='yes'&&!fast?Math.max(1.2,sidewalk):sidewalk;
  const lanes=metres(tags.lanes),defaultWidth=highway==='service'?({driveway:2.7,parking_aisle:['yes','1','true','-1'].includes(tags.oneway)?3.2:4.5,alley:3.0}[tags.service]??p.widthM):highway==='footway'||highway==='path'?1.4:highway==='steps'?1.2:highway==='cycleway'?2.0:highway.endsWith('_link')?Math.min(p.widthM,4.2):p.widthM,width=metres(tags.width)??metres(tags.est_width)??(lanes&&!path?lanes*3.1:defaultWidth);
  const lit=tags.lit==='yes'||(tags.lit!=='no'&&!fast&&urban&&p.lightSpacingM>0);
- return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,level:Number(tags.layer)||0};
+ return {widthM:Math.max(.7,Math.min(35,width)),leftM:urban||sidewalkTag||tags['sidewalk:left']==='yes'?left:0,rightM:urban||sidewalkTag||tags['sidewalk:right']==='yes'?right:0,lightSpacingM:lit?(p.lightSpacingM||65):0,markings:(p.markings||tags.lane_markings==='yes'||lanes>1)&&tags.lane_markings!=='no'&&!['unpaved','gravel','dirt','ground','sand'].includes(tags.surface),surface:tags.surface??p.surface,pathSurface:path||highway==='track'?pathSurface(tags,urban):null,level:Number(tags.layer)||0};
 }
 export function validateChunk(chunk,frameId){
  if(chunk?.version!==1||typeof chunk.id!=='string'||!chunk.id||chunk.frameId!==frameId||!Array.isArray(chunk.features))throw Error('Invalid chunk or mismatched coordinate frame');

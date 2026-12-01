@@ -7,14 +7,15 @@ import {normalizeVisualSettings} from '../src/visual-settings.js';
 const cfg=JSON.parse(readFileSync(new URL('../render-config.json',import.meta.url),'utf8'));
 const ring=(x,z,X,Z)=>[[x,z],[X,z],[X,Z],[x,Z],[x,z]];
 const f={id:'wood',tags:{natural:'wood',leaf_type:'mixed'},geometry:{type:'Polygon',coordinates:[ring(-256,-256,256,256),ring(-25,-25,25,25)]}};
-test('woodland uses only shared mipmapped ground texture at every zoom',()=>{
+test('woodland retains shared ground texture and switches bounded instanced LODs',()=>{
  const w=new WorldRenderer(new THREE.Scene(),cfg,{frameId:'forest'}),st=w.setChunk({version:1,id:'wood-chunk',frameId:'forest',features:[f]});
  const chunk=w.chunks.get('wood-chunk'),mat=w.materials['area.forest.mixed'],mesh=chunk.groups.terrain.children.find(m=>m.material===mat);
  assert.ok(mesh);assert.ok(mat.map.isDataTexture);assert.equal(mat.map,w.materials['area.forest.conifer'].map);assert.ok(mat.map.generateMipmaps);
  const pos=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');assert.equal(pos.count,uv.count);
  for(let i=0;i<pos.count;i++)assert.ok(Math.abs(uv.getX(i)-pos.getX(i)/156)<1e-5);
  assert.equal(st.trees,0);assert.equal(chunk.groups.trees.children.length,0);assert.equal(chunk.groups.forest,undefined);
- for(const spanM of [65,200,700,4000,10000]){w.update({spanM});assert.equal(chunk.groups.trees.children.length,0);assert.ok(mesh.visible);assert.equal(mesh.geometry.getAttribute('uv'),uv);}
+ assert.ok(chunk.groups.forestBillboards.children.length>0);assert.ok(chunk.groups.forestNear.children.length>0);
+ for(const [spanM,billboards,near] of [[65,false,true],[200,true,false],[700,true,false],[4000,false,false],[10000,false,false]]){w.update({spanM});assert.equal(chunk.groups.forestBillboards.visible,billboards);assert.equal(chunk.groups.forestNear.visible,near);assert.equal(chunk.groups.trees.children.length,0);assert.ok(mesh.visible);assert.equal(mesh.geometry.getAttribute('uv'),uv);}
  w.setNight(false);assert.equal(mat.color.getHexString(),cfg.profiles['area.forest.mixed'].day.slice(1));w.dispose();
 });
 test('legacy saved forest LOD values migrate without losing other visual settings',()=>{

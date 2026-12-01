@@ -60,7 +60,7 @@
     "businessMarkerSpanM": 600,
     "businessOverviewSpanM": 1500,
     "businessSignEmission": 0.22,
-    "businessRoofTint": 0.13,
+    "businessRoofTint": 0.3,
     "businessRoofGlow": 0.8,
     "businessRoofFadeInMs": 220,
     "businessRoofFadeOutMs": 320,
@@ -74,7 +74,9 @@
     "buildingOverviewFullM": 2200,
     "buildingOverviewNight": "#a1aaa8",
     "buildingOverviewDay": "#b8b9b1",
-    "terrainScale": 0.5
+    "terrainScale": 0.5,
+    "forestBillboardSpanM": 850,
+    "forestNearSpanM": 85
   },
   "profiles": {
     "road.arterial": {
@@ -794,6 +796,42 @@
       "night": "#7f8380",
       "day": "#d3cbbb",
       "litWindowRatio": 0.1
+    },
+    "road.walk_paved": {
+      "family": "road",
+      "widthM": 1.8,
+      "sidewalkM": 0,
+      "lightSpacingM": 0,
+      "markings": false,
+      "night": "#555750",
+      "day": "#b8b5a8",
+      "surface": "path",
+      "overviewNight": "#77776e",
+      "overviewDay": "#c5c0b5"
+    },
+    "road.walk_trail": {
+      "family": "road",
+      "widthM": 1.8,
+      "sidewalkM": 0,
+      "lightSpacingM": 0,
+      "markings": false,
+      "night": "#594a36",
+      "day": "#b39b74",
+      "surface": "path",
+      "overviewNight": "#8b7753",
+      "overviewDay": "#c8b08a"
+    },
+    "road.walk_track": {
+      "family": "road",
+      "widthM": 1.8,
+      "sidewalkM": 0,
+      "lightSpacingM": 0,
+      "markings": false,
+      "night": "#62563f",
+      "day": "#bea982",
+      "surface": "path",
+      "overviewNight": "#938361",
+      "overviewDay": "#cbb991"
     }
   },
   "rules": [
@@ -2204,5 +2242,10 @@
     "overviewSpanM": 1000,
     "coarseSpanM": 1000,
     "fullSpanM": 300
+  },
+  "forestGeometry": {
+    "spacingM": 11,
+    "maxTreesPerChunk": 2048,
+    "cellSizeM": 64
   }
 }

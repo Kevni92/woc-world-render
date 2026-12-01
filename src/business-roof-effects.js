@@ -44,15 +44,14 @@ export class BusinessRoofEffects{
  sync(entries,theme,filter,hover,enabled,assets){
   this.fadeIn=limited((theme.businessRoofFadeInMs??220)/1000,.05,2);
   this.fadeOut=limited((theme.businessRoofFadeOutMs??320)/1000,.05,2);
-  const byBuilding=new Map(),targets=new Map(),amount=limited(theme.businessRoofTint??.13,0,.4),strength=limited(theme.businessRoofGlow??.8,0,2);
+  const byBuilding=new Map(),targets=new Map(),amount=limited(theme.businessRoofTint??.13,0,.4),strength=limited(theme.businessRoofGlow??.8,0,2)*.12;
   if(enabled)for(const e of entries){
    const b=e.business,id=b.buildingId,c=assets[b.type]?.outline.color;
    if(!id||!c||!this.ranges.has(id)||(filter&&b.type!==filter))continue;
    const colors=byBuilding.get(id)??new Map();colors.set(b.type,c);byBuilding.set(id,colors);
    if(b.id===hover){
-    // HDR emission retains the category hue and is bright enough for the existing bloom pass.
-    // Normalize luminance conservatively; the ordinary diffuse tint stays independent.
-    const lum=.2126*c.r+.7152*c.g+.0722*c.b,scale=strength/Math.max(.35,lum);
+    // Bound each channel identically for every category; no HDR amplification of dark hues.
+    const scale=strength/Math.max(.35,c.r,c.g,c.b);
     targets.set(id,[c.r*scale,c.g*scale,c.b*scale]);
    }
   }

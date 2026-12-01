@@ -1,3 +1,4 @@
+import {visibleWater} from './water-layout.js';
 import {roadRank,grade,minorRoad} from './road-layout.js';
 import {classify,roadStyle} from './classifier.js';
 import {paintChunkDebug} from './chunk-debug.js';
@@ -17,7 +18,7 @@ const order=p=>p.id==='water.sea'?0:['area.urban','area.residential','area.comme
 export class Minimap {
  constructor(canvas,config,bounds,chunks,onFocus){
   this.canvas=canvas;this.config=config;this.bounds=bounds;this.onFocus=onFocus;this.night=true;this.focus=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];this.corners=[];
-  this.features=chunks.flatMap(c=>c.features.map(f=>({f,p:classify(f,config)}))).filter(({f,p})=>p&&(rings(f.geometry).length||lines(f.geometry).length)&&['area','water','road','building','transit'].includes(p.family)||p?.id==='prop.pier').sort((a,b)=>order(a.p)-order(b.p)||(Number(a.p.id==='area.parking_space')-Number(b.p.id==='area.parking_space'))||(a.p.family==='road'&&b.p.family==='road'?grade(a.f.tags)-grade(b.f.tags)||roadRank(a.f.tags)-roadRank(b.f.tags):0));
+  this.features=chunks.flatMap(c=>c.features.map(f=>({f,p:classify(f,config)}))).filter(({f,p})=>p&&(p.family!=='water'||visibleWater(f.tags))&&(rings(f.geometry).length||lines(f.geometry).length)&&['area','water','road','building','transit'].includes(p.family)||p?.id==='prop.pier').sort((a,b)=>order(a.p)-order(b.p)||(Number(a.p.id==='area.parking_space')-Number(b.p.id==='area.parking_space'))||(a.p.family==='road'&&b.p.family==='road'?grade(a.f.tags)-grade(b.f.tags)||roadRank(a.f.tags)-roadRank(b.f.tags):0));
   for(const entry of this.features)entry.bounds=geometryBounds(entry.f.geometry);
   this.cache=document.createElement('canvas');this.baseRevision=0;this.parentRevision=0;this.coveredOwners=null;this.terrainOverviewCache=null;this.ctx=canvas.getContext('2d');this.base=this.cache.getContext('2d');
   this.move=e=>{if(this.pointer!==e.pointerId||!this.fit)return;const r=canvas.getBoundingClientRect();this.onFocus(this.fit.toWorld([(e.clientX-r.left)*this.width/r.width,(e.clientY-r.top)*this.height/r.height]));};

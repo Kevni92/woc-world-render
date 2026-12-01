@@ -1,15 +1,11 @@
-import {grade,projectOnRoad,lanePlan,signalApproaches,turnArrows,motorRoad} from './road-layout.js';
+import {grade,projectOnRoad,lanePlan,signalApproaches,turnArrows,motorRoad,motorMarkable} from './road-layout.js';
 import {crossingClearance} from './crossing-builder.js';
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1],move=(p,d,n)=>[p[0]+d[0]*n,p[1]+d[1]*n],normal=d=>[-d[1],d[0]];
 const offset=(p,d,n)=>move(p,normal(d),n);
 export const DEFAULT_MARKINGS={widthM:.12,dashM:3,gapM:6,clearanceM:1.2,residentialMinWidthM:5.6,residentialMinLengthM:35};
 export function markingPolicy(r,length,options={}){
- const t=r.f.tags,s=r.s,c={...DEFAULT_MARKINGS,...options};
- if(!motorRoad(r)||t.lane_markings==='no'||['unpaved','gravel','ground','dirt','sand','fine_gravel','compacted'].includes(s.surface))return false;
- if(t.lane_markings==='yes')return true;
- if(['living_street','service','track'].includes(t.highway))return false;
- if(t.highway==='residential')return Number(t.lanes)>1||s.widthM>=c.residentialMinWidthM&&length>=c.residentialMinLengthM;
- return s.markings||Number(t.lanes)>1||['unclassified','tertiary','secondary','primary','trunk','motorway'].includes(t.highway);
+ const t=r.f.tags;
+ return motorMarkable(t)&&t.lane_markings!=='no'&&length>=4;
 }
 export const overlaps=(a,b,intervals)=>intervals.some(r=>Math.min(a,b)<r.to&&Math.max(a,b)>r.from);
 export function reservations(crossings){const map=new Map();for(const c of crossings){const range=crossingClearance(c);if(range)(map.get(c.road)??map.set(c.road,[]).get(c.road)).push(range);}return map;}
@@ -37,8 +33,9 @@ export function trafficControls(network,features,crossings,pathSample){
 }
 export function lineMarkings(r,length,pathSample,clear,reserved,options={}){
  const c={...DEFAULT_MARKINGS,...options},lanes=lanePlan(r.f.tags,r.s),result=[];
- if(!markingPolicy(r,length,c)||lanes.n<2||lanes.width<1.5)return result;
- for(let i=1;i<lanes.n;i++){const off=-r.s.widthM/2+i*lanes.width;for(let d=2;d+c.dashM<length-1;d+=c.dashM+c.gapM){const end=d+c.dashM;if(overlaps(d-.15,end+.15,reserved))continue;const samples=[];for(let j=0;j<=Math.ceil(c.dashM/.75);j++){const q=pathSample(r.line,d+(end-d)*j/Math.ceil(c.dashM/.75));if(!q)break;samples.push({p:offset(q.p,q.dir,off),center:q.p});}if(samples.length<2||samples.some(q=>!clear(q.p,r)||!clear(q.center,r)))continue;result.push({line:samples.map(q=>q.p),width:c.widthM});}}
+ if(!markingPolicy(r,length,c))return result;
+ const offsets=lanes.n>=2?Array.from({length:lanes.n-1},(_,i)=>-r.s.widthM/2+(i+1)*lanes.width):lanes.one||r.f.tags.lanes==='1'?[]:[0];
+ for(const off of offsets){for(let d=length<8?Math.max(.5,(length-c.dashM)/2):2;d+.4<length-.5;d+=c.dashM+c.gapM){const end=Math.min(d+c.dashM,length-.5);if(overlaps(d-.15,end+.15,reserved))continue;const samples=[];for(let j=0;j<=Math.ceil(c.dashM/.75);j++){const q=pathSample(r.line,d+(end-d)*j/Math.ceil(c.dashM/.75));if(!q)break;samples.push({p:offset(q.p,q.dir,off),center:q.p});}if(samples.length<2||samples.some(q=>!clear(q.p,r)||!clear(q.center,r)))continue;result.push({line:samples.map(q=>q.p),width:c.widthM});}}
  return result;
 }
 export function arrowPositions(r,length,pathSample,clear,reserved){

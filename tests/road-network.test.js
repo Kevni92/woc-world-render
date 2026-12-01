@@ -47,12 +47,12 @@ test('signal stop is upstream of the mapped crossing and lane dashes reserve the
  assert.equal(t.controls.length,1);assert.ok(t.controls[0].at<range.from);assert.ok(t.controls[0].width>3.9);
  const n=net.roads[0],marks=lineMarkings(n,pathLength(n.line),pathSample,()=>true,t.reserved.get(n));assert.ok(marks.length>4);for(const mark of marks){const x=mark.line.map(p=>p[0]+50);assert.equal(overlaps(Math.min(...x),Math.max(...x),t.reserved.get(n)),false);}
 });
-test('wider residential streets get markings; driveways, shared streets and explicit no do not',()=>{
+test('two-way residential and shared streets get cartographic markings; driveways and explicit no do not',()=>{
  assert.equal(markingPolicy(road('r','residential',[[0,0],[60,0]],6),60),true);
- assert.equal(markingPolicy(road('r','residential',[[0,0],[60,0]],4),60),false);
+ assert.equal(markingPolicy(road('r','residential',[[0,0],[60,0]],4),60),true);
  assert.equal(markingPolicy(road('r','residential',[[0,0],[60,0]],6,{lane_markings:'no'}),60),false);
  assert.equal(markingPolicy(road('r','service',[[0,0],[60,0]],6,{service:'driveway'}),60),false);
- assert.equal(markingPolicy(road('r','living_street',[[0,0],[60,0]],6),60),false);
+ assert.equal(markingPolicy(road('r','living_street',[[0,0],[60,0]],6),60),true);
 });
 
 test('parking access preserves the main road sidewalk and cuts the curb only at the driveway',()=>{const a=road('main','primary',[[-40,0],[40,0]],8,{},2),b=road('drive','service',[[0,0],[0,20]],3,{service:'driveway'},0);const {results}=buildRoadSurfaces(prepareRoadNetwork([a,b]),()=>true);const [main,drive]=results;assert.ok(inside([0,5],main.sidewalk));assert.ok(!inside([0,5],drive.asphalt));assert.ok(inside([0,8],drive.asphalt));close(area(main.sidewalk,drive.asphalt),0);assert.ok(!inside([0,4.1],main.curb));});
