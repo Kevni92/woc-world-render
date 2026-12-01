@@ -99,6 +99,9 @@ try:
         if manifest.get('terrain'):
             total_tiles=len(json.loads((root/'demo-data/terrain/index.json').read_text())['tiles'])
             assert startup['initialTerrainTiles'] < total_tiles, startup['initialTerrainTiles']
+        if 'mountQueue' in startup:
+            print('PERF-005 MOUNT '+json.dumps(startup['mountQueue']),flush=True)
+            print('PERF-005 MAIN PARSE '+json.dumps({'vectorMs':sum(d['parseMs'] for d in startup['downloads']),'maxVectorMs':max(d['parseMs'] for d in startup['downloads']),'assetMs':sum(d['parseMs'] for d in startup.get('assets',[]))}),flush=True)
         startup['networkTrace'] = network[:]
         print('PERF-002 STARTUP '+json.dumps({k:startup[k] for k in ('firstMapMs','readyMs','inputReadyMs','initialSettledMs','initialRequestedChunks','initialTerrainTiles','initialVectorBytes','ownedFeatures','geometryBufferBytesEstimate')},separators=(',',':')),flush=True)
         camera_samples = []

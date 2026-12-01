@@ -62,11 +62,12 @@ export class ChunkWorkerPool{
 // Mount jobs stay bounded by streaming slots. One atomic large payload may
 // exceed the soft budget; never expose partial geometry or partial ownership.
 export class FrameMountQueue{
- constructor({budgetMs=4,clock=()=>performance.now()}={}){this.budgetMs=budgetMs;this.clock=clock;this.queue=[];this.closed=false;this.maxMs=0;this.overruns=0;}
- enqueue(run,{signal,priority=()=>0}={}){
+ constructor({budgetMs=4,clock=()=>performance.now()}={}){this.budgetMs=budgetMs;this.clock=clock;this.queue=[];this.closed=false;this.maxMs=0;this.overruns=0;this.slices=0;}
+ enqueue(run,options){return this.enqueueSteps(function*(){return run();},options);}
+ enqueueSteps(factory,{signal,priority=()=>0}={}){
   if(this.closed||signal?.aborted)return Promise.reject(abortError());
-  return new Promise((resolve,reject)=>{const j={run,signal,priority,resolve,reject};j.cancel=()=>{this.queue=this.queue.filter(x=>x!==j);signal?.removeEventListener('abort',j.cancel);reject(abortError());};signal?.addEventListener('abort',j.cancel,{once:true});this.queue.push(j);});
+  return new Promise((resolve,reject)=>{const j={factory,iterator:null,signal,priority,resolve,reject};j.cancel=()=>{this.queue=this.queue.filter(x=>x!==j);signal?.removeEventListener('abort',j.cancel);try{j.iterator?.return();}finally{reject(abortError());}};signal?.addEventListener('abort',j.cancel,{once:true});this.queue.push(j);});
  }
- drain(){const start=this.clock();this.queue.sort((a,b)=>a.priority()-b.priority());while(this.queue.length&&this.clock()-start<this.budgetMs){const j=this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);if(j.signal?.aborted){j.reject(abortError());continue;}const t=this.clock();try{j.resolve(j.run());}catch(e){j.reject(e);}const ms=this.clock()-t;this.maxMs=Math.max(this.maxMs,ms);if(ms>this.budgetMs)this.overruns++;}}
+ drain(){const start=this.clock();this.queue.sort((a,b)=>a.priority()-b.priority());while(this.queue.length&&this.clock()-start<this.budgetMs){const j=this.queue[0];if(j.signal?.aborted){j.cancel();continue;}const t=this.clock();try{j.iterator??=j.factory();const next=j.iterator.next();if(next.done){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.resolve(next.value);}}catch(e){this.queue.shift();j.signal?.removeEventListener('abort',j.cancel);j.reject(e);}const ms=this.clock()-t;this.slices++;this.maxMs=Math.max(this.maxMs,ms);if(ms>this.budgetMs)this.overruns++;}}
  dispose(){this.closed=true;for(const j of [...this.queue])j.cancel();}
 }

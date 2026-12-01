@@ -76,7 +76,7 @@ try:
                   function digest(p){let h=2166136261;const add=x=>{h=Math.imul(h^x,16777619);};const visit=v=>{if(ArrayBuffer.isView(v)){for(const b of new Uint8Array(v.buffer,v.byteOffset,v.byteLength))add(b);}else if(v&&typeof v==='object'){for(const k of Object.keys(v)){visit(k);visit(v[k]);}}else for(const c of String(v))add(c.charCodeAt(0));};visit(p);return h>>>0;}
                   const longTasks=[],lags=[],events=[],start=performance.now();let firstInteractiveMs=null,frames=0,raf=0,peakHeap=0,active=true,last=start;
                   const observer=new PerformanceObserver(list=>{for(const t of list.getEntries())longTasks.push(t.duration);});observer.observe({type:'longtask',buffered:false});
-                  function frame(now){if(!active)return;frames++;if(firstInteractiveMs===null)firstInteractiveMs=now-start;raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);
+                  function frame(now){if(!active)return;frames++;if(firstInteractiveMs===null)firstInteractiveMs=performance.now()-start;raf=requestAnimationFrame(frame);}raf=requestAnimationFrame(frame);
                   const timer=setInterval(()=>{const now=performance.now();lags.push(Math.max(0,now-last-10));last=now;peakHeap=Math.max(peakHeap,performance.memory?.usedJSHeapSize??0);},10);
                   const output=[];
                   try{
@@ -101,6 +101,7 @@ try:
                 assert result['framesDuringCompile'] > 0, result
                 assert result['pool']['peakActive'] <= count
                 assert result['payloads'] == results[0]['payloads'], 'Worker/sync geometry differs'
+            assert result['firstInteractiveMs'] is not None and result['firstInteractiveMs'] >= 0
             assert not result['crossOriginIsolated']
             results.append(result)
             trace.extend(dict(event, workers=count) for event in result['events'])
