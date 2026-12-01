@@ -15,6 +15,7 @@ import {classify,validateConfig,validateChunk,roadStyle,buildingStyle} from './c
 import {createBuildingPlanner,buildingFootprints,facadeLayout} from './building-layout.js';
 import {buildingMesh} from './roof-builder.js';
 import {roofDetails} from './roof-details.js';
+import {planShaderFacade} from './facade-windows.js';
 import {polygons,lines,points,inPolygon,bounds,rand,hash,flat,volume,stroke,rectangle,Batch,GridIndex,nearestSegment,pathSample,pathLength,segmentDistance,triangles} from './geometry.js';
 import {SCHEMA_VERSION,COMPILER_VERSION,GROUPS,revision,terrainRevision,compileInstances,unionBounds,validateCompiledChunk,transferList} from './compiled-chunk.js';
 import {QUALITIES} from './geometry-lod.js';
@@ -141,9 +142,11 @@ function compile(chunk,config,{terrain=null,quality='full',signal,checkpoint,mar
      stats.buildingRoofs[plan.roof]=(stats.buildingRoofs[plan.roof]??0)+1;
      const mesh=detailed||separateBuildingDetails?buildingMesh(plan):simpleBuilding(rings,plan.heightM,f.tags.building==='roof');stats.roofSegments+=mesh.segments.length;const base=terrain?terrain.buildingBase(rings,1):{min:0,max:0},rigid=g=>g&&terrain?terrain.rigid(g,base.max):g;if(terrain){batches.buildingOverview.add(p.id,flat(rings,.40),f.id);const depth=base.max-base.min;if(depth>.08&&f.tags.building!=='roof')batches.structures.add(p.id+'.wall',terrain.foundation(volume(rings,depth),base.min),f.id);}
      if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of roofDetails(plan,mesh,config.roofDetails,plan.kind==='hospital'?helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batches.roofDetails.add(detail.material,rigid(detail.geometry));stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
-     batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+'.wall',rigid(mesh.walls),f.id);
-     const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
-     if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,roadIndex.query(q,radius),shopBuildings.has(f.id))){
+     const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45,facadeRoads=(config.facadeWindows==='shader'||detailed&&!separateBuildingDetails)?roadIndex.query(q,radius):[],skipGround=shopBuildings.has(f.id);
+     const shaderWindows=config.facadeWindows==='shader'&&separateBuildingDetails&&f.tags.building!=='roof'&&planShaderFacade(mesh,facadeRoads,skipGround,{annotate:true});
+     if(shaderWindows)stats.shaderFacades=(stats.shaderFacades??0)+1;
+     batches.structures.add(p.id,rigid(mesh.roof),f.id);batches.structures.add(p.id+(shaderWindows?'.wall.shader':'.wall'),rigid(mesh.walls),f.id);
+     if(detailed&&!separateBuildingDetails&&f.tags.building!=='roof')for(const detail of facadeLayout(mesh.facadePlan,facadeRoads,skipGround)){
       detail.terrainOffset=base.max;if(detail.material==='window'||detail.material==='litWindow')windows[detail.material==='litWindow'?1:0].push(detail);else details[detail.material].push(detail);
       stats.buildingDetails++;
      }

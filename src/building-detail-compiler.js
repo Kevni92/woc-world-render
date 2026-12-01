@@ -4,6 +4,7 @@ import {classify,validateConfig,validateChunk,roadStyle} from './classifier.js';
 import {createBuildingPlanner,buildingFootprints,facadeLayout} from './building-layout.js';
 import {buildingMesh} from './roof-builder.js';
 import {roofDetails} from './roof-details.js';
+import {planShaderFacade} from './facade-windows.js';
 import {layoutBusinesses} from './business-layout.js';
 import {urbanBase} from './yard-layout.js';
 import {grade,roadLevels} from './road-layout.js';
@@ -28,7 +29,8 @@ export function compileBuildingDetails(chunk,config,{terrain=null,cellId,context
    const base=terrain?terrain.buildingBase(rings,1).max:0;stats.buildings++;
    for(const detail of roofDetails(plan,mesh,config.roofDetails,plan.kind==='hospital'?ctx.helipads.query([(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[0]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[0],(plan.axes.loU+plan.axes.hiU)/2*plan.axes.dir[1]+(plan.axes.loV+plan.axes.hiV)/2*plan.axes.n[1]],Math.max(100,plan.axes.length,plan.axes.width)):[])){batch.add(detail.material,terrain?terrain.rigid(detail.geometry,base):detail.geometry);stats.roofDetails++;if(detail.solarModules){stats.solarGroups++;stats.solarModules+=detail.solarModules;}}
    const b=bounds(rings[0]),q=[(b[0]+b[2])/2,(b[1]+b[3])/2],radius=Math.hypot(b[2]-b[0],b[3]-b[1])/2+45;
-   for(const d of facadeLayout(mesh.facadePlan,ctx.roadIndex.query(q,radius),ctx.shops.has(id))){d.terrainOffset=base;if(d.material==='window'||d.material==='litWindow')windows[d.material==='litWindow'?1:0].push(d);else details[d.material].push(d);stats.buildingDetails++;}
+   const roads=ctx.roadIndex.query(q,radius),skipGround=ctx.shops.has(id),shaderWindows=config.facadeWindows==='shader'&&planShaderFacade(mesh,roads,skipGround);if(shaderWindows)stats.shaderFacades=(stats.shaderFacades??0)+1;
+   for(const d of facadeLayout(mesh.facadePlan,roads,skipGround,{shaderWindows})){d.terrainOffset=base;if(d.material==='window'||d.material==='litWindow')windows[d.material==='litWindow'?1:0].push(d);else details[d.material].push(d);stats.buildingDetails++;}
   }finally{mesh.roof?.dispose();mesh.walls?.dispose();}}}
   groups.roofDetails=batch.compile();
   const add=(g,mat,poses)=>{const entry=compileInstances('box',mat,poses,terrain,null);if(entry)groups[g].push(entry);};
