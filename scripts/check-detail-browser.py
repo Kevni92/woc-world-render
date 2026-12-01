@@ -46,13 +46,13 @@ report = {'route':positions,'viewport':[900,600],'renderer':'Chromium SwiftShade
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        for mode in ('legacy','p1','progressive'):
+        for mode in ('legacy','detailfirst','progressive'):
             ctx = browser.new_context(viewport={'width':900,'height':600},device_scale_factor=1)
             page = ctx.new_page()
             errors = []
             page.on('pageerror',lambda e: errors.append(str(e)))
             try:
-                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={'legacy' if mode=='legacy' else 'progressive'}&pipeline={'p1' if mode=='p1' else 'current'}',wait_until='domcontentloaded',timeout=60000)
+                page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/?benchmark=1&cache=0&details={'legacy' if mode=='legacy' else 'progressive'}&pipeline={'detailfirst' if mode=='detailfirst' else 'current'}',wait_until='domcontentloaded',timeout=60000)
                 page.wait_for_function("window.wocPerformance?.initialSettledMs && window.wocDetailBenchmark",timeout=180000)
                 rows = []
                 for i,q in enumerate([positions[0],positions[1],positions[0]]):
@@ -63,13 +63,20 @@ try:
                     first_detail = page.evaluate('window.wocDetailBenchmark.snapshot()')
                     page.wait_for_function("()=>{const s=window.wocDetailBenchmark.snapshot();return s.desired>0&&s.ready===s.desired&&s.bodies===s.desired}",timeout=180000)
                     done = page.evaluate("window.wocDetailBenchmark.snapshot()")
+                    # Preserve foreground latency before waiting for background full
+                    # upgrades and idle draw-call compaction; compare settled frames separately.
+                    page.wait_for_function("window.wocPerformance.streaming.settled && window.wocPerformance.streaming.active===0",timeout=180000)
+                    if mode=='progressive':
+                        page.wait_for_function("window.wocDetailBenchmark.snapshot().residentBatches.length>0",timeout=60000)
+                    page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))))")
+                    settled=page.evaluate('window.wocDetailBenchmark.snapshot()')
                     # Wait for the next rendered frame before screenshot.
                     page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
                     path = f'detail-{mode}-{i}.png'
                     page.screenshot(path=path)
-                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'firstDetailMs':first_detail['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path,'workers':done['workers'],'mountQueue':done['mountQueue'],'preparationQueue':done['preparationQueue'],'streamingJobs':done['streamingJobs'],'compiles':done['compiles'],'parentUpdates':done['parentUpdates']}
+                    row = {'leg':i,'position':q,'firstBodyMs':first['now']-start,'firstDetailMs':first_detail['now']-start,'allDetailMs':done['now']-start,'cells':done['cells'],'detail':done['detail'],'streaming':done['streaming'],'frames':done['frames'],'screenshot':path,'workers':done['workers'],'mountQueue':done['mountQueue'],'preparationQueue':done['preparationQueue'],'streamingJobs':done['streamingJobs'],'compiles':done['compiles'],'parentUpdates':done['parentUpdates'],'residentBatches':settled['residentBatches'],'detailBatches':settled['detailBatches'],'settledFrames':settled['frames'][-3:]}
                     rows.append(row)
-                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'firstDetailMs':row['firstDetailMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells']),'workers':row['workers']}),flush=True)
+                    print('PERF-011 CAMERA '+json.dumps({'mode':mode,'leg':i,'firstBodyMs':row['firstBodyMs'],'firstDetailMs':row['firstDetailMs'],'allDetailMs':row['allDetailMs'],'cells':len(row['cells']),'workers':row['workers'],'residentBatches':row['residentBatches'],'settledCalls':[f['mainCalls'] for f in row['settledFrames']]}),flush=True)
                 # Verify the exact zoom from the reported screenshot after warming full LOD.
                 q=positions[0]
                 page.evaluate("q=>window.wocDetailBenchmark.view(1215,q[0],q[1],0)",q)
@@ -107,13 +114,13 @@ try:
             finally:
                 ctx.close()
         browser.close()
-        for mode in ('p1','progressive'):
+        for mode in ('detailfirst','progressive'):
             for a,b in zip(report['runs']['legacy'],report['runs'][mode]):
                 assert a['cells']==b['cells'],(mode,a['leg'],a['cells'],b['cells'])
         legacy=sum(r['allDetailMs'] for r in report['runs']['legacy'])/3
         progressive=sum(r['allDetailMs'] for r in report['runs']['progressive'])/3
-        p1=sum(r['allDetailMs'] for r in report['runs']['p1'])/3
-        report['comparison']={'legacyMeanMs':legacy,'p1MeanMs':p1,'progressiveMeanMs':progressive,'relativeToP1Pct':(progressive/p1-1)*100,'coldMeanMs':sum(r['allDetailMs'] for r in report['runs']['progressive'][:2])/2,'returnMs':report['runs']['progressive'][2]['allDetailMs'],'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':progressive<=1000,'improvesLegacy':progressive<legacy}
+        prior=sum(r['allDetailMs'] for r in report['runs']['detailfirst'])/3
+        report['comparison']={'legacyMeanMs':legacy,'detailFirstMeanMs':prior,'progressiveMeanMs':progressive,'relativeToDetailFirstPct':(progressive/prior-1)*100,'coldMeanMs':sum(r['allDetailMs'] for r in report['runs']['progressive'][:2])/2,'returnMs':report['runs']['progressive'][2]['allDetailMs'],'relativeChangePct':(progressive/legacy-1)*100,'meetsLatencyTarget':all(r['allDetailMs']<=1000 for r in report['runs']['progressive'][:2]),'settledCalls':{mode:[sum(f['mainCalls'] for f in r['settledFrames'])/len(r['settledFrames']) for r in rows] for mode,rows in report['runs'].items()},'improvesLegacy':progressive<legacy}
         out.write_text(json.dumps(report,indent=2))
         print('PERF-011 COMPARISON '+json.dumps(report['comparison']),flush=True)
 finally:
