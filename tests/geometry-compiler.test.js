@@ -1,10 +1,15 @@
 import test from 'node:test';
+import {estimateGeometryBytes,estimateCpuBufferBytes} from '../src/performance-metrics.js';
+import {chunkBounds} from '../src/chunk-culling.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
 import {WorldRenderer} from '../src/world-renderer.js';
 import {TerrainField} from '../src/terrain.js';
 import {compileChunk,transferList,validateCompiledChunk} from '../src/geometry-compiler.js';
+import {compileBuildingDetails,prepareBuildingDetailContext,BUILDING_DETAIL_GROUPS} from '../src/building-detail-compiler.js';
+import {assertDetailParity} from '../scripts/detail-parity.mjs';
+import {finishSteps} from '../src/compiled-chunk.js';
 
 const cfg=JSON.parse(readFileSync(new URL('../render-config.json',import.meta.url)));
 const point=(id,tags,coordinates)=>({id,tags,geometry:{type:'Point',coordinates}});
@@ -45,3 +50,19 @@ test('reject malformed/stale payload before replacing a resident chunk',()=>{
  const ac=new AbortController();assert.throws(()=>compileChunk(chunk,cfg,{signal:ac.signal,checkpoint:stage=>{if(stage==='bridges')ac.abort(Error('cancelled'));}}),/cancelled/);
  const duplicate=compileChunk({...chunk,id:'other'},cfg);assert.throws(()=>r.mountCompiledChunk(duplicate),/belongs to/);assert.equal(r.chunks.size,1);r.dispose();
 });
+
+test('100m detail layers preserve geometry, original ownership and mounted objects across LOD upgrade',()=>{
+ const features=[{...chunk.features[0],tags:{building:'apartments','building:levels':'3','roof:shape':'gabled'}},...chunk.features.slice(1),{id:'way:99:area:0',tags:{building:'house','building:levels':'2','roof:shape':'gabled'},geometry:{type:'Polygon',coordinates:[[[60,10],[74,10],[74,24],[60,24],[60,10]]]}}];const source={...chunk,features,detailCells:[{id:'d_0_0',featureIds:features.slice(0,2).map(f=>f.id)},{id:'d_1_0',featureIds:features.slice(2,-1).map(f=>f.id)},{id:'d_2_0',featureIds:[features.at(-1).id]}]},terrainField=terrain(),full=compileChunk(source,cfg,{terrain:terrainField}),base=compileChunk(source,cfg,{terrain:terrainField,separateBuildingDetails:true}),medium=compileChunk(source,cfg,{terrain:terrainField,quality:'medium',separateBuildingDetails:true}),ctx=prepareBuildingDetailContext(source,cfg),patches=source.detailCells.map(c=>compileBuildingDetails(source,cfg,{terrain:terrainField,cellId:c.id,context:ctx}));
+ for(const p of [base,medium,...patches])validateCompiledChunk(p);
+ for(const k of BUILDING_DETAIL_GROUPS){assert.equal(base.groups[k].length,0);assert.equal(medium.groups[k].length,0);}
+ assert.deepEqual(base.groups.structures,full.groups.structures);assert.deepEqual(medium.groups.structures,full.groups.structures);assertDetailParity(full,patches);
+ assert.ok(patches[0].stats.buildingDetails>0);assert.equal(patches[1].stats.features,0);assert.ok(patches[2].stats.buildingDetails>0);
+ const r=renderer(terrain());r.mountCompiledChunk(medium);const old=r.chunks.get(source.id),body=old.groups.structures.children[0],owners=[...r.owners];
+ const stage=finishSteps(r.prepareBuildingDetailSteps(patches[0],old));assert.equal(old.detailLayers.size,0);assert.equal(stage.commit(),true);stage.dispose();assert.equal(old.groups.structures.children[0],body);assert.deepEqual([...r.owners],owners);const layer=old.detailLayers.get('d_0_0'),window=layer.groups.windows.children[0];assert.ok(window);assert.equal(old.bufferBytes,estimateGeometryBytes(old.group));assert.equal(old.cpuBufferBytes,estimateCpuBufferBytes(old.group));const measured=chunkBounds(old.group,{terrain:r.terrain});assert.ok(old.bounds.current.containsBox(measured.current));assert.ok(old.bounds.maximum.containsBox(measured.maximum));
+ assert.throws(()=>r.mountCompiledChunk(patches[0]),/patch mount/);
+ const upgrade=compileChunk(source,cfg,{terrain:terrainField,separateBuildingDetails:true,reuseBuildingBodies:true});validateCompiledChunk(upgrade);assert.equal(upgrade.groups.structures.length,0);assert.equal(upgrade.groups.buildingOverview.length,0);for(const k of Object.keys(base.groups).filter(k=>!['structures','buildingOverview'].includes(k)))assert.deepEqual(upgrade.groups[k],base.groups[k]);const emptyRenderer=renderer(terrain());assert.throws(()=>emptyRenderer.mountCompiledChunk(upgrade),/Missing compatible/);emptyRenderer.dispose();r.mountCompiledChunk(upgrade);const next=r.chunks.get(source.id);assert.equal(next.groups.structures.children[0],body);assert.equal(next.detailLayers.get('d_0_0'),layer);assert.equal(next.detailLayers.get('d_0_0').groups.windows.children[0],window);assert.deepEqual([...r.owners],owners);
+ assert.equal(r.removeBuildingDetail(source.id,'d_0_0'),true);assert.equal(next.detailLayers.size,0);assert.equal(next.groups.windows.children.length,0);assert.deepEqual([...r.owners],owners);r.dispose();
+});
+
+test('cached full buildings obey displayed world-meter zoom limits without recompiling',()=>{const r=renderer(terrain());r.setChunk(chunk);const c=r.chunks.get(chunk.id),mesh=c.groups.structures.children[0];for(const [span,bodies,details] of [[1215,false,false],[1000,true,false],[301,true,false],[300,true,true],[65,true,true],[1215,false,false]]){r.update({spanM:span,viewportHeight:1080});assert.equal(c.groups.structures.visible,bodies);assert.equal(c.groups.buildingOverview.visible,!bodies);for(const k of ['windows','roofDetails','buildingDetails','lamps','pools'])assert.equal(c.groups[k].visible,details,k+' at '+span);assert.equal(c.groups.structures.children[0],mesh);assert.equal(r.chunks.get(chunk.id),c);}r.dispose();});
+

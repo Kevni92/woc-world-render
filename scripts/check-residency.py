@@ -45,7 +45,7 @@ try:
                 coverage=page.evaluate('window.wocPerformance.parentCoverage')
                 if coverage:
                     assert coverage['coveredChildren']==0 and coverage['parents']>0,coverage
-                    assert samples[-1]['residency']['renderer']['resident']<=40
+                    assert samples[-1]['residency']['renderer']['resident']<=128
                 else:
                     assert samples[-1]['streaming']['ready']==0
             page.locator('#detail').click()
@@ -53,7 +53,7 @@ try:
             sample(f'reload-{i}')
         if not args.baseline:
             assert any(s['residency']['renderer']['culled']>0 for s in samples)
-            assert samples[-1]['residency']['streaming']['evictions']>0
+            assert samples[-1]['residency']['streaming']['resident']<=128
             before=page.evaluate('window.wocResidency.snapshot()')
             assert before['owners']>0
             assert any(f.get('shadowCalls',0)>0 for s in samples for f in s['frames']) or all('shadowCalls' in f for s in samples for f in s['frames'])

@@ -13,3 +13,18 @@ export function workerTerrain(manifest,coarseData,input){
  if(coarseData)field.fallbackHeight=coarseHeightSampler(coarseData);
  return field;
 }
+
+// A source/config/terrain snapshot is reused while immutable inputs remain
+// resident. Tokens are local to this pool; persistent cache keys still hash
+// the actual source and terrain rather than the token.
+export function createWorkerInputCache(){
+ const records=new WeakMap();let next=0;
+ return (chunk,config,terrain,generation,quality)=>{
+  let record=records.get(chunk);
+  if(!record||record.config!==config||record.terrain!==terrain||record.scale!==terrain?.scale||record.refs.some(([id,tile])=>terrain.tiles.get(id)!==tile)){
+   const input=workerInput(chunk,config,terrain,0,quality),refs=terrain?[...terrain.tileIds(chunk,terrain.step)].map(id=>[id,terrain.tiles.get(id)]):[];
+   record={input,config,terrain,scale:terrain?.scale,refs,key:'snapshot-'+(++next)};records.set(chunk,record);
+  }
+  return {...record.input,generation,quality,contextKey:record.key};
+ };
+}

@@ -163,7 +163,20 @@ def assign_chunks(features, geometries, region, origin, frame_id, out, bounds):
                     for key,factor in [('height',1),('building:levels',6),('roof:height',1),('roof:levels',4)]:
                         try: height=max(height,float(tags.get(key,'0').replace(' m','').replace(',','.'))*factor+15)
                         except (TypeError,ValueError):pass
-                detail_cells.append({'id':f'd_{dx}_{dz}','featureBounds':bounds_m,'featureCount':len(members),'heightAllowanceM':height,'featureIds':[features[i]['id'] for i in members]})
+                building_candidates=[]
+                for i in members:
+                    f=features[i];tags=f['tags'];kind=f['geometry']['type']
+                    tower=tags.get('man_made') in ('tower','water_tower','lighthouse') or tags.get('building')=='tower'
+                    if tags.get('building')=='roof' or not (tower and kind in ('Point','MultiPoint','Polygon','MultiPolygon') or kind in ('Polygon','MultiPolygon') and tags.get('building') not in (None,'','no')):continue
+                    a,b,c,d=geometries[i].bounds;pad=12 if kind in ('Point','MultiPoint') else 2
+                    box_m=[a-origin[0]-pad,origin[1]-d-pad,c-origin[0]+pad,origin[1]-b+pad]
+                    box_m=[math.floor(v*1000)/1000 if j<2 else math.ceil(v*1000)/1000 for j,v in enumerate(box_m)]
+                    def number(key):
+                        try:return max(0,float(tags.get(key,'0').replace(' m','').replace(',','.')))
+                        except (TypeError,ValueError):return 0
+                    height=max(32,number('height')+8,number('building:levels')*13+max(8,number('roof:height'),number('roof:levels')*2.35)+8)
+                    building_candidates.append({'id':f['id'],'bounds':box_m,'heightAllowanceM':height})
+                detail_cells.append({'buildingCandidates':building_candidates,'id':f'd_{dx}_{dz}','featureBounds':bounds_m,'featureCount':len(members),'heightAllowanceM':height,'featureIds':[features[i]['id'] for i in members]})
             data['detailCells']=detail_cells
         payload=json.dumps(data,ensure_ascii=False,separators=(',',':')).encode('utf-8')
         (out/(cid+'.json')).write_bytes(payload)

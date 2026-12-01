@@ -11,7 +11,7 @@ export async function compiledCacheKey(namespace,compilerVersion,input){
  // A strong key covers actual inputs, including padded terrain samples.
  // Generation IDs are intentionally excluded: they only identify jobs.
  if(!namespace||!globalThis.crypto?.subtle)return null;
- const data=JSON.stringify([namespace,compilerVersion,input.kind??'chunk',input.quality,input.chunk,input.config,input.scale,input.tiles]);
+ const data=JSON.stringify([namespace,compilerVersion,input.kind??'chunk',input.quality,input.detailCellId??null,input.chunk,input.config,input.scale,input.tiles]);
  const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(data));
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }

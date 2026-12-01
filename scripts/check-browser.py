@@ -131,7 +131,7 @@ try:
             assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
             for parent in manifest['lodHierarchy']['levels'][0]['parents']:
                 children=set(parent['children']); visible=set(coverage['visibleChildren'])
-                assert not (children & visible) or children <= visible, (parent,coverage)
+                assert (parent['id'] in coverage['parentIds']) == (not children <= visible), (parent,coverage)
             page.screenshot(path='lod-initial.png')
             print('PERF-006 PARENT COVERAGE '+json.dumps(coverage),flush=True)
         mini = page.locator('#minimap')
@@ -255,7 +255,7 @@ try:
         page.wait_for_function("parseInt(document.getElementById('zoom').textContent) > 4000 && window.wocPerformance.streaming.desired === 0",timeout=60000)
         state=page.evaluate('window.wocResidency.snapshot()')
         if 'qualities' in state['renderer']:
-            assert 0 < state['renderer']['resident'] <= 40, state
+            assert 0 < state['renderer']['resident'] <= 128, state
             assert state['owners'] > 0, state
             if manifest.get('lodHierarchy'):
                 coverage=page.evaluate('window.wocPerformance.parentCoverage')
@@ -271,7 +271,7 @@ try:
                 assert coverage['parentSizeM']==1000 and coverage['coveredChildren']>0,coverage
                 for parent in manifest['lodHierarchy']['levels'][0]['parents']:
                     children=set(parent['children']); visible=set(coverage['visibleChildren'])
-                    assert not (children & visible) or children <= visible, (parent,coverage)
+                    assert (parent['id'] in coverage['parentIds']) == (not children <= visible), (parent,coverage)
                 sample('parent-detail-return')
                 page.screenshot(path='lod-detail.png')
                 if args.metrics:

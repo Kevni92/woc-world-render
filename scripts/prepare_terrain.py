@@ -133,6 +133,11 @@ def publish(region,index,output):
             values=[samples.get((i,j)) for i in range(math.floor(x/step),math.ceil(X/step)+1) for j in range(math.floor(z/step),math.ceil(Z/step)+1)]
             values=[v for v in values if v is not None]
             cell['terrainRangeM']=[min(values)/10-data['referenceM'],max(values)/10-data['referenceM']] if values else [data['minM']-data['referenceM'],data['maxM']-data['referenceM']]
+            for candidate in cell.get('buildingCandidates',[]):
+                x,z,X,Z=candidate['bounds']
+                v=[samples.get((i,j)) for i in range(math.floor((x-1)/step),math.ceil((X+1)/step)+1) for j in range(math.floor((z-1)/step),math.ceil((Z+1)/step)+1)]
+                v=[a for a in v if a is not None]
+                candidate['terrainRangeM']=[min(v)/10-data['referenceM'],max(v)/10-data['referenceM']] if v else cell['terrainRangeM']
     index['terrain']={'version':1,'snapshotSha256':hashlib.sha256(raw).hexdigest(),'source':data['source'],'minM':data['minM'],'maxM':data['maxM'],'stepM':step,'attribution':ATTRIBUTION}
     return True
 
