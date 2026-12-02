@@ -2,9 +2,9 @@
 // geometry arrays are not copied when constructing or mounting the payload.
 import * as THREE from 'three';
 import {QUALITIES} from './geometry-lod.js';
-export const SCHEMA_VERSION=1,COMPILER_VERSION='1.5.0';
+export const SCHEMA_VERSION=1,COMPILER_VERSION='1.5.1';
 export const GROUPS=['bridges','bridgeDetails','terrain','street','minorStreet','structures','buildingOverview','windows','buildingDetails','roofDetails','trees','forestBillboards','forestNear','lamps','pools','markings','crossings','signals','yardDetails','rail','railDetails','transitStops','transitStations','transitProps','railOverview','transitMarkers','businessSigns','businessMarkers'];
-export const PRIMITIVES=['box','ramp','trunk','cone','ico1','ico0','cylinder','plane','sphere','forestBroadleaf','forestConifer'];
+export const PRIMITIVES=['box','ramp','trunk','cone','ico1','ico0','cylinder','plane','sphere','forestBroadleaf','forestConifer','forestBroadleafAlt','forestConiferAlt'];
 export function revision(value){const s=JSON.stringify(value);let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,'0');}
 export function terrainRevision(terrain,chunk){if(!terrain)return 'flat';return revision([terrain.frameId,terrain.step,terrain.n,terrain.reference,terrain.scale,[...terrain.requiredTiles(chunk)].sort().map(id=>[id,terrain.tiles.get(id).samplesDm])]);}
 const finite=Number.isFinite, integer=Number.isSafeInteger;

@@ -21,7 +21,7 @@ export const themeFields=[
  num('businessRoofTint','Gewerbe · Dachfarbton','effekte',0,.4,.01,.13),num('businessRoofGlow','Gewerbe · Dach-Hover-Glow','effekte',0,2,.05,.8),num('businessRoofFadeInMs','Gewerbe · Glow einblenden (ms)','effekte',50,2000,10,220),num('businessRoofFadeOutMs','Gewerbe · Glow ausblenden (ms)','effekte',50,2000,10,320),
  num('transitRailOverviewSpanM','Gleise · Übersicht ab (m)','lod',50,20000,50,450),num('transitRailOverviewWidthPx','Gleise · Übersichtslinie (px)','lod',1,5,.25,2),num('transitStopMarkerSpanM','Bushaltestellen · Symbole (m)','lod',50,20000,50,3200),num('transitStationMarkerSpanM','Bahnhof · Symbole (m)','lod',50,20000,50,15000),num('transitCrossingMarkerSpanM','Bahnübergang · Symbole (m)','lod',50,20000,50,900),
  num('transitDetailSpanM','Nahverkehr · Details (m)','lod',50,20000,50,650),num('transitStopSpanM','Bushaltestellen (m)','lod',50,20000,50,1600),num('transitStationSpanM','Bahnhöfe (m)','lod',50,20000,50,5000),
- num('forestBillboardSpanM','Wald · Billboard bis (m)','lod',100,5000,25,1500),num('forestNearSpanM','Wald · 3D bis (m), 0 = aus','lod',0,300,5,100),num('forestDensity','Wald · Baumdichte (%)','lod',0,200,5,100),
+ num('forestBillboardSpanM','Wald · Billboard bis (m)','lod',100,5000,25,1500),num('forestNearSpanM','Wald · 3D bis (m), 0 = aus','lod',0,1000,5,100),num('forestTreesPerHectare','Wald · Bäume/ha','lod',0,1500,25,400),
  num('yardDetailSpanM','Parkplatz- / Spielplatzdetails (m)','lod',50,20000,50,550),num('minorRoadSpanM','Kleine Wege / Zufahrten (m)','lod',50,20000,50,1800)
 ];
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
